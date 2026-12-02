@@ -17,7 +17,20 @@ export const cleanUsername = (u) => String(u || '').trim().toLowerCase();
 export const validUsername = (u) => /^[a-z0-9_]{3,20}$/.test(u);
 const emailOf = (u) => cleanUsername(u) + DOMAIN;
 
-export const onAuth = (cb) => onAuthStateChanged(auth, cb);
+// One-time forced re-login on the web (v1): the first time this build opens, sign out the old session, then keep sessions as normal.
+export const onAuth = (cb) => {
+  let un = () => {}; let dead = false;
+  (async () => {
+    try {
+      if (Platform.OS === 'web') {
+        const done = await AsyncStorage.getItem('sg_relogin_v1');
+        if (!done) { await AsyncStorage.setItem('sg_relogin_v1', '1'); await fbSignOut(auth).catch(() => {}); }
+      }
+    } catch (e) { /* ignore */ }
+    if (!dead) un = onAuthStateChanged(auth, cb);
+  })();
+  return () => { dead = true; un(); };
+};
 export const signOut = () => fbSignOut(auth);
 export const me = () => auth.currentUser;
 

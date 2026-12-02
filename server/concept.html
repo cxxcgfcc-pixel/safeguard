@@ -382,7 +382,8 @@ document.addEventListener('click',function(e){
   var s=e.target.closest('.sw');if(s&&s.id!=='thm')s.classList.toggle('on');
 });
 /* splash->auth */
-var splT=setTimeout(function(){go('auth')},1700);
+var SK='sg_signed_v1',signed=false;try{signed=localStorage.getItem(SK)==='1'}catch(e){}
+var splT=setTimeout(function(){go(signed?'chats':'auth')},1700);
 /* auth */
 var mode='in';
 $$('#seg button').forEach(function(b,i){b.onclick=function(){
@@ -394,8 +395,8 @@ $$('#seg button').forEach(function(b,i){b.onclick=function(){
   $('#go').textContent=up?'Create account':'Sign in';
 }});
 $$('#role button').forEach(function(b){b.onclick=function(){$$('#role button').forEach(function(x){x.classList.toggle('on',x===b)})}});
-$('#go').onclick=function(){var b=this;b.textContent='...';setTimeout(function(){go('chats');b.textContent=mode==='up'?'Create account':'Sign in';toast('Signed in as Ahmed')},550)};
-$('#out').onclick=function(){go('auth')};
+$('#go').onclick=function(){var b=this;b.textContent='...';setTimeout(function(){try{localStorage.setItem(SK,'1')}catch(e){}go('chats');b.textContent=mode==='up'?'Create account':'Sign in';toast('Signed in as Ahmed')},550)};
+$('#out').onclick=function(){try{localStorage.removeItem(SK)}catch(e){}go('auth')};
 /* chats data */
 var colors=['#6c7bff','#27d3b5','#ff7a9c','#ffb547','#9b6cff','#2fb4ff'];
 var chats=[
