@@ -422,8 +422,13 @@ function RouterGuide({ needParent }) {
 
 function pickWeb(accept) {
   return new Promise((resolve) => {
+    // iOS Safari needs the input in the page, otherwise the change event can be lost
     const i = document.createElement('input'); i.type = 'file'; i.accept = accept || '*/*';
-    i.onchange = () => resolve(i.files && i.files[0] ? i.files[0] : null);
+    i.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;width:1px;height:1px';
+    const done = (v) => { try { document.body.removeChild(i); } catch (e) { /* gone */ } resolve(v); };
+    i.onchange = () => done(i.files && i.files[0] ? i.files[0] : null);
+    i.addEventListener('cancel', () => done(null));
+    document.body.appendChild(i);
     i.click();
   });
 }
@@ -1010,7 +1015,7 @@ function StatusSection({ me, chats }) {
       if (cap && containsProfanity(cap)) { setMsg('Not posted: bad language is not allowed here.'); return; }
       const b = await shrinkImage(f, 720, 0.5);
       if (b.length > 300000) { setMsg('Photo is too big. Pick a smaller one.'); return; }
-      await ChatStore.postStatus(me, cap, friendsOf(me, chats).map((x) => x.uid), { kind: 'image', mime: 'image/jpeg', data: b });
+      await ChatStore.postStatus(me, cap || '📷', friendsOf(me, chats).map((x) => x.uid), { kind: 'image', mime: 'image/jpeg', data: b });
       setText('');
     } catch (e) { setMsg('Not posted. The server rules may not allow photo status yet.'); }
   };
@@ -1029,7 +1034,7 @@ function StatusSection({ me, chats }) {
         <Glass><View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><RNText style={{ color: T.text, fontWeight: '700', fontSize: 15 }}>{item.uid === me.uid ? tr('You') : item.name}</RNText><RNText style={{ color: T.sub, fontSize: 13 }}>{hhmm(item.createdAt)}</RNText></View>
           <Image source={{ uri: `data:${item.media.mime};base64,${item.media.data}` }} style={{ width: '100%', height: 320, borderRadius: 18 }} resizeMode="cover" />
-          {!!item.text && <RNText style={{ color: T.text, fontSize: 15 }}>{containsProfanity(item.text) ? 'Message hidden: bad language' : item.text}</RNText>}
+          {!!item.text && item.text !== '📷' && <RNText style={{ color: T.text, fontSize: 15 }}>{containsProfanity(item.text) ? 'Message hidden: bad language' : item.text}</RNText>}
         </View></Glass>
       ) : (
         <ChatRow name={item.uid === me.uid ? 'You' : item.name} time={hhmm(item.createdAt)} last={containsProfanity(item.text) ? 'Message hidden: bad language' : item.text} />
