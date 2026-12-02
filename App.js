@@ -424,14 +424,14 @@ function pickWeb(accept) {
   });
 }
 const readB64 = (file) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(file); });
-async function shrinkImage(file) {
+async function shrinkImage(file, maxDim = 900, q = 0.5) {
   const url = URL.createObjectURL(file);
   const img = await new Promise((res, rej) => { const im = new window.Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
-  const k = Math.min(1, 900 / Math.max(img.width, img.height));
+  const k = Math.min(1, maxDim / Math.max(img.width, img.height));
   const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   URL.revokeObjectURL(url);
-  return c.toDataURL('image/jpeg', 0.5).split(',')[1];
+  return c.toDataURL('image/jpeg', q).split(',')[1];
 }
 
 function NativeApp() {
@@ -998,6 +998,18 @@ function StatusSection({ me, chats }) {
     try { await ChatStore.postStatus(me, t, friendsOf(me, chats).map((f) => f.uid)); setText(''); }
     catch (e) { setMsg('Not posted. Check the internet.'); }
   };
+  const postPhoto = async () => {
+    setMsg('');
+    try {
+      const f = await pickWeb('image/*'); if (!f) return;
+      const cap = text.trim();
+      if (cap && containsProfanity(cap)) { setMsg('Not posted: bad language is not allowed here.'); return; }
+      const b = await shrinkImage(f, 720, 0.5);
+      if (b.length > 300000) { setMsg('Photo is too big. Pick a smaller one.'); return; }
+      await ChatStore.postStatus(me, cap, friendsOf(me, chats).map((x) => x.uid), { kind: 'image', mime: 'image/jpeg', data: b });
+      setText('');
+    } catch (e) { setMsg('Not posted. The server rules may not allow photo status yet.'); }
+  };
   return (
     <FlatList data={list} keyExtractor={(x) => x.id} contentContainerStyle={{ gap: 0, paddingBottom: 110 }}
       ListHeaderComponent={
@@ -1005,12 +1017,19 @@ function StatusSection({ me, chats }) {
           <Field value={text} onChangeText={setText} placeholder="Write a status (text only)" maxLength={300} />
           {!!msg && <Text style={s.err}>{msg}</Text>}
           <Btn small title="Post status" onPress={post} />
+          {WEB && <Btn small kind="ghost" title="Post a photo" onPress={postPhoto} />}
           <Text style={s.sub}>Text only. Disappears after 24 hours. Your accepted friends and your parent can see it.</Text>
         </View></Glass>}
       ListEmptyComponent={<Text style={s.sub}>No status from friends in the last 24 hours.</Text>}
-      renderItem={({ item }) => (
+      renderItem={({ item }) => (item.media && item.media.data ? (
+        <Glass><View style={{ gap: 8 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><RNText style={{ color: T.text, fontWeight: '700', fontSize: 15 }}>{item.uid === me.uid ? tr('You') : item.name}</RNText><RNText style={{ color: T.sub, fontSize: 13 }}>{hhmm(item.createdAt)}</RNText></View>
+          <Image source={{ uri: `data:${item.media.mime};base64,${item.media.data}` }} style={{ width: '100%', height: 320, borderRadius: 18 }} resizeMode="cover" />
+          {!!item.text && <RNText style={{ color: T.text, fontSize: 15 }}>{containsProfanity(item.text) ? 'Message hidden: bad language' : item.text}</RNText>}
+        </View></Glass>
+      ) : (
         <ChatRow name={item.uid === me.uid ? 'You' : item.name} time={hhmm(item.createdAt)} last={containsProfanity(item.text) ? 'Message hidden: bad language' : item.text} />
-      )} />
+      ))} />
   );
 }
 

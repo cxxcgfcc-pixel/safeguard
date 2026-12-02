@@ -131,9 +131,9 @@ export function listWatchedGroups(uid, cb, onErr) {
   return onSnapshot(query(collection(db, 'groups'), where('watchers', 'array-contains', uid)), (s) => cb(sortChats(s.docs)), onErr);
 }
 // ---- status: text only, shown for 24 hours (filtered in the app), audience = accepted friends
-export async function postStatus(mine, text, friendUids) {
+export async function postStatus(mine, text, friendUids, media) {
   await addDoc(collection(db, 'statuses'), {
-    uid: mine.uid, name: mine.name, text: text.trim().slice(0, 300),
+    uid: mine.uid, name: mine.name, text: text.trim().slice(0, 300), ...(media ? { media } : {}),
     audience: [mine.uid, ...friendUids], watchers: mine.parentUid ? [mine.parentUid] : [], createdAt: serverTimestamp(),
   });
 }
