@@ -177,7 +177,7 @@ function WebApp() {
           {tab === 'family' && <Family onGo={setTab} />}
           {tab === 'dns' && <WebDns />}
         </View>
-        <CrystalNav key="w" tabs={[['home', 'home', 'Home'], ['chats', 'chat', 'Chats'], ['status', 'status', 'Status'], ['groups', 'groups', 'Groups'], ['family', 'groups', 'Family'], ['dns', 'globe', 'DNS']]} tab={tab === 'chat' ? csec : tab} onTab={(k) => { if (k === 'chats' || k === 'status' || k === 'groups') { if (inRoom) { setInRoom(false); setChatKey((n) => n + 1); } setCsec(k); setTab('chat'); } else setTab(k); }} />
+        {!(inRoom && tab === 'chat') && <CrystalNav key="w" tabs={[['home', 'home', 'Home'], ['chats', 'chat', 'Chats'], ['status', 'status', 'Status'], ['groups', 'groups', 'Groups'], ['family', 'groups', 'Family'], ['dns', 'globe', 'DNS']]} tab={tab === 'chat' ? csec : tab} onTab={(k) => { if (k === 'chats' || k === 'status' || k === 'groups') { if (inRoom) { setInRoom(false); setChatKey((n) => n + 1); } setCsec(k); setTab('chat'); } else setTab(k); }} />}
       </View>
     </Shell>
   );
