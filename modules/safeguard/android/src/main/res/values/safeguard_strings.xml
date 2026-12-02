@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="safeguard_service_description">SafeGuard reads on-screen text to block adult content and to enforce the daily screen time limit. Text is checked on the device and is never sent anywhere.</string>
+</resources>

@@ -1,0 +1,37 @@
+{
+  "name": "safe-guard",
+  "version": "1.0.0",
+  "main": "node_modules/expo/AppEntry.js",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "test": "node src/filters.test.js",
+    "server": "node server/index.js",
+    "web": "expo start --web",
+    "build:web": "expo export -p web",
+    "serve:web": "node server/web.js",
+    "start:web": "npm run build:web && npm run serve:web"
+  },
+  "dependencies": {
+    "@expo/metro-runtime": "~3.2.3",
+    "@react-native-async-storage/async-storage": "1.23.1",
+    "expo": "~51.0.0",
+    "expo-blur": "~13.0.3",
+    "expo-clipboard": "~6.0.3",
+    "expo-constants": "~16.0.2",
+    "expo-document-picker": "~12.0.2",
+    "expo-file-system": "~17.0.1",
+    "expo-image-picker": "~15.1.0",
+    "expo-linear-gradient": "~13.0.2",
+    "expo-notifications": "~0.28.19",
+    "expo-status-bar": "~1.12.1",
+    "firebase": "^10.14.1",
+    "react": "18.2.0",
+    "react-dom": "18.2.0",
+    "react-native": "0.74.5",
+    "react-native-svg": "15.2.0",
+    "react-native-web": "~0.19.10",
+    "react-native-webview": "13.8.6"
+  },
+  "private": true
+}

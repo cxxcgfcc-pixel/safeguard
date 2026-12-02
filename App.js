@@ -1,0 +1,1286 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Animated, PanResponder, FlatList, Image, Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text as RNText,
+  TextInput, View, Modal, KeyboardAvoidingView, StatusBar as RNStatusBar, Switch } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
+import * as Clipboard from 'expo-clipboard';
+import Svg, { Circle, Path } from 'react-native-svg';
+import { containsProfanity } from './src/filters';
+import * as SG from './modules/safeguard';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system';
+import * as ChatStore from './src/chatStore';
+import * as Notify from './src/notify';
+import * as Sync from './src/sync';
+import { sha256 } from './src/sha256';
+
+const AR = {"Home": "الرئيسية", "Chat and groups": "الشات والمجموعات", "Chats, groups and status with your friends": "محادثات ومجموعات وحالات مع أصدقائك", "Block adult sites on this device": "حجب المواقع الإباحية على الجهاز", "Profanity protection": "حماية من الألفاظ السيئة", "Bad words are blocked in chat. Parents can read their children's chats.": "الألفاظ السيئة ممنوعة في الشات. أولياء الأمور يقدروا يقرأوا شات أطفالهم.", "Always on": "شغالة دايماً", "‹ Home": "‹ الرئيسية", "Cancel": "إلغاء", "Parent PIN": "رمز ولي الأمر", "Enter the PIN to change settings.": "أدخل الرمز لتغيير الإعدادات.", "Wrong PIN": "الرمز غلط", "Time is up": "الوقت خلص", "Ask a parent to enter the PIN for 15 more minutes.": "اطلب من ولي الأمر إدخال الرمز لإضافة 15 دقيقة.", "Repeat the PIN": "أعد الرمز", "Enter the same 4 digits again.": "أدخل نفس الأرقام الأربعة مرة تانية.", "Create parent PIN": "إنشاء رمز ولي الأمر", "Choose 4 digits. Only the parent should know it.": "اختر 4 أرقام. ولي الأمر بس هو اللي يعرفها.", "PINs did not match, start again": "الرمزان غير متطابقين، ابدأ من جديد", "Install the APK": "ثبّت التطبيق", "This app needs its Android part. Open it from the installed APK, not Expo Go.": "التطبيق محتاج الجزء الخاص بأندرويد. افتحه من الـ APK المثبّت مش من Expo Go.", "PIN changed": "تم تغيير الرمز", "Time": "الوقت", "Chat": "الشات", "DNS": "DNS", "Protect": "الحماية", "🔓 Lock now": "🔓 قفل الآن", "🔒 Parent": "🔒 ولي الأمر", "left today": "متبقي اليوم", "● Protection on": "● الحماية شغالة", "● Protection off, see Protect tab": "● الحماية متوقفة، شوف تبويب الحماية", "Daily limit": "الحد اليومي", "When time is up the phone shows a PIN screen. Only the parent PIN adds time.": "لما الوقت يخلص التليفون بيعرض شاشة الرمز. رمز ولي الأمر بس هو اللي يزود الوقت.", "Reset today's usage": "تصفير استخدام اليوم", "Harmful pages blocked": "صفحات ضارة تم حجبها", "🔒 PIN needed": "🔒 يلزم الرمز", "Family chat": "شات العائلة", "Your name": "اسمك", "Family code (same on every phone)": "كود العائلة (نفسه على كل تليفون)", "Enter your name.": "اكتب اسمك.", "Choose a different name.": "اختر اسم تاني.", "The family code needs at least 6 letters or numbers.": "كود العائلة لازم يكون 6 حروف أو أرقام على الأقل.", "Join chat": "دخول الشات", "Everyone who types the same code is in the same chat. The parent joins with the same code and can read everything. Pick a code that is hard to guess.": "كل اللي يكتب نفس الكود يبقى في نفس الشات. ولي الأمر يدخل بنفس الكود ويقدر يقرأ كل حاجة. اختار كود صعب التخمين.", "No connection to the chat server.": "مفيش اتصال بسيرفر الشات.", "Loading...": "جاري التحميل...", "Try again": "حاول تاني", "🔒 Leave chat": "🔒 خروج من الشات", "Everyone with the family code, including the parent, can read this chat.": "كل من معه كود العائلة، ومنهم ولي الأمر، يقدر يقرأ الشات.", "Not sent. Check the internet.": "لم يُرسل. تأكد من الإنترنت.", "Not sent: bad language is not allowed here.": "لم يُرسل: الألفاظ السيئة ممنوعة هنا.", "Photo is too big. Pick a smaller one.": "الصورة كبيرة. اختر أصغر.", "File is too big (limit about 500 KB).": "الملف كبير (الحد حوالي 500 كيلوبايت).", "Send": "إرسال", "Choose what to send": "اختر ما ترسله", "Photo": "صورة", "File": "ملف", "Message": "رسالة", "Saved": "تم الحفظ", "Could not save the file": "تعذر حفظ الملف", "DNS filter": "فلتر DNS", "Block adult sites": "حجب المواقع الإباحية", "Works in Chrome, Google, Facebook and every app. About one minute.": "يشتغل في كروم وجوجل وفيسبوك وكل التطبيقات. حوالي دقيقة.", "Copy the filter address": "انسخ عنوان الفلتر", "Copy address": "نسخ العنوان", "Open the network settings": "افتح إعدادات الشبكة", "Find \"Private DNS\" (search for it if needed), choose \"Private DNS provider hostname\".": "دور على \"Private DNS\" (ابحث عنه لو لزم) واختار \"Private DNS provider hostname\".", "Open settings": "فتح الإعدادات", "Paste and Save": "الصق واحفظ", "Long-press the box, tap Paste, then Save.": "اضغط مطولاً على الخانة، اختر لصق، ثم حفظ.", "Check it works": "اتأكد إنه شغال", "Test now": "اختبر الآن", "Tap to test.": "اضغط للاختبار.", "Testing…": "جاري الاختبار…", "No internet, try again when connected.": "مفيش إنترنت، جرب لما تتصل.", "Working: an adult test site was blocked.": "شغال: تم حجب موقع اختبار إباحي.", "Not working yet: the test site still loads. Check steps 2 and 3.": "لسه مش شغال: موقع الاختبار لسه بيفتح. راجع الخطوتين 2 و3.", "Copied": "تم النسخ", "Address copied. Now tap \"Open settings\".": "تم نسخ العنوان. دوس الآن \"فتح الإعدادات\".", "1. Screen monitor": "1. مراقب الشاشة", "Reads on-screen text in all apps and goes back when adult words show up. Also counts screen time everywhere.": "يقرأ النص على الشاشة في كل التطبيقات ويرجع لو ظهرت كلمات إباحية. وكمان بيحسب وقت الشاشة في كل مكان.", "● On": "● شغال", "● Off": "● متوقف", "Android 13 and newer hides this switch for apps installed from a file. First tap \"App info\", the three dots, then \"Allow restricted settings\". After that tap \"Open Accessibility\" and turn on SafeGuard protection.": "أندرويد 13 وأحدث بيخفي المفتاح ده للتطبيقات المثبتة من ملف. اضغط أولاً \"معلومات التطبيق\"، النقاط التلاتة، ثم \"السماح بالإعدادات المقيدة\". بعدها اضغط \"فتح إمكانية الوصول\" وشغّل حماية SafeGuard.", "App info": "معلومات التطبيق", "Open Accessibility": "فتح إمكانية الوصول", "It cannot see pictures or video, so an image-only page can get through, and a normal page may be blocked by mistake.": "مبيشوفش الصور أو الفيديو، فممكن صفحة صور بس تعدي، وممكن صفحة عادية تتحجب بالغلط.", "2. Stop uninstall": "2. منع الحذف", "Makes Android ask for \"deactivate admin\" before SafeGuard can be removed.": "بيخلي أندرويد يطلب \"إلغاء تفعيل المشرف\" قبل ما يتشال SafeGuard.", "Turn on": "تفعيل", "Change PIN": "تغيير الرمز", "A child can still switch things off in Android Settings. Google Family Link on top is the strongest setup.": "الطفل ممكن يطفي حاجات من إعدادات أندرويد. استخدام Google Family Link فوق ده هو الأقوى.", "Sign in": "تسجيل الدخول", "Create account": "إنشاء حساب", "Username (letters, numbers, _)": "اسم المستخدم (حروف وأرقام و _)", "Password": "كلمة المرور", "Phone number (not verified, kept private)": "رقم الهاتف (غير موثّق، يظل خاصاً)", "I am a child": "أنا طفل", "I am a parent": "أنا ولي أمر", "Parent's username (parent signs up first)": "اسم مستخدم ولي الأمر (ولي الأمر يسجّل أولاً)", "Your parent can see your chats. This cannot be changed later.": "ولي أمرك يقدر يشوف شاتك. ده مينفعش يتغير بعدين.", "As a parent you can read the chats of children linked to you.": "كولي أمر تقدر تقرأ شات الأطفال المرتبطين بك.", "New here? Create an account": "جديد هنا؟ أنشئ حساب", "I have an account": "عندي حساب", "Forgot your password? It cannot be reset. Create a new account.": "نسيت كلمة المرور؟ مينفعش تتسترجع. أنشئ حساب جديد.", "Username: 3 to 20 letters, numbers or _.": "اسم المستخدم: من 3 إلى 20 حرف أو رقم أو _.", "Password must be at least 6 characters.": "كلمة المرور 6 أحرف على الأقل.", "Choose a different name or username.": "اختر اسم أو اسم مستخدم تاني.", "Enter your phone number.": "اكتب رقم هاتفك.", "Enter your parent's username.": "اكتب اسم مستخدم ولي أمرك.", "This username is taken.": "اسم المستخدم ده مأخوذ.", "Wrong username or password.": "اسم المستخدم أو كلمة المرور غلط.", "No parent account with that username. The parent must sign up first.": "مفيش حساب ولي أمر بالاسم ده. ولي الأمر لازم يسجّل أولاً.", "No internet connection.": "مفيش إنترنت.", "Something went wrong. Try again.": "حصل خطأ. حاول تاني.", "Chats": "المحادثات", "Monitor": "المراقبة", "Log out": "خروج", "‹ Back": "‹ رجوع", "Your parent can see your chats.": "ولي أمرك يقدر يشوف شاتك.", "Friend's exact username": "اسم مستخدم صديقك بالظبط", "Add": "إضافة", "That is you.": "ده انت.", "No user with exactly this username.": "مفيش مستخدم بالاسم ده بالظبط.", "Friend request sent.": "تم إرسال طلب الصداقة.", "Could not open the chat.": "تعذر فتح المحادثة.", "No chats yet. Type a friend's username above to send a request.": "مفيش محادثات لسه. اكتب اسم مستخدم صديقك فوق لإرسال طلب.", "sent you a friend request": "أرسل لك طلب صداقة", "Accept": "قبول", "Decline": "رفض", "Friend request sent, waiting for a reply": "تم إرسال الطلب، في انتظار الرد", "Waiting for the friend request to be accepted.": "في انتظار قبول طلب الصداقة.", "Read only. You are viewing as a parent.": "للقراءة فقط. أنت تشاهد كولي أمر.", "No chats from your children yet.": "مفيش شات من أطفالك لسه.", "Children linked to you:": "الأطفال المرتبطون بك:", "none yet": "لا أحد بعد", "Message hidden: bad language": "رسالة محجوبة: ألفاظ سيئة", "Groups": "المجموعات", "Status": "الحالة", "New group": "مجموعة جديدة", "Group name": "اسم المجموعة", "Create group": "إنشاء مجموعة", "No groups yet.": "مفيش مجموعات لسه.", "Enter a group name.": "اكتب اسم المجموعة.", "Pick at least one friend.": "اختر صديق واحد على الأقل.", "A group can have 20 people at most.": "المجموعة 20 شخص كحد أقصى.", "Could not create the group.": "تعذر إنشاء المجموعة.", "Pick friends (members cannot be added later):": "اختر الأصدقاء (مينفعش إضافة أعضاء بعد كده):", "Add friends first. Only accepted friends can join a group.": "ضيف أصدقاء الأول. الأصدقاء المقبولين بس يقدروا يدخلوا المجموعة.", "Parents of every child in a group can read it.": "أولياء أمور كل طفل في المجموعة يقدروا يقرأوها.", "Write a status (text only)": "اكتب حالتك (نص فقط)", "Post status": "نشر الحالة", "Text only. Disappears after 24 hours. Your accepted friends and your parent can see it.": "نص فقط. بتختفي بعد 24 ساعة. أصدقاؤك المقبولين وولي أمرك يقدروا يشوفوها.", "No status from friends in the last 24 hours.": "مفيش حالات من الأصدقاء في آخر 24 ساعة.", "Not posted: bad language is not allowed here.": "لم تُنشر: الألفاظ السيئة ممنوعة هنا.", "Not posted. Check the internet.": "لم تُنشر. تأكد من الإنترنت.", "You": "أنت", "Status posts (24h)": "حالات (24 ساعة)"};
+Object.assign(AR, {"Filter every device (router)": "فلترة كل الأجهزة (الراوتر)", "Set this once on the Wi-Fi router and every phone, TV, console and laptop on the network is filtered.": "اضبطها مرة واحدة على راوتر الواي فاي وكل موبايل وتلفزيون وجهاز ألعاب ولابتوب على الشبكة يتفلتر.", "Open the router page": "افتح صفحة الراوتر", "Connect to the home Wi-Fi, open http://192.168.1.1 or http://192.168.0.1 in a browser and log in. The password is often on the router sticker.": "اتصل بواي فاي البيت وافتح http://192.168.1.1 أو http://192.168.0.1 في المتصفح وسجل دخول. الباسورد غالبًا مكتوب على ملصق الراوتر.", "Find the DNS settings": "ادخل على إعدادات DNS", "Look under DNS, WAN, Internet or DHCP. Change Automatic to Manual.": "دور في DNS أو WAN أو Internet أو DHCP وغير Automatic إلى Manual.", "Enter the IPv4 addresses": "اكتب عناوين IPv4", "Enter the IPv6 addresses": "اكتب عناوين IPv6", "If your router has no IPv6 DNS field, turn IPv6 off on the router. Otherwise devices can skip the filter.": "لو الراوتر ما فيه خانة IPv6 DNS، اقفل IPv6 من الراوتر، وإلا الأجهزة تتجاوز الفلتر.", "Lock it": "أقفلها", "Change the router admin password. If the router can, block other DNS servers (ports 53 and 853) so devices cannot use their own.": "غير باسورد دخول الراوتر. ولو الراوتر يسمح، امنع أي DNS تاني (المنفذين 53 و853) عشان الأجهزة ما تستخدم DNS خاص بيها.", "Restart the router and check": "أعد تشغيل الراوتر وجرب", "Phones on mobile data are not covered by the router. Keep the Private DNS step on the phone too.": "الموبايل على بيانات الإنترنت ما يمر على الراوتر. خلي خطوة Private DNS على الموبايل كمان.", "Copy": "نسخ", "Copied": "تم النسخ"});
+Object.assign(AR, {"Family": "العيلة", "Sign in from the Chat tab to manage your family.": "سجل دخول من تبويب الشات عشان تدير العيلة.", "Open Chat": "افتح الشات", "Your parent manages the limits, bedtime and blocked sites for this phone.": "ولي أمرك هو اللي يدير الحدود ووقت النوم والمواقع المحجوبة على الموبايل ده.", "No children linked yet. A child signs up with your username as parent.": "مفيش أطفال مرتبطين لسه. الطفل يسجل حساب ويكتب اسم مستخدمك كولي أمر.", "Child's phone": "موبايل الطفل", "Protection": "الحماية", "Uninstall lock": "قفل الحذف", "Used today": "المستخدم اليوم", "Blocked today": "المحجوب اليوم", "Not reported yet": "لسه ما بعت تقرير", "Daily limit": "الحد اليومي", "Off": "إيقاف", "Bedtime": "وقت النوم", "Start": "البداية", "End": "النهاية", "Phone locks during these hours. A parent PIN gives 30 more minutes.": "الموبايل يتقفل في الساعات دي. PIN ولي الأمر يدي 30 دقيقة زيادة.", "App limits": "حدود التطبيقات", "Search apps": "دور على تطبيق", "Pick an app to set its daily limit.": "اختار تطبيق عشان تحدد وقته اليومي.", "Blocked sites": "مواقع محجوبة", "Allowed sites": "مواقع مسموحة", "Add a site or word": "أضف موقع أو كلمة", "Add": "إضافة", "Allowed sites are never blocked even if a blocked word shows up.": "المواقع المسموحة ما تتحجب حتى لو ظهرت كلمة ممنوعة.", "Child PIN": "PIN الطفل", "New 4-digit PIN": "PIN جديد من 4 أرقام", "Set PIN on child's phone": "غيّر PIN موبايل الطفل", "PIN must be 4 digits.": "الـ PIN لازم يكون 4 أرقام.", "PIN sent to the child phone.": "تم إرسال الـ PIN لموبايل الطفل.", "Weekly report": "التقرير الأسبوعي", "Screen time": "وقت الشاشة", "Daily average": "المتوسط اليومي", "Pages blocked": "صفحات محجوبة", "Most used apps": "أكثر التطبيقات استخدامًا", "No data yet. The child phone reports while SafeGuard is running.": "لسه مفيش بيانات. موبايل الطفل يبعت وSafeGuard شغال.", "Not saved. Check the internet.": "ما اتحفظش. تأكد من الإنترنت.", "Phone not heard from for": "الموبايل ساكت من", "h": "س", "Ask a parent to enter the PIN for 30 more minutes.": "اطلب من ولي الأمر يكتب الـ PIN عشان 30 دقيقة زيادة."});
+Object.assign(AR, {"Today": "اليوم", "Yesterday": "أمس", "Reply": "رد", "Copy": "نسخ", "Delete for everyone": "حذف للجميع", "This message was deleted": "تم حذف هذه الرسالة", "Copied": "تم النسخ"});
+let LANG = 'en';
+const tr = (x) => { if (LANG !== 'ar' || typeof x !== 'string') return x; const t = x.trim(); const v = AR[t]; return v ? x.replace(t, v) : x; };
+const Text = ({ children, ...p }) => <RNText {...p}>{React.Children.map(children, (e) => (typeof e === 'string' ? tr(e) : e))}</RNText>;
+
+const DNS_HOST = 'family-filter-dns.cleanbrowsing.org';
+const PARENT_MINUTES = 3; // parent mode closes by itself after this long
+const SAFE_TOP = Platform.OS === 'android' ? (RNStatusBar.currentHeight || 24) : 0;
+const TOOL_TOP = Platform.OS === 'ios' ? 54 : SAFE_TOP + 8;
+const PAGE_TOP = SAFE_TOP + 56;
+// Expo Go / no native module: run in preview mode instead of showing a dead-end screen
+const PREVIEW = Platform.OS !== 'web' && !SG.available;
+
+// ---------- small building blocks ----------
+const ICONS = {
+  home: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+  chat: 'M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 20.5l1.6-5A8.5 8.5 0 1 1 21 11.5z',
+  globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M3 12h18 M12 3c3 3 3 15 0 18 M12 3c-3 3-3 15 0 18',
+  shield: 'M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z',
+  status: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
+  groups: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z M2.5 20c0-3.3 2.9-6 6.5-6s6.5 2.7 6.5 6 M16 4.3a3.5 3.5 0 0 1 0 6.4 M18 14.2c2 .7 3.5 2.6 3.5 5.8',
+  back: 'M15 5l-7 7 7 7',
+  next: 'M9 5l7 7-7 7',
+  plus: 'M12 5v14M5 12h14',
+  dots: 'M5 12h.01M12 12h.01M19 12h.01',
+  up: 'M12 19V5M5 12l7-7 7 7',
+  moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
+  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M12 2v2 M12 20v2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M2 12h2 M20 12h2 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4',
+  lock: 'M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+  del: 'M21 5H9l-6 7 6 7h12z M16 9l-5 6 M11 9l5 6',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  camera: 'M4 8h3l2-3h6l2 3h3v11H4z M12 11a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
+  send: 'M3 20l18-8L3 4l2 6.5 9 1.5-9 1.5z',
+  reply: 'M10 8V4l-7 7 7 7v-4c6 0 9 2 11 6 0-7-4-12-11-12z',
+};
+function Icon({ name, size = 24, color, sw = 1.9 }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color || T.text} strokeWidth={name === 'dots' ? 3.6 : sw} strokeLinecap="round" strokeLinejoin="round">
+      <Path d={ICONS[name]} />
+    </Svg>
+  );
+}
+function Glass({ style, children, flush }) {
+  return (
+    <View style={[s.glass, style]}>
+      <View style={flush ? null : s.glassInner}>{children}</View>
+    </View>
+  );
+}
+function Btn({ title, onPress, kind, small, disabled }) {
+  return (
+    <Pressable onPress={onPress} disabled={disabled} style={({ pressed }) => [s.btn, kind === 'ghost' && s.btnGhost, small && s.btnSmall, (pressed || disabled) && { opacity: 0.55 }]}>
+      <Text style={[s.btnText, kind === 'ghost' && { color: T.accent }, small && { fontSize: 15 }]}>{title}</Text>
+    </Pressable>
+  );
+}
+const fmtMin = (sec) => `${Math.floor(sec / 60)}m`;
+
+// ---------- PIN pad ----------
+function PinPad({ title, subtitle, onDone, onCancel, error }) {
+  const [v, setV] = useState('');
+  const press = (k) => {
+    if (k === '<') return setV((x) => x.slice(0, -1));
+    if (v.length >= 4) return;
+    const n = v + k;
+    setV(n);
+    if (n.length === 4) setTimeout(() => { onDone(n); setV(''); }, 120);
+  };
+  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '<'];
+  return (
+    <View style={s.pinWrap}>
+      <Icon name="lock" size={34} color={T.text} />
+      <Text style={s.pinTitle}>{title}</Text>
+      <Text style={[s.sub, { textAlign: 'center' }]}>{subtitle}</Text>
+      <View style={s.dots}>{[0, 1, 2, 3].map((i) => <View key={i} style={[s.dot, i < v.length && { backgroundColor: T.text }]} />)}</View>
+      {!!error && <Text style={s.err}>{error}</Text>}
+      <View style={s.pad}>
+        {keys.map((k, i) => (
+          <Pressable key={i} disabled={!k} onPress={() => press(k)} style={({ pressed }) => [s.key, !k && { opacity: 0 }, k === '<' && { backgroundColor: 'transparent' }, pressed && { opacity: 0.5 }]}>
+            {k === '<' ? <Icon name="del" size={26} color={T.text} /> : <Text style={s.keyText}>{k}</Text>}
+          </Pressable>
+        ))}
+      </View>
+      {onCancel && <Btn title="Cancel" kind="ghost" small onPress={onCancel} />}
+    </View>
+  );
+}
+
+// ---------- root ----------
+function MessageNotifier() {
+  useEffect(() => {
+    const ready = Notify.init();
+    let stop = () => {}; let gen = 0;
+    const off = ChatStore.onAuth(async (u) => {
+      const my = ++gen;
+      stop(); stop = () => {};
+      if (!u) return;
+      await ready;
+      const t = await Notify.registerPush();
+      if (my !== gen) return;
+      if (t) { try { await ChatStore.saveToken(u.uid, t); return; } catch (e) { /* fall back to the local watcher */ } }
+      stop = ChatStore.watchIncoming(u.uid, (e) => {
+        if (e.request) { Notify.show(e.from, 'sent you a friend request', null); return; }
+        const m = e.m;
+        const text = m.kind === 'image' ? '📷 Photo' : m.kind === 'file' ? '📄 ' + (m.fileName || 'File')
+          : containsProfanity(m.text || '') ? 'Message hidden: bad language' : (m.text || '');
+        if (e.kind === 'group') Notify.show(e.title, e.from + ': ' + text, e.chatId);
+        else Notify.show(e.from || e.title, text, e.chatId);
+      });
+    });
+    return () => { gen++; off(); stop(); };
+  }, []);
+  return null;
+}
+function ChildSync() {
+  useEffect(() => (Platform.OS === 'web' || !SG.available ? undefined : Sync.watchChild()), []);
+  return null;
+}
+export default function Root() { return <><MessageNotifier /><ChildSync />{Platform.OS === 'web' ? <WebApp /> : <NativeApp />}</>; }
+
+function WebApp() {
+  const [tab, setTab] = useState('home');
+  const [csec, setCsec] = useState('chats');
+  const [inRoom, setInRoom] = useState(false);
+  const [theme, setTheme] = useState('dark');
+  const [lang, setLang] = useState('en');
+  LANG = lang; T = PAL[theme]; s = STYLES[theme];
+  useEffect(() => { AsyncStorage.getItem('lang').then((v) => { if (v === 'ar' || v === 'en') setLang(v); }); AsyncStorage.getItem('theme').then((v) => { if (v === 'light' || v === 'dark') setTheme(v); }); }, []);
+  useEffect(() => { if (typeof document !== 'undefined') { document.documentElement.dir = 'ltr'; document.body.style.backgroundColor = theme === 'dark' ? '#000' : '#fff'; } }, [theme]);
+  const toggleLang = () => { const n = lang === 'ar' ? 'en' : 'ar'; setLang(n); AsyncStorage.setItem('lang', n); };
+  const toggleTheme = () => { const n = theme === 'dark' ? 'light' : 'dark'; setTheme(n); AsyncStorage.setItem('theme', n); };
+  const needParent = (fn) => { if (typeof window === 'undefined' || window.confirm(tr('Log out') + '?')) fn(); };
+  return (
+    <Shell theme={theme} onToggleTheme={toggleTheme} lang={lang} onToggleLang={toggleLang} hideTools={inRoom && tab === 'chat'}>
+      <View style={{ flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
+        <View style={{ flex: 1 }}>
+          {tab === 'home' && <ScrollView contentContainerStyle={s.page}><Text style={s.h1}>SafeGuard</Text><HomeCards onGo={setTab} /></ScrollView>}
+          {tab === 'chat' && <Chat needParent={needParent} onRoom={setInRoom} sec={csec} onHome={() => setTab('home')} />}
+          {tab === 'family' && <Family onGo={setTab} />}
+          {tab === 'dns' && <WebDns />}
+        </View>
+        {!(inRoom && tab === 'chat') && (tab === 'chat'
+          ? <CrystalNav key="c" tabs={[['chats', 'chat', 'Chats'], ['status', 'status', 'Status'], ['groups', 'groups', 'Groups']]} tab={csec} onTab={setCsec} />
+          : <CrystalNav key="o" tabs={[['home', 'home', 'Home'], ['chat', 'chat', 'Chat'], ['family', 'groups', 'Family'], ['dns', 'globe', 'DNS']]} tab={tab} onTab={setTab} />)}
+      </View>
+    </Shell>
+  );
+}
+
+function WebDns() {
+  const [ok, setOk] = useState(false);
+  const [test, setTest] = useState('');
+  const copy = async () => { await Clipboard.setStringAsync(DNS_HOST); setOk(true); setTimeout(() => setOk(false), 2000); };
+  const run = async () => {
+    setTest('Testing…');
+    try { await fetch('https://' + 'pornhub.com', { mode: 'no-cors' }); setTest('Not working yet: the test site still loads. Check steps 2 and 3.'); }
+    catch (e) { setTest(navigator.onLine ? 'Working: an adult test site was blocked.' : 'No internet, try again when connected.'); }
+  };
+  return (
+    <ScrollView contentContainerStyle={s.page}>
+      <Text style={s.h2}>DNS filter</Text>
+      <Text style={s.p}>Block adult sites</Text>
+      <Text style={s.sub}>Works in every browser and app on the device. About one minute.</Text>
+      <Glass style={{ marginTop: 10 }}><View>
+        <Text style={s.code} selectable>{DNS_HOST}</Text>
+        <Btn title={ok ? 'Copied' : 'Copy address'} onPress={copy} />
+      </View></Glass>
+      <Glass style={{ marginTop: 10 }}><View>
+        <RNText style={s.p}>{'Android: Settings > Network > Private DNS > "Private DNS provider hostname" > paste > Save.'}</RNText>
+        <RNText style={s.p}>{'iPhone / iPad: use the free "DNSecure" app or a DNS profile for this hostname (iOS has no simple field for it).'}</RNText>
+        <RNText style={s.p}>{'Windows / Mac: network settings > DNS over HTTPS, or use the CleanBrowsing family filter setup page.'}</RNText>
+        <RNText style={s.p}>{'Chrome: Settings > Privacy > Security > Use secure DNS > choose CleanBrowsing (Family).'}</RNText>
+      </View></Glass>
+      <RouterGuide />
+      <Text style={[s.sub, { marginTop: 10 }]}>A child can still change this in settings. On the web version only the Android app can enforce it.</Text>
+    </ScrollView>
+  );
+}
+
+const DNS4 = ['185.228.168.168', '185.228.169.168'];
+const DNS6 = ['2a0d:2a00:1::', '2a0d:2a00:2::'];
+function RouterGuide({ needParent }) {
+  const [c, setC] = useState('');
+  const copy = (v) => {
+    const go = async () => { await Clipboard.setStringAsync(v); setC(v); setTimeout(() => setC(''), 1500); };
+    if (needParent) needParent(go); else go();
+  };
+  const addr = (v) => (
+    <Pressable key={v} onPress={() => copy(v)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'stretch' }}>
+      <Text style={[s.code, { flex: 1, marginVertical: 3 }]} selectable>{v}</Text>
+      <Text style={{ color: T.accent, fontSize: 14 }}>{c === v ? 'Copied' : 'Copy'}</Text>
+    </Pressable>
+  );
+  return (
+    <Glass>
+      <Text style={s.h2}>Filter every device (router)</Text>
+      <Text style={s.sub}>Set this once on the Wi-Fi router and every phone, TV, console and laptop on the network is filtered.</Text>
+      <Step n={1} title="Open the router page" body="Connect to the home Wi-Fi, open http://192.168.1.1 or http://192.168.0.1 in a browser and log in. The password is often on the router sticker." />
+      <Step n={2} title="Find the DNS settings" body="Look under DNS, WAN, Internet or DHCP. Change Automatic to Manual." />
+      <Step n={3} title="Enter the IPv4 addresses">{DNS4.map(addr)}</Step>
+      <Step n={4} title="Enter the IPv6 addresses" body="If your router has no IPv6 DNS field, turn IPv6 off on the router. Otherwise devices can skip the filter.">{DNS6.map(addr)}</Step>
+      <Step n={5} title="Lock it" body="Change the router admin password. If the router can, block other DNS servers (ports 53 and 853) so devices cannot use their own." />
+      <Step n={6} title="Restart the router and check" />
+      <Text style={[s.sub, { marginTop: 10 }]}>Phones on mobile data are not covered by the router. Keep the Private DNS step on the phone too.</Text>
+    </Glass>
+  );
+}
+
+function pickWeb(accept) {
+  return new Promise((resolve) => {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = accept || '*/*';
+    i.onchange = () => resolve(i.files && i.files[0] ? i.files[0] : null);
+    i.click();
+  });
+}
+const readB64 = (file) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(file); });
+async function shrinkImage(file) {
+  const url = URL.createObjectURL(file);
+  const img = await new Promise((res, rej) => { const im = new window.Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
+  const k = Math.min(1, 900 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  URL.revokeObjectURL(url);
+  return c.toDataURL('image/jpeg', 0.5).split(',')[1];
+}
+
+function NativeApp() {
+  const [ready, setReady] = useState(false);
+  const [hasPin, setHasPin] = useState(false);
+  const [tab, setTab] = useState('home');
+  const [parentUntil, setParentUntil] = useState(0);
+  const [csec, setCsec] = useState('chats');
+  const [askPin, setAskPin] = useState(null); // callback to run after the PIN is right
+  const [pinErr, setPinErr] = useState('');
+  const [info, setInfo] = useState({ used: 0, allowed: 3600, limit: 60, svc: false, admin: false, blocked: 0, lock: '' });
+  const [now, setNow] = useState(Date.now());
+  const [changing, setChanging] = useState(false);
+  const [inRoom, setInRoom] = useState(false);
+  const [theme, setTheme] = useState('dark');
+  const [lang, setLang] = useState('en');
+  LANG = lang;
+  T = PAL[theme]; s = STYLES[theme];
+  useEffect(() => { AsyncStorage.getItem('lang').then((v) => { if (v === 'ar' || v === 'en') setLang(v); }); }, []);
+  const toggleLang = () => { const n = lang === 'ar' ? 'en' : 'ar'; setLang(n); AsyncStorage.setItem('lang', n); };
+  useEffect(() => { AsyncStorage.getItem('theme').then((v) => { if (v === 'light' || v === 'dark') setTheme(v); }); }, []);
+  const toggleTheme = () => { const n = theme === 'dark' ? 'light' : 'dark'; setTheme(n); AsyncStorage.setItem('theme', n); };
+
+  useEffect(() => { setHasPin(SG.hasPin()); setReady(true); }, []);
+  useEffect(() => {
+    const id = setInterval(() => {
+      setNow(Date.now());
+      setInfo({
+        used: SG.getUsedSeconds(), allowed: SG.getAllowedSeconds(), limit: SG.getLimitMinutes(),
+        svc: SG.isServiceEnabled(), admin: SG.isAdminActive(), blocked: SG.getBlockedCount(), lock: SG.getLockReason(),
+      });
+    }, 1500);
+    return () => clearInterval(id);
+  }, []);
+
+  const parent = PREVIEW || now < parentUntil;
+  // run an action only in parent mode, otherwise ask for the PIN first
+  const needParent = useCallback((fn) => {
+    if (PREVIEW || Date.now() < parentUntil) fn();
+    else { setPinErr(''); setAskPin(() => fn); }
+  }, [parentUntil]);
+
+  if (!ready) return <View style={s.root} />;
+  if (!hasPin && !PREVIEW) return <Shell><SetupPin onSet={(p) => { SG.setPin(p); setHasPin(true); setParentUntil(Date.now() + PARENT_MINUTES * 60000); }} /></Shell>;
+
+  if (changing) return <Shell><SetupPin onSet={(p) => { SG.setPin(p); setChanging(false); Alert.alert(tr('PIN changed')); }} /></Shell>;
+  const limitSec = info.allowed;
+  const locked = !!info.lock || (info.limit > 0 && info.used >= limitSec);
+  if (locked) {
+    const bed = info.lock === 'bedtime';
+    return (
+      <Shell>
+        <PinPad title={bed ? 'Bedtime' : 'Time is up'} subtitle={bed ? 'Ask a parent to enter the PIN for 30 more minutes.' : 'Ask a parent to enter the PIN for 15 more minutes.'} error={pinErr}
+          onDone={(p) => { if (SG.checkPin(p)) { if (bed) SG.addBedtimePass(30); else SG.addBonusMinutes(15); setPinErr(''); } else setPinErr('Wrong PIN'); }} />
+      </Shell>
+    );
+  }
+  if (askPin) {
+    return (
+      <Shell>
+        <PinPad title="Parent PIN" subtitle="Enter the PIN to change settings." error={pinErr}
+          onCancel={() => setAskPin(null)}
+          onDone={(p) => {
+            if (SG.checkPin(p)) { const fn = askPin; setParentUntil(Date.now() + PARENT_MINUTES * 60000); setAskPin(null); setPinErr(''); setTimeout(fn, 50); }
+            else setPinErr('Wrong PIN');
+          }} />
+      </Shell>
+    );
+  }
+
+  return (
+    <Shell theme={theme} onToggleTheme={toggleTheme} lang={lang} onToggleLang={toggleLang} hideTools={inRoom && tab === 'chat'}>
+      <View style={{ flex: 1 }}>
+        {tab === 'home' && <Home info={info} parent={parent} needParent={needParent} onLock={() => setParentUntil(0)} top={<HomeCards onGo={setTab} />} />}
+        {tab === 'chat' && <Chat needParent={needParent} onRoom={setInRoom} sec={csec} onHome={() => setTab('home')} />}
+        {tab === 'family' && <Family onGo={setTab} />}
+        {tab === 'dns' && <DNS needParent={needParent} parent={parent} />}
+        {tab === 'protect' && <Protect info={info} parent={parent} needParent={needParent} onChangePin={() => setChanging(true)} />}
+      </View>
+      {!(inRoom && tab === 'chat') && (tab === 'chat'
+        ? <CrystalNav key="c" tabs={[['chats', 'chat', 'Chats'], ['status', 'status', 'Status'], ['groups', 'groups', 'Groups']]} tab={csec} onTab={setCsec} />
+        : <CrystalNav key="o" tabs={[['home', 'home', 'Home'], ['chat', 'chat', 'Chat'], ['family', 'groups', 'Family'], ['dns', 'globe', 'DNS'], ['protect', 'shield', 'Protect']]} tab={tab} onTab={setTab} />)}
+    </Shell>
+  );
+}
+
+function Shell({ children, theme, onToggleTheme, lang, onToggleLang, hideTools }) {
+  const tb = { position: 'absolute', top: TOOL_TOP, width: 36, height: 36, borderRadius: 18, backgroundColor: T.fill, alignItems: 'center', justifyContent: 'center' };
+  return (
+    <View style={s.root}>
+      <StatusBar style={T.status} />
+      <SafeAreaView style={{ flex: 1 }}>{children}</SafeAreaView>
+      {!hideTools && onToggleLang && (
+        <Pressable onPress={onToggleLang} style={[tb, { right: 60 }]}>
+          <RNText style={{ fontSize: 13, fontWeight: '700', color: T.accent }}>{lang === 'ar' ? 'EN' : 'ع'}</RNText>
+        </Pressable>
+      )}
+      {!hideTools && onToggleTheme && (
+        <Pressable onPress={onToggleTheme} style={[tb, { right: 16 }]}>
+          <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={19} color={T.accent} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+function CrystalNav({ tabs, tab, onTab }) {
+  const [W, setW] = useState(0);
+  const idx = Math.max(0, tabs.findIndex((x) => x[0] === tab));
+  const tw = W / tabs.length;
+  const x = useRef(new Animated.Value(0)).current;
+  const pop = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (!tw) return;
+    Animated.spring(x, { toValue: idx * tw + tw / 2 - 32, useNativeDriver: true, friction: 8, tension: 90 }).start();
+    pop.setValue(0.7); Animated.spring(pop, { toValue: 1, friction: 4, useNativeDriver: true }).start();
+  }, [idx, tw]);
+  return (
+    <View style={s.nav} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+      {tw > 0 && <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 8, width: 64, height: 32, borderRadius: 16, backgroundColor: T.navOn, transform: [{ translateX: x }, { scaleX: pop }] }} />}
+      {tabs.map(([k, i, l]) => (
+        <Pressable key={k} style={s.navBtn} onPress={() => onTab(k)}>
+          <Icon name={i} size={24} color={tab === k ? T.text : T.sub} />
+          <Text style={[s.navLabel, tab === k && { color: T.text, fontWeight: '700' }]}>{l}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+function Fab({ onPress, icon = 'plus' }) {
+  const a = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.spring(a, { toValue: 1, friction: 5, tension: 90, useNativeDriver: true }).start(); }, []);
+  return (
+    <Animated.View style={{ position: 'absolute', right: 18, bottom: 84, transform: [{ scale: a }] }}>
+      <Pressable onPress={onPress} style={({ pressed }) => ({ width: 56, height: 56, borderRadius: 18, backgroundColor: T.fab, alignItems: 'center', justifyContent: 'center', elevation: 6, transform: [{ scale: pressed ? 0.9 : 1 }] })}>
+        <Icon name={icon} size={26} color="#fff" sw={2.4} />
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+function SetupPin({ onSet }) {
+  const [first, setFirst] = useState(null);
+  const [err, setErr] = useState('');
+  return (
+    <PinPad title={first ? 'Repeat the PIN' : 'Create parent PIN'} subtitle={first ? 'Enter the same 4 digits again.' : 'Choose 4 digits. Only the parent should know it.'} error={err}
+      onDone={(p) => {
+        if (!first) { setFirst(p); setErr(''); }
+        else if (p === first) onSet(p);
+        else { setErr('PINs did not match, start again'); setFirst(null); }
+      }} />
+  );
+}
+
+// ---------- Home / time ----------
+function HomeCards({ onGo }) {
+  const items = [
+    ['chat', '#30D158', 'Chat and groups', 'Chats, groups and status with your friends', () => onGo('chat'), null],
+    ['globe', '#0A84FF', 'DNS filter', 'Block adult sites on this device', () => onGo('dns'), null],
+    ['shield', '#FF9F0A', 'Profanity protection', "Bad words are blocked in chat. Parents can read their children's chats.", null, 'Always on'],
+  ];
+  return (
+    <Glass flush>
+      {items.map(([icon, col, title, body, onPress, tag], i) => (
+        <Pressable key={title} onPress={onPress || undefined} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 14 }, pressed && onPress && { backgroundColor: T.fill }]}>
+          <View style={{ width: 34, height: 34, borderRadius: 8, backgroundColor: col, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={20} color="#fff" /></View>
+          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12, paddingRight: 14, borderBottomWidth: i < items.length - 1 ? StyleSheet.hairlineWidth : 0, borderBottomColor: T.sep }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: T.text, fontSize: 17 }}>{title}</Text>
+              <Text style={{ color: T.sub, fontSize: 13, marginTop: 2 }}>{body}</Text>
+            </View>
+            {tag ? <Text style={{ color: T.ok, fontSize: 14, fontWeight: '600' }}>{tag}</Text> : <Icon name="next" size={16} color={T.sub} />}
+          </View>
+        </Pressable>
+      ))}
+    </Glass>
+  );
+}
+
+function Home({ info, parent, needParent, onLock, top }) {
+  const limitSec = info.allowed;
+  const pct = Math.min(1, info.used / Math.max(1, limitSec));
+  const R = 82, C = 2 * Math.PI * R;
+  const left = Math.max(0, limitSec - info.used);
+  const protectionOn = info.svc;
+  return (
+    <ScrollView contentContainerStyle={s.page}>
+      <View style={s.rowBetween}>
+        <Text style={s.h1}>SafeGuard</Text>
+        <Btn small kind="ghost" title={parent ? 'Lock now' : 'Parent'} onPress={() => (parent ? onLock() : needParent(() => {}))} />
+      </View>
+      {top}
+      <Glass style={{ alignItems: 'center' }}>
+        <View style={{ width: 190, height: 190, alignItems: 'center', justifyContent: 'center' }}>
+          <Svg width={190} height={190} style={{ transform: [{ rotate: '-90deg' }] }}>
+            <Circle cx={95} cy={95} r={R} stroke={T.ring} strokeWidth={14} fill="none" />
+            <Circle cx={95} cy={95} r={R} stroke={T.ringOn} strokeWidth={14} fill="none" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - pct)} />
+          </Svg>
+          <View style={StyleSheet.absoluteFill}><View style={s.ringText}>
+            <Text style={s.big}>{fmtMin(info.used)}</Text><Text style={s.sub}>{fmtMin(left)} left today</Text>
+          </View></View>
+        </View>
+        <View style={[s.badge, !protectionOn && s.badgeRed]}><Text style={s.badgeText}>{protectionOn ? '● Protection on' : '● Protection off, see Protect tab'}</Text></View>
+      </Glass>
+      <Glass>
+        <Text style={s.h2}>Daily limit</Text>
+        <View style={s.seg}>
+          {[15, 30, 60, 120, 180].map((m) => (
+            <Pressable key={m} style={[s.segItem, info.limit === m && s.segOn]} onPress={() => needParent(() => SG.setLimitMinutes(m))}>
+              <Text style={[s.segText, info.limit === m && { fontWeight: '700' }]}>{m < 60 ? m + 'm' : m / 60 + 'h'}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Text style={s.sub}>When time is up the phone shows a PIN screen. Only the parent PIN adds time.</Text>
+        <View style={{ height: 8 }} />
+        <Btn kind="ghost" title="Reset today's usage" onPress={() => needParent(() => SG.resetUsage())} />
+      </Glass>
+      <Glass>
+        <View style={s.rowBetween}><Text style={s.p}>Harmful pages blocked</Text><Text style={s.h2}>{info.blocked}</Text></View>
+      </Glass>
+    </ScrollView>
+  );
+}
+
+// ---------- Chat (family room, no sign-up) ----------
+const MAX_FILE_B64 = 700000; // Firestore documents are limited to 1 MB
+const hhmm = (ts) => { const d = ts && ts.toDate ? ts.toDate() : new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+
+function Field({ placeholder, ...props }) {
+  return <TextInput style={[s.input, { backgroundColor: T.fill, borderRadius: 14, paddingHorizontal: 14, height: 48 }]} placeholderTextColor={T.ph} autoCapitalize="none" autoCorrect={false} {...props} placeholder={tr(placeholder)} />;
+}
+
+const authMsg = (e) => {
+  const c = (e && (e.code || e.message)) || '';
+  if (/email-already-in-use/.test(c)) return 'This username is taken.';
+  if (/weak-password/.test(c)) return 'Password must be at least 6 characters.';
+  if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return 'Wrong username or password.';
+  if (/parent-not-found/.test(c)) return 'No parent account with that username. The parent must sign up first.';
+  if (/network/.test(c)) return 'No internet connection.';
+  return 'Something went wrong. Try again.';
+};
+
+function AuthScreen() {
+  const [mode, setMode] = useState('in');
+  const [f, setF] = useState({ username: '', password: '', name: '', phone: '', role: 'child', parentUsername: '' });
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
+  const go = async () => {
+    setErr('');
+    const u = ChatStore.cleanUsername(f.username);
+    if (!ChatStore.validUsername(u)) { setErr('Username: 3 to 20 letters, numbers or _.'); return; }
+    if (f.password.length < 6) { setErr('Password must be at least 6 characters.'); return; }
+    if (mode === 'up') {
+      if (!f.name.trim()) { setErr('Enter your name.'); return; }
+      if (containsProfanity(f.name) || containsProfanity(u)) { setErr('Choose a different name or username.'); return; }
+      if (f.phone.trim().length < 6) { setErr('Enter your phone number.'); return; }
+      if (f.role === 'child' && !ChatStore.validUsername(ChatStore.cleanUsername(f.parentUsername))) { setErr("Enter your parent's username."); return; }
+    }
+    setBusy(true);
+    try {
+      if (mode === 'in') await ChatStore.signIn(u, f.password);
+      else await ChatStore.signUp({ ...f, username: u });
+    } catch (e) { setErr(authMsg(e)); }
+    setBusy(false);
+  };
+  return (
+    <ScrollView style={s.page} contentContainerStyle={{ paddingBottom: 120, gap: 10 }} keyboardShouldPersistTaps="handled">
+      <Text style={s.h1}>{mode === 'in' ? 'Sign in' : 'Create account'}</Text>
+      <Glass><View style={{ gap: 10 }}>
+        <Field value={f.username} onChangeText={set('username')} placeholder="Username (letters, numbers, _)" />
+        <Field value={f.password} onChangeText={set('password')} placeholder="Password" secureTextEntry />
+        {mode === 'up' && (
+          <>
+            <Field value={f.name} onChangeText={set('name')} placeholder="Your name" autoCapitalize="words" />
+            <Field value={f.phone} onChangeText={set('phone')} placeholder="Phone number (not verified, kept private)" keyboardType="phone-pad" />
+            <View style={s.row}>
+              <Btn small kind={f.role === 'child' ? undefined : 'ghost'} title="I am a child" onPress={() => set('role')('child')} />
+              <Btn small kind={f.role === 'parent' ? undefined : 'ghost'} title="I am a parent" onPress={() => set('role')('parent')} />
+            </View>
+            {f.role === 'child' && <Field value={f.parentUsername} onChangeText={set('parentUsername')} placeholder="Parent's username (parent signs up first)" />}
+            {f.role === 'child'
+              ? <Text style={s.sub}>Your parent can see your chats. This cannot be changed later.</Text>
+              : <Text style={s.sub}>As a parent you can read the chats of children linked to you.</Text>}
+          </>
+        )}
+        {!!err && <Text style={s.err}>{err}</Text>}
+        <Btn title={busy ? '...' : mode === 'in' ? 'Sign in' : 'Create account'} onPress={go} disabled={busy} />
+        <Btn kind="ghost" title={mode === 'in' ? 'New here? Create an account' : 'I have an account'} onPress={() => { setMode(mode === 'in' ? 'up' : 'in'); setErr(''); }} />
+        {mode === 'in' && <Text style={s.sub}>Forgot your password? It cannot be reset. Create a new account.</Text>}
+      </View></Glass>
+    </ScrollView>
+  );
+}
+
+function Chat({ needParent, onRoom, sec, onHome }) {
+  const [user, setUser] = useState(undefined);
+  const [profile, setProfile] = useState(null);
+  const [view, setView] = useState({ name: 'list' });
+  useEffect(() => ChatStore.onAuth((u) => { setUser(u || null); if (!u) { setProfile(null); setView({ name: 'list' }); } }), []);
+  useEffect(() => {
+    if (!user) return undefined;
+    let dead = false;
+    (async () => {
+      for (let i = 0; i < 6 && !dead; i++) {
+        try { const p = await ChatStore.getProfile(user.uid); if (p) { if (!dead) setProfile(p); return; } } catch (e) { /* retry */ }
+        await new Promise((r) => setTimeout(r, 800));
+      }
+    })();
+    return () => { dead = true; };
+  }, [user]);
+
+  useEffect(() => { onRoom && onRoom(view.name === 'chat' || view.name === 'watch'); return () => onRoom && onRoom(false); }, [view.name]);
+  if (user === undefined) return <View style={s.page} />;
+  if (!user) return <AuthScreen />;
+  if (!profile) return <View style={s.page}><Text style={s.sub}>Loading...</Text></View>;
+  if (view.name === 'chat') return <ChatRoom me={profile} chat={view.chat} readOnly={false} onBack={() => setView({ name: 'list' })} />;
+  if (view.name === 'watch') return <ChatRoom me={profile} chat={view.chat} readOnly onBack={() => setView({ name: 'monitor' })} />;
+  if (view.name === 'monitor') return <Monitor me={profile} onBack={() => setView({ name: 'list' })} onOpen={(chat) => setView({ name: 'watch', chat })} />;
+  return <ChatList me={profile} sec={sec} onHome={onHome} onOpen={(chat) => setView({ name: 'chat', chat })} onMonitor={() => setView({ name: 'monitor' })}
+    onLogout={() => needParent(() => ChatStore.signOut())} />;
+}
+
+const AV = ['#5E5CE6', '#FF6B5B', '#30B27A', '#BF5AF2', '#FF9F0A', '#32ADE6', '#FF375F'];
+function Avatar({ name, size = 52, group }) {
+  const n = String(name || '?');
+  const c = AV[(n.charCodeAt(0) + n.length) % AV.length];
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c, alignItems: 'center', justifyContent: 'center' }}>
+      {group ? <Icon name="groups" size={size * 0.5} color="#fff" /> : <RNText style={{ color: '#fff', fontSize: size * 0.42, fontWeight: '600' }}>{n.trim().charAt(0).toUpperCase()}</RNText>}
+    </View>
+  );
+}
+function ChatRow({ name, last, time, group, onPress, children }) {
+  const a = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.timing(a, { toValue: 1, duration: 280, useNativeDriver: true }).start(); }, []);
+  return (
+    <Animated.View style={{ opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>
+    <Pressable onPress={onPress} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12 }, pressed && onPress && { backgroundColor: T.fill }]}>
+      <Avatar name={name} group={group} />
+      <View style={{ flex: 1, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: T.sep }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+          <RNText style={{ color: T.text, fontSize: 17, fontWeight: '600', flexShrink: 1 }} numberOfLines={1}>{name}</RNText>
+          {!!time && <RNText style={{ color: T.sub, fontSize: 14 }}>{time}</RNText>}
+        </View>
+        <Text style={{ color: T.sub, fontSize: 15, marginTop: 2 }} numberOfLines={1}>{last || ' '}</Text>
+        {children}
+      </View>
+    </Pressable>
+    </Animated.View>
+  );
+}
+const RoundBtn = ({ icon, onPress, accent }) => (
+  <Pressable onPress={onPress} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: accent ? T.accent : T.fill, alignItems: 'center', justifyContent: 'center' }}>
+    <Icon name={icon} size={20} color={accent ? '#fff' : T.accent} sw={accent ? 2.4 : 2} />
+  </Pressable>
+);
+
+function ChatList({ me, sec, onHome, onOpen, onMonitor, onLogout }) {
+  const [chats, setChats] = useState([]);
+  const [adding, setAdding] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [uname, setUname] = useState('');
+  const [msg, setMsg] = useState('');
+  useEffect(() => ChatStore.listMyChats(me.uid, setChats, () => setMsg('No connection to the chat server.')), [me.uid]);
+  const start = async () => {
+    setMsg('');
+    const u = ChatStore.cleanUsername(uname);
+    if (!u) return;
+    if (u === me.username) { setMsg('That is you.'); return; }
+    try {
+      const other = await ChatStore.findUser(u);
+      if (!other) { setMsg('No user with exactly this username.'); return; }
+      setMsg('Friend request sent.');
+      const id = await ChatStore.openChat(me, other);
+      setUname('');
+      onOpen({ id, title: other.name, other });
+    } catch (e) { setMsg('Could not open the chat.'); }
+  };
+  return (
+    <View style={[s.page, { flex: 1 }]}>
+      <View style={[s.row, { justifyContent: 'space-between' }]}>
+        <View style={s.row}>{onHome && <RoundBtn icon="back" onPress={onHome} />}</View>
+        <RoundBtn icon="dots" onPress={() => setMenu((v) => !v)} />
+      </View>
+      {menu && (
+        <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
+          {me.role === 'parent' && <Btn small title="Monitor" onPress={() => { setMenu(false); onMonitor(); }} />}
+          <Btn small kind="ghost" title="Log out" onPress={onLogout} />
+        </View>
+      )}
+      <Text style={s.h1}>{sec === 'groups' ? 'Groups' : sec === 'status' ? 'Status' : 'Chats'}</Text>
+      <Text style={s.sub}>@{me.username} · {me.name}</Text>
+      {sec === 'groups' && <GroupsSection me={me} chats={chats} onOpen={onOpen} />}
+      {sec === 'status' && <StatusSection me={me} chats={chats} />}
+      {sec === 'chats' && (<>
+      {me.role === 'child' && <Text style={[s.sub, { marginVertical: 6 }]}>Your parent can see your chats.</Text>}
+      {adding && <View style={[s.row, { marginVertical: 8 }]}>
+        <View style={{ flex: 1 }}><Field value={uname} onChangeText={setUname} placeholder="Friend's exact username" onSubmitEditing={start} /></View>
+        <Btn small title="Add" onPress={start} />
+      </View>}
+      {!!msg && <Text style={s.err}>{msg}</Text>}
+      <FlatList data={chats} keyExtractor={(c) => c.id} contentContainerStyle={{ gap: 0, paddingBottom: 110 }}
+        ListEmptyComponent={<Text style={s.sub}>No chats yet. Type a friend's username above to send a request.</Text>}
+        renderItem={({ item }) => {
+          const otherId = item.participants.find((p) => p !== me.uid);
+          const nm = (item.names && item.names[otherId]) || 'Chat';
+          if (item.status === 'declined') return null;
+          if (item.status === 'pending' && item.requester !== me.uid) {
+            return (
+              <Glass><View style={{ gap: 8 }}>
+                <Text style={s.h2}>{nm}</Text>
+                <Text style={s.sub}>sent you a friend request</Text>
+                <View style={s.row}>
+                  <Btn small title="Accept" onPress={() => ChatStore.respond(item.id, true)} />
+                  <Btn small kind="ghost" title="Decline" onPress={() => ChatStore.respond(item.id, false)} />
+                </View>
+              </View></Glass>
+            );
+          }
+          return (
+            <ChatRow name={nm} time={item.updatedAt && item.last ? hhmm(item.updatedAt) : ''} last={item.status === 'pending' ? 'Friend request sent, waiting for a reply' : item.last}
+              onPress={() => onOpen({ id: item.id, title: nm })} />
+          );
+        }} />
+      </>)}
+      {sec === 'chats' && <Fab onPress={() => setAdding((v) => !v)} />}
+    </View>
+  );
+}
+
+const friendsOf = (me, chats) => chats.filter((c) => c.status === 'active').map((c) => {
+  const uid = c.participants.find((p) => p !== me.uid);
+  return { uid, name: (c.names && c.names[uid]) || '?' };
+});
+
+function GroupsSection({ me, chats, onOpen }) {
+  const [groups, setGroups] = useState([]);
+  const [name, setName] = useState('');
+  const [pick, setPick] = useState({});
+  const [msg, setMsg] = useState('');
+  useEffect(() => ChatStore.listMyGroups(me.uid, setGroups, () => setMsg('No connection to the chat server.')), [me.uid]);
+  const friends = friendsOf(me, chats);
+  const chosen = Object.keys(pick).filter((k) => pick[k]);
+  const create = async () => {
+    setMsg('');
+    if (name.trim().length < 2) { setMsg('Enter a group name.'); return; }
+    if (containsProfanity(name)) { setMsg('Choose a different name.'); return; }
+    if (!chosen.length) { setMsg('Pick at least one friend.'); return; }
+    if (chosen.length > 19) { setMsg('A group can have 20 people at most.'); return; }
+    try {
+      const id = await ChatStore.createGroup(me, name, chosen);
+      setName(''); setPick({});
+      onOpen({ id, title: name.trim(), kind: 'group' });
+    } catch (e) { setMsg('Could not create the group.'); }
+  };
+  return (
+    <FlatList data={groups} keyExtractor={(g) => g.id} contentContainerStyle={{ gap: 0, paddingBottom: 110 }}
+      ListHeaderComponent={
+        <Glass><View style={{ gap: 8 }}>
+          <Text style={s.h2}>New group</Text>
+          <Field value={name} onChangeText={setName} placeholder="Group name" autoCapitalize="words" />
+          <Text style={s.sub}>{friends.length ? 'Pick friends (members cannot be added later):' : 'Add friends first. Only accepted friends can join a group.'}</Text>
+          <View style={s.chips}>
+            {friends.map((f) => (
+              <Pressable key={f.uid} style={[s.chip, pick[f.uid] && s.chipOn]} onPress={() => setPick((p) => ({ ...p, [f.uid]: !p[f.uid] }))}>
+                <Text style={[s.chipText, pick[f.uid] && { color: '#fff' }]}>{f.name}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {!!msg && <Text style={s.err}>{msg}</Text>}
+          <Btn small title="Create group" onPress={create} />
+          <Text style={s.sub}>Parents of every child in a group can read it.</Text>
+        </View></Glass>}
+      ListEmptyComponent={<Text style={s.sub}>No groups yet.</Text>}
+      renderItem={({ item }) => (
+        <ChatRow group name={item.name} time={item.updatedAt && item.last ? hhmm(item.updatedAt) : ''} last={item.last || (item.members.length + ' members')}
+          onPress={() => onOpen({ id: item.id, title: item.name, kind: 'group' })} />
+      )} />
+  );
+}
+
+function StatusSection({ me, chats }) {
+  const [list, setList] = useState([]);
+  const [text, setText] = useState('');
+  const [msg, setMsg] = useState('');
+  useEffect(() => ChatStore.listStatuses(me.uid, setList, () => setMsg('No connection to the chat server.')), [me.uid]);
+  const post = async () => {
+    setMsg('');
+    const t = text.trim();
+    if (!t) return;
+    if (containsProfanity(t)) { setMsg('Not posted: bad language is not allowed here.'); return; }
+    try { await ChatStore.postStatus(me, t, friendsOf(me, chats).map((f) => f.uid)); setText(''); }
+    catch (e) { setMsg('Not posted. Check the internet.'); }
+  };
+  return (
+    <FlatList data={list} keyExtractor={(x) => x.id} contentContainerStyle={{ gap: 0, paddingBottom: 110 }}
+      ListHeaderComponent={
+        <Glass><View style={{ gap: 8 }}>
+          <Field value={text} onChangeText={setText} placeholder="Write a status (text only)" maxLength={300} />
+          {!!msg && <Text style={s.err}>{msg}</Text>}
+          <Btn small title="Post status" onPress={post} />
+          <Text style={s.sub}>Text only. Disappears after 24 hours. Your accepted friends and your parent can see it.</Text>
+        </View></Glass>}
+      ListEmptyComponent={<Text style={s.sub}>No status from friends in the last 24 hours.</Text>}
+      renderItem={({ item }) => (
+        <ChatRow name={item.uid === me.uid ? 'You' : item.name} time={hhmm(item.createdAt)} last={containsProfanity(item.text) ? 'Message hidden: bad language' : item.text} />
+      )} />
+  );
+}
+
+function Monitor({ me, onBack, onOpen }) {
+  const [kids, setKids] = useState([]);
+  const [chats, setChats] = useState([]);
+  const [groups, setGroups] = useState([]);
+  const [stats, setStats] = useState([]);
+  useEffect(() => ChatStore.listWatchedGroups(me.uid, setGroups, () => {}), [me.uid]);
+  useEffect(() => ChatStore.listWatchedStatuses(me.uid, setStats, () => {}), [me.uid]);
+  useEffect(() => ChatStore.listChildren(me.uid, setKids, () => {}), [me.uid]);
+  useEffect(() => ChatStore.listWatchedChats(me.uid, setChats, () => {}), [me.uid]);
+  return (
+    <View style={[s.page, { flex: 1 }]}>
+      <View style={s.row}><RoundBtn icon="back" onPress={onBack} /></View>
+      <Text style={s.h1}>Monitor</Text>
+      <Text style={[s.sub, { marginVertical: 6 }]}>Children linked to you: {kids.length ? kids.map((k) => '@' + k.username).join(', ') : 'none yet'}</Text>
+      <FlatList data={[...groups.map((g) => ({ ...g, isGroup: true })), ...chats]} keyExtractor={(c) => (c.isGroup ? 'g' : 'c') + c.id} contentContainerStyle={{ gap: 0, paddingBottom: 110 }}
+        ListFooterComponent={stats.length ? <Glass><View style={{ gap: 4 }}><Text style={s.h2}>Status posts (24h)</Text>{stats.map((x) => <Text key={x.id} style={s.sub}>{x.name}: {x.text}</Text>)}</View></Glass> : null}
+        ListEmptyComponent={<Text style={s.sub}>No chats from your children yet.</Text>}
+        renderItem={({ item }) => {
+          const title = item.isGroup ? '👥 ' + item.name : item.participants.map((p) => (item.users && item.users[p] ? '@' + item.users[p] : '?')).join(' ↔ ');
+          return (
+            <Pressable onPress={() => onOpen({ id: item.id, title, kind: item.isGroup ? 'group' : undefined })}>
+              <Glass><View><Text style={s.h2}>{title}</Text><Text style={s.sub} numberOfLines={1}>{item.last || ' '}</Text></View></Glass>
+            </Pressable>
+          );
+        }} />
+    </View>
+  );
+}
+
+const EMOJIS = ['😀', '😂', '😍', '🥰', '😎', '🤔', '😢', '😡', '👍', '👎', '🙏', '👏', '🎉', '❤️', '🔥', '✅', '😮', '🤝', '😴', '🥳', '💯', '🙌', '😅', '🤗'];
+const REACTS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+const dayLabel = (ts) => {
+  const d = ts && ts.toDate ? ts.toDate() : new Date(); const same = (x, y) => x.toDateString() === y.toDateString();
+  return same(d, new Date()) ? 'Today' : same(d, new Date(Date.now() - 864e5)) ? 'Yesterday' : d.toLocaleDateString();
+};
+const preview = (m) => (m.kind === 'image' ? '📷 Photo' : m.kind === 'file' ? '📄 ' + (m.fileName || 'File') : m.text || '');
+
+function Bubble({ item, me, readOnly, onReply, onMenu, openFile }) {
+  const mine = item.from === me.uid && !readOnly;
+  const a = useRef(new Animated.Value(0)).current;
+  const x = useRef(new Animated.Value(0)).current;
+  const cb = useRef(); cb.current = () => onReply(item);
+  useEffect(() => { Animated.spring(a, { toValue: 1, friction: 7, tension: 90, useNativeDriver: true }).start(); }, []);
+  const back = () => Animated.spring(x, { toValue: 0, useNativeDriver: true }).start();
+  const pan = useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_, g) => g.dx > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+    onPanResponderMove: (_, g) => x.setValue(Math.max(0, Math.min(70, g.dx))),
+    onPanResponderRelease: (_, g) => { if (g.dx > 55) cb.current(); back(); },
+    onPanResponderTerminate: back,
+  })).current;
+  const rx = item.reactions ? Object.values(item.reactions) : [];
+  const col = mine ? T.bOutText : T.text;
+  return (
+    <Animated.View {...(readOnly ? {} : pan.panHandlers)} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '82%', marginBottom: rx.length ? 12 : 0, opacity: a, transform: [{ translateX: x }, { scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) }] }}>
+      <Pressable onLongPress={() => !readOnly && !item.deleted && onMenu(item)} delayLongPress={250} style={[s.bubble, mine ? s.bOut : s.bIn]}>
+        {!mine && !!item.name && <RNText style={{ color: T.accent, fontSize: 12.5, fontWeight: '700', marginBottom: 2 }}>{item.name}</RNText>}
+        {!!item.replyTo && !item.deleted && (
+          <View style={{ borderLeftWidth: 4, borderLeftColor: T.accent, backgroundColor: 'rgba(0,0,0,0.12)', borderRadius: 6, padding: 6, marginBottom: 4 }}>
+            <RNText style={{ color: T.accent, fontSize: 12, fontWeight: '700' }}>{item.replyTo.name}</RNText>
+            <RNText numberOfLines={2} style={{ color: col, opacity: 0.8, fontSize: 13 }}>{item.replyTo.text}</RNText>
+          </View>
+        )}
+        {item.deleted ? <Text style={{ color: T.sub, fontStyle: 'italic', fontSize: 15 }}>🚫 This message was deleted</Text>
+          : item.kind === 'image' ? <Image source={{ uri: `data:${item.mime};base64,${item.data}` }} style={{ width: 220, height: 220, borderRadius: 8 }} resizeMode="cover" />
+          : item.kind === 'file' ? <Pressable onPress={() => openFile(item)}><RNText style={[s.bubbleText, { color: col }]}>📄 {item.fileName}</RNText></Pressable>
+          : <Text style={[s.bubbleText, { color: col }]}>{containsProfanity(item.text || '') ? 'Message hidden: bad language' : item.text}</Text>}
+        <View style={{ flexDirection: 'row', alignSelf: 'flex-end', alignItems: 'center', gap: 3, marginTop: 2 }}>
+          <RNText style={{ color: T.sub, fontSize: 11 }}>{hhmm(item.createdAt)}</RNText>
+          {mine && <RNText style={{ color: T.sub, fontSize: 12, fontWeight: '700' }}>{item.createdAt ? '✓✓' : '✓'}</RNText>}
+        </View>
+      </Pressable>
+      {rx.length > 0 && <View style={{ position: 'absolute', bottom: -12, [mine ? 'right' : 'left']: 8, backgroundColor: T.glass, borderRadius: 12, paddingHorizontal: 6, paddingVertical: 1, borderWidth: 1, borderColor: T.sep }}><RNText style={{ fontSize: 13 }}>{[...new Set(rx)].join('')}{rx.length > 1 ? ' ' + rx.length : ''}</RNText></View>}
+    </Animated.View>
+  );
+}
+
+function ChatRoom({ me, chat, readOnly, onBack }) {
+  const [msgs, setMsgs] = useState([]);
+  const [text, setText] = useState('');
+  const [warn, setWarn] = useState('');
+  const [status, setStatus] = useState('active');
+  const [reply, setReply] = useState(null);
+  const [sheet, setSheet] = useState(null);
+  const [emoji, setEmoji] = useState(false);
+  const ref = useRef(null);
+  const enter = useRef(new Animated.Value(0)).current;
+  const sc = useRef(new Animated.Value(1)).current;
+  const has = !!text.trim();
+  useEffect(() => { Animated.spring(enter, { toValue: 1, friction: 9, tension: 70, useNativeDriver: true }).start(); }, []);
+  useEffect(() => { sc.setValue(0.6); Animated.spring(sc, { toValue: 1, friction: 4, useNativeDriver: true }).start(); }, [has]);
+  useEffect(() => { Notify.setActiveChat(chat.id); return () => Notify.setActiveChat(null); }, [chat.id]);
+  useEffect(() => (chat.kind === 'group' ? undefined : ChatStore.listenChat(chat.id, (d) => d && setStatus(d.status || 'active'), () => {})), [chat.id]);
+  useEffect(() => ChatStore.listenMessages(chat.id, (l) => { setMsgs(l); setTimeout(() => ref.current && ref.current.scrollToEnd({ animated: true }), 80); },
+    () => setWarn('No connection to the chat server.'), chat.kind), [chat.id]);
+  const push = async (m, preview) => {
+    try { await ChatStore.sendMessage(chat.id, me, m, preview, chat.kind); } catch (e) { setWarn('Not sent. Check the internet.'); }
+  };
+  const send = () => {
+    const v = text.trim();
+    if (!v) return;
+    if (containsProfanity(v)) { setWarn('Not sent: bad language is not allowed here.'); return; }
+    setWarn(''); setText('');
+    push({ text: v, ...(reply ? { replyTo: reply } : {}) }, v.slice(0, 60));
+    setReply(null); setEmoji(false);
+  };
+  const attachWeb = async (kind) => {
+    try {
+      const f = await pickWeb(kind === 'image' ? 'image/*' : '*/*');
+      if (!f) return;
+      if (kind === 'image') {
+        const b = await shrinkImage(f);
+        if (b.length > MAX_FILE_B64) { setWarn('Photo is too big. Pick a smaller one.'); return; }
+        push({ kind: 'image', mime: 'image/jpeg', data: b }, '📷 Photo');
+      } else {
+        if (containsProfanity(f.name || '')) { setWarn('Not sent: bad language is not allowed here.'); return; }
+        if (f.size > 500000) { setWarn('File is too big (limit about 500 KB).'); return; }
+        const b = await readB64(f);
+        if (b.length > MAX_FILE_B64) { setWarn('File is too big (limit about 500 KB).'); return; }
+        push({ kind: 'file', mime: f.type || 'application/octet-stream', fileName: f.name, data: b }, '📄 ' + f.name);
+      }
+    } catch (e) { setWarn('Not sent. Check the internet.'); }
+  };
+  const attach = () => {
+    if (Platform.OS === 'web') { attachWeb(window.confirm(tr('Photo') + ' = OK, ' + tr('File') + ' = ' + tr('Cancel')) ? 'image' : 'file'); return; }
+    Alert.alert(tr('Send'), tr('Choose what to send'), [
+      { text: tr('Photo'), onPress: async () => {
+        const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.2, base64: true });
+        if (r.canceled || !r.assets || !r.assets[0].base64) return;
+        const b = r.assets[0].base64;
+        if (b.length > MAX_FILE_B64) { setWarn('Photo is too big. Pick a smaller one.'); return; }
+        push({ kind: 'image', mime: r.assets[0].mimeType || 'image/jpeg', data: b }, '📷 Photo');
+      } },
+      { text: tr('File'), onPress: async () => {
+        const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true });
+        if (r.canceled || !r.assets || !r.assets[0]) return;
+        const a = r.assets[0];
+        if (containsProfanity(a.name || '')) { setWarn('Not sent: bad language is not allowed here.'); return; }
+        if ((a.size || 0) > 500000) { setWarn('File is too big (limit about 500 KB).'); return; }
+        const b = await FileSystem.readAsStringAsync(a.uri, { encoding: FileSystem.EncodingType.Base64 });
+        if (b.length > MAX_FILE_B64) { setWarn('File is too big (limit about 500 KB).'); return; }
+        push({ kind: 'file', mime: a.mimeType || 'application/octet-stream', fileName: a.name, data: b }, '📄 ' + a.name);
+      } },
+      { text: tr('Cancel'), style: 'cancel' },
+    ]);
+  };
+  const openFile = async (m) => {
+    if (Platform.OS === 'web') { const l = document.createElement('a'); l.href = `data:${m.mime || 'application/octet-stream'};base64,${m.data}`; l.download = m.fileName || 'file'; l.click(); return; }
+    try {
+      const path = FileSystem.cacheDirectory + (m.fileName || 'file');
+      await FileSystem.writeAsStringAsync(path, m.data, { encoding: FileSystem.EncodingType.Base64 });
+      Alert.alert(tr('Saved'), (m.fileName || 'file'));
+    } catch (e) { Alert.alert(tr('Could not save the file')); }
+  };
+  const rows = []; let lastDay = '';
+  msgs.forEach((m) => { const d = dayLabel(m.createdAt); if (d !== lastDay) { rows.push({ id: 'd' + d + m.id, sep: d }); lastDay = d; } rows.push(m); });
+  const doReact = (e) => { const m = sheet; setSheet(null); ChatStore.reactMessage(chat.id, chat.kind, m.id, me.uid, e, m.reactions && m.reactions[me.uid] === e).catch(() => setWarn('Not sent. Check the internet.')); };
+  const acts = sheet ? [
+    ['Reply', () => setReply({ id: sheet.id, name: sheet.name, text: preview(sheet).slice(0, 80) })],
+    sheet.kind ? null : ['Copy', () => Clipboard.setStringAsync(sheet.text || '')],
+    sheet.from === me.uid ? ['Delete for everyone', () => ChatStore.deleteMessage(chat.id, chat.kind, sheet.id).catch(() => setWarn('Not sent. Check the internet.'))] : null,
+  ].filter(Boolean) : [];
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Animated.View style={{ flex: 1, backgroundColor: T.wall, opacity: enter, transform: [{ translateX: enter.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }] }}>
+        <View style={{ backgroundColor: T.head, paddingTop: SAFE_TOP + 8, paddingBottom: 8, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Pressable onPress={onBack} style={{ padding: 6 }}><Icon name="back" size={24} color={T.headText} /></Pressable>
+          <Avatar name={chat.title} size={38} group={chat.kind === 'group'} />
+          <View style={{ flex: 1 }}>
+            <RNText numberOfLines={1} style={{ color: T.headText, fontSize: 17, fontWeight: '600' }}>{chat.title}</RNText>
+            <Text style={{ color: T.headText, opacity: 0.7, fontSize: 12 }}>{readOnly ? 'Read only. You are viewing as a parent.' : me.role === 'child' ? 'Your parent can see your chats.' : ' '}</Text>
+          </View>
+        </View>
+        <FlatList ref={ref} style={{ flex: 1 }} data={rows} keyExtractor={(m) => m.id} contentContainerStyle={{ gap: 4, padding: 10 }}
+          renderItem={({ item }) => item.sep
+            ? <View style={{ alignSelf: 'center', backgroundColor: T.glass, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 3, marginVertical: 6 }}><Text style={{ color: T.sub, fontSize: 12 }}>{item.sep}</Text></View>
+            : <Bubble item={item} me={me} readOnly={readOnly} onReply={(m) => setReply({ id: m.id, name: m.name, text: preview(m).slice(0, 80) })} onMenu={setSheet} openFile={openFile} />} />
+        {!!warn && <Text style={[s.err, { paddingHorizontal: 12 }]}>{warn}</Text>}
+        {!readOnly && status !== 'active' && <Text style={[s.sub, { padding: 12 }]}>Waiting for the friend request to be accepted.</Text>}
+        {!readOnly && status === 'active' && (
+          <View>
+            {!!reply && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: T.glass, marginHorizontal: 6, padding: 8, borderTopLeftRadius: 12, borderTopRightRadius: 12, borderLeftWidth: 4, borderLeftColor: T.accent }}>
+                <View style={{ flex: 1 }}><RNText style={{ color: T.accent, fontWeight: '700', fontSize: 13 }}>{reply.name}</RNText><RNText numberOfLines={1} style={{ color: T.sub, fontSize: 13 }}>{reply.text}</RNText></View>
+                <Pressable onPress={() => setReply(null)} style={{ transform: [{ rotate: '45deg' }] }}><Icon name="plus" size={22} color={T.sub} /></Pressable>
+              </View>
+            )}
+            {emoji && <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', backgroundColor: T.glass, padding: 6, marginHorizontal: 6, borderRadius: 12 }}>{EMOJIS.map((e) => <Pressable key={e} onPress={() => setText((v) => v + e)} style={{ padding: 7 }}><RNText style={{ fontSize: 26 }}>{e}</RNText></Pressable>)}</View>}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6, paddingBottom: 10 }}>
+              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: T.bubbleIn, borderRadius: 26, paddingHorizontal: 8, minHeight: 46 }}>
+                <Pressable onPress={() => setEmoji((v) => !v)} style={{ padding: 6 }}><RNText style={{ fontSize: 22 }}>{emoji ? '⌨️' : '😊'}</RNText></Pressable>
+                <TextInput style={[s.input, { flex: 1 }]} value={text} onChangeText={setText} placeholder={tr('Message')} placeholderTextColor={T.ph} onSubmitEditing={send} />
+                <Pressable onPress={attach} style={{ padding: 6 }}><Icon name="plus" size={22} color={T.sub} sw={2.2} /></Pressable>
+                {!has && <Pressable onPress={attach} style={{ padding: 6 }}><Icon name="camera" size={22} color={T.sub} /></Pressable>}
+              </View>
+              <Animated.View style={{ transform: [{ scale: sc }] }}>
+                <Pressable onPress={has ? send : attach} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: T.fab, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name={has ? 'send' : 'camera'} size={22} color="#fff" sw={2} />
+                </Pressable>
+              </Animated.View>
+            </View>
+          </View>
+        )}
+      </Animated.View>
+      {!!sheet && (
+        <Modal transparent animationType="fade" onRequestClose={() => setSheet(null)}>
+          <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 28 }} onPress={() => setSheet(null)}>
+            <View style={{ backgroundColor: T.glass, borderRadius: 18, overflow: 'hidden' }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-around', padding: 14 }}>
+                {REACTS.map((e) => <Pressable key={e} onPress={() => doReact(e)}><RNText style={{ fontSize: 30 }}>{e}</RNText></Pressable>)}
+              </View>
+              {acts.map(([l, fn]) => (
+                <Pressable key={l} onPress={() => { setSheet(null); fn(); }} style={{ padding: 15, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: T.sep }}>
+                  <Text style={{ color: l === 'Delete for everyone' ? T.bad : T.text, fontSize: 16 }}>{l}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </Pressable>
+        </Modal>
+      )}
+    </KeyboardAvoidingView>
+  );
+}
+
+// ---------- Family (parent controls, remote) ----------
+const hm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const fmtHM = (sec) => Math.floor(sec / 3600) + 'h ' + Math.floor((sec % 3600) / 60) + 'm';
+function Seg({ opts, val, onPick }) {
+  return (
+    <View style={s.seg}>
+      {opts.map(([v, l]) => (
+        <Pressable key={String(v)} style={[s.segItem, val === v && s.segOn]} onPress={() => onPick(v)}>
+          <Text style={[s.segText, val === v && { fontWeight: '700' }]}>{l}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+function Family({ onGo }) {
+  const [user, setUser] = useState(undefined);
+  const [me, setMe] = useState(null);
+  const [kids, setKids] = useState([]);
+  const [kid, setKid] = useState(null);
+  const [ctl, setCtl] = useState({});
+  const [dev, setDev] = useState(null);
+  const [rep, setRep] = useState([]);
+  const [q, setQ] = useState('');
+  const [site, setSite] = useState('');
+  const [okSite, setOkSite] = useState('');
+  const [pin, setPin] = useState('');
+  const [msg, setMsg] = useState('');
+  useEffect(() => ChatStore.onAuth((u) => { setUser(u || null); if (!u) setMe(null); }), []);
+  useEffect(() => {
+    if (!user) return undefined;
+    let dead = false;
+    ChatStore.getProfile(user.uid).then((p) => { if (!dead) setMe(p); }).catch(() => {});
+    return () => { dead = true; };
+  }, [user]);
+  useEffect(() => (me && me.role === 'parent' ? ChatStore.listChildren(me.uid, (k) => { setKids(k); setKid((c) => c || (k[0] && k[0].uid) || null); }, () => {}) : undefined), [me]);
+  useEffect(() => {
+    if (!kid) return undefined;
+    const a = ChatStore.listenControls(kid, (c) => setCtl(c || {}));
+    const b = ChatStore.listenDevice(kid, setDev);
+    const d = ChatStore.listenReports(kid, setRep);
+    return () => { a(); b(); d(); };
+  }, [kid]);
+
+  const head = <Text style={s.h1}>Family</Text>;
+  if (user === undefined) return <View style={s.page} />;
+  if (!user || !me) return <ScrollView contentContainerStyle={s.page}>{head}<Glass><Text style={s.p}>Sign in from the Chat tab to manage your family.</Text><Btn title="Open Chat" onPress={() => onGo('chat')} /></Glass></ScrollView>;
+  if (me.role !== 'parent') return <ScrollView contentContainerStyle={s.page}>{head}<Glass><Text style={s.p}>Your parent manages the limits, bedtime and blocked sites for this phone.</Text></Glass></ScrollView>;
+  if (!kids.length) return <ScrollView contentContainerStyle={s.page}>{head}<Glass><Text style={s.p}>No children linked yet. A child signs up with your username as parent.</Text></Glass></ScrollView>;
+
+  const save = (patch) => { setMsg(''); ChatStore.saveControls(kid, patch).catch(() => setMsg('Not saved. Check the internet.')); };
+  const lim = typeof ctl.limitMin === 'number' ? ctl.limitMin : 60;
+  const bed = ctl.bedtime || { on: false, start: 1260, end: 420 };
+  const lims = ctl.appLimits || {};
+  const blocked = ctl.blockedSites || [];
+  const allowed = ctl.allowedSites || [];
+  const seen = dev && dev.lastSeen && dev.lastSeen.toMillis ? dev.lastSeen.toMillis() : 0;
+  const ageH = seen ? (Date.now() - seen) / 3600000 : null;
+  const apps = (dev && dev.apps) || [];
+  const topP = ((dev && dev.top) || []).map((t) => t.p);
+  const needle = q.trim().toLowerCase();
+  const shown = needle ? apps.filter((a) => a.l.toLowerCase().includes(needle)).slice(0, 8) : apps.filter((a) => lims[a.p] || topP.includes(a.p)).slice(0, 10);
+  const step = (k, d) => save({ bedtime: { ...bed, [k]: (bed[k] + d + 1440) % 1440 } });
+  const addTo = (key, list, v, clr) => { const x = v.trim().toLowerCase(); if (x.length < 3 || list.includes(x)) return; save({ [key]: [...list, x] }); clr(''); };
+  const del = (key, list, x) => save({ [key]: list.filter((y) => y !== x) });
+  const setAppLim = (pkg, m) => { const n = { ...lims }; if (m) n[pkg] = m; else delete n[pkg]; save({ appLimits: n }); };
+  const setKidPin = () => { if (!/^\d{4}$/.test(pin)) { setMsg('PIN must be 4 digits.'); return; } save({ pinHash: sha256('safeguard-salt:' + pin) }); setPin(''); setMsg('PIN sent to the child phone.'); };
+  const tot = rep.reduce((a, r) => a + (r.used || 0), 0);
+  const blk = rep.reduce((a, r) => a + (r.blocked || 0), 0);
+  const agg = {};
+  rep.forEach((r) => (r.top || []).forEach((t) => { agg[t.l] = (agg[t.l] || 0) + t.s; }));
+  const topApps = Object.entries(agg).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const ok = (v) => <View style={[s.badge, !v && s.badgeRed, { alignSelf: 'flex-start', marginTop: 0 }]}><Text style={s.badgeText}>{v ? '● On' : '● Off'}</Text></View>;
+  const tagRow = (key, list) => (
+    <View style={s.chips}>{list.map((x) => (<Pressable key={x} style={s.chip} onPress={() => del(key, list, x)}><Text style={s.chipText}>{x}  ✕</Text></Pressable>))}</View>
+  );
+  const stepper = (label, k) => (
+    <View style={[s.rowBetween, { marginVertical: 4 }]}>
+      <Text style={s.p}>{label}</Text>
+      <View style={s.row}><Btn small kind="ghost" title="−" onPress={() => step(k, -30)} /><Text style={[s.h2, { marginBottom: 0, minWidth: 56, textAlign: 'center' }]}>{hm(bed[k])}</Text><Btn small kind="ghost" title="+" onPress={() => step(k, 30)} /></View>
+    </View>
+  );
+  return (
+    <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+      {head}
+      {kids.length > 1 && <View style={s.chips}>{kids.map((k) => (<Pressable key={k.uid} style={[s.chip, kid === k.uid && s.chipOn]} onPress={() => setKid(k.uid)}><Text style={[s.chipText, kid === k.uid && { color: '#fff' }]}>{k.name}</Text></Pressable>))}</View>}
+      {!!msg && <Text style={s.err}>{msg}</Text>}
+
+      <Glass>
+        <Text style={s.h2}>Child's phone</Text>
+        {dev ? (<>
+          <View style={s.rowBetween}><Text style={s.p}>Protection</Text>{ok(dev.svc)}</View>
+          <View style={s.rowBetween}><Text style={s.p}>Uninstall lock</Text>{ok(dev.admin)}</View>
+          <View style={s.rowBetween}><Text style={s.p}>Used today</Text><Text style={s.h2}>{fmtHM(dev.used || 0)}</Text></View>
+          {ageH !== null && ageH > 3 && <Text style={s.err}>Phone not heard from for {Math.floor(ageH)}h</Text>}
+        </>) : <Text style={s.sub}>Not reported yet</Text>}
+      </Glass>
+
+      <Glass>
+        <Text style={s.h2}>Daily limit</Text>
+        <Seg opts={[[0, 'Off'], [30, '30m'], [60, '1h'], [120, '2h'], [180, '3h']]} val={lim} onPick={(v) => save({ limitMin: v })} />
+      </Glass>
+
+      <Glass>
+        <View style={s.rowBetween}><Text style={s.h2}>Bedtime</Text><Switch value={!!bed.on} onValueChange={(v) => save({ bedtime: { ...bed, on: v } })} trackColor={{ true: T.ok }} /></View>
+        {!!bed.on && (<>{stepper('Start', 'start')}{stepper('End', 'end')}</>)}
+        <Text style={s.sub}>Phone locks during these hours. A parent PIN gives 30 more minutes.</Text>
+      </Glass>
+
+      <Glass>
+        <Text style={s.h2}>App limits</Text>
+        <Field value={q} onChangeText={setQ} placeholder="Search apps" />
+        {!apps.length && <Text style={s.sub}>Not reported yet</Text>}
+        {shown.map((a) => (
+          <View key={a.p} style={{ marginTop: 8 }}>
+            <RNText style={{ color: T.text, fontSize: 15 }} numberOfLines={1}>{a.l}</RNText>
+            <Seg opts={[[0, 'Off'], [30, '30m'], [60, '1h'], [120, '2h']]} val={lims[a.p] || 0} onPick={(v) => setAppLim(a.p, v)} />
+          </View>
+        ))}
+        {!!apps.length && !shown.length && !needle && <Text style={s.sub}>Pick an app to set its daily limit.</Text>}
+      </Glass>
+
+      <Glass>
+        <Text style={s.h2}>Blocked sites</Text>
+        {tagRow('blockedSites', blocked)}
+        <View style={s.row}><View style={{ flex: 1 }}><Field value={site} onChangeText={setSite} placeholder="Add a site or word" /></View><Btn small title="Add" onPress={() => addTo('blockedSites', blocked, site, setSite)} /></View>
+        <Text style={[s.h2, { marginTop: 14 }]}>Allowed sites</Text>
+        {tagRow('allowedSites', allowed)}
+        <View style={s.row}><View style={{ flex: 1 }}><Field value={okSite} onChangeText={setOkSite} placeholder="Add a site or word" /></View><Btn small title="Add" onPress={() => addTo('allowedSites', allowed, okSite, setOkSite)} /></View>
+        <Text style={s.sub}>Allowed sites are never blocked even if a blocked word shows up.</Text>
+      </Glass>
+
+      <Glass>
+        <Text style={s.h2}>Child PIN</Text>
+        <Field value={pin} onChangeText={(v) => setPin(v.replace(/\D/g, '').slice(0, 4))} placeholder="New 4-digit PIN" keyboardType="number-pad" secureTextEntry />
+        <View style={{ height: 8 }} />
+        <Btn small title="Set PIN on child's phone" onPress={setKidPin} />
+      </Glass>
+
+      <Glass>
+        <Text style={s.h2}>Weekly report</Text>
+        {rep.length ? (<>
+          <View style={s.rowBetween}><Text style={s.p}>Screen time</Text><Text style={s.h2}>{fmtHM(tot)}</Text></View>
+          <View style={s.rowBetween}><Text style={s.p}>Daily average</Text><Text style={s.h2}>{fmtHM(Math.round(tot / rep.length))}</Text></View>
+          <View style={s.rowBetween}><Text style={s.p}>Pages blocked</Text><Text style={s.h2}>{blk}</Text></View>
+          {!!topApps.length && <Text style={[s.h2, { marginTop: 10 }]}>Most used apps</Text>}
+          {topApps.map(([n, sec]) => (<View key={n} style={s.rowBetween}><RNText style={{ color: T.p, fontSize: 15, flex: 1 }} numberOfLines={1}>{n}</RNText><Text style={s.sub}>{fmtHM(sec)}</Text></View>))}
+        </>) : <Text style={s.sub}>No data yet. The child phone reports while SafeGuard is running.</Text>}
+      </Glass>
+    </ScrollView>
+  );
+}
+
+// ---------- Protect (DNS wizard, accessibility, device admin) ----------
+function DNS({ needParent, parent }) {
+  const [done, setDone] = useState({});
+  const [test, setTest] = useState('Tap to test.');
+  const [testColor, setTestColor] = useState(T.sub);
+  const mark = (k) => setDone((d) => ({ ...d, [k]: true }));
+
+  const copy = () => needParent(async () => { await Clipboard.setStringAsync(DNS_HOST); mark(1); Alert.alert(tr('Copied'), tr('Address copied. Now tap "Open settings".')); });
+  const openNet = () => needParent(() => { mark(2); Linking.sendIntent('android.settings.WIRELESS_SETTINGS').catch(() => Linking.openSettings()); });
+  const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+  const runTest = () => needParent(async () => {
+    setTest('Testing…'); setTestColor(T.sub);
+    try {
+      await withTimeout(fetch('https://www.google.com', { method: 'HEAD' }), 6000);
+    } catch (e) { setTest('No internet, try again when connected.'); return; }
+    let blocked = false;
+    try { await withTimeout(fetch('https://www.pornhub.com', { method: 'HEAD' }), 6000); } catch (e) { blocked = true; }
+    if (blocked) { setTest('Working: an adult test site was blocked.'); setTestColor(T.ok); mark(3); mark(4); }
+    else { setTest('Not working yet: the test site still loads. Check steps 2 and 3.'); setTestColor(T.bad); }
+  });
+
+  return (
+    <ScrollView contentContainerStyle={s.page}>
+      <View style={s.rowBetween}><Text style={s.h1}>DNS filter</Text>{!parent && <Text style={s.sub}>PIN needed</Text>}</View>
+
+      <Glass>
+        <Text style={s.h2}>Block adult sites</Text>
+        <Text style={s.sub}>Works in Chrome, Google, Facebook and every app. About one minute.</Text>
+        <Step n={1} done={done[1]} title="Copy the filter address"><Text style={s.code} selectable>{DNS_HOST}</Text><Btn small title="Copy address" onPress={copy} /></Step>
+        <Step n={2} done={done[2]} title="Open the network settings" body={'Find "Private DNS" (search for it if needed), choose "Private DNS provider hostname".'}><Btn small title="Open settings" onPress={openNet} /></Step>
+        <Step n={3} done={done[3]} title="Paste and Save" body="Long-press the box, tap Paste, then Save." />
+        <Step n={4} done={done[4]} title="Check it works" body={test} bodyColor={testColor}><Btn small kind="ghost" title="Test now" onPress={runTest} /></Step>
+      </Glass>
+      <RouterGuide needParent={needParent} />
+    </ScrollView>
+  );
+}
+
+function Protect({ info, parent, needParent, onChangePin }) {
+  return (
+    <ScrollView contentContainerStyle={s.page}>
+      <View style={s.rowBetween}><Text style={s.h1}>Protect</Text>{!parent && <Text style={s.sub}>PIN needed</Text>}</View>
+      {PREVIEW && <Glass><Text style={s.p}>Preview mode: this build has no Android protection part, so the switches below do nothing. Install the APK to use them.</Text></Glass>}
+      <Glass>
+        <Text style={s.h2}>1. Screen monitor</Text>
+        <Text style={s.sub}>Reads on-screen text in all apps and goes back when adult words show up. Also counts screen time everywhere.</Text>
+        <View style={[s.badge, !info.svc && s.badgeRed, { alignSelf: 'flex-start', marginVertical: 8 }]}><Text style={s.badgeText}>{info.svc ? '● On' : '● Off'}</Text></View>
+        {!info.svc && (<>
+          <Text style={s.p}>Android 13 and newer hides this switch for apps installed from a file. First tap "App info", the three dots, then "Allow restricted settings". After that tap "Open Accessibility" and turn on SafeGuard protection.</Text>
+          <View style={s.row}><Btn small kind="ghost" title="App info" onPress={() => needParent(() => SG.openAppInfo())} /><Btn small title="Open Accessibility" onPress={() => needParent(() => SG.openAccessibilitySettings())} /></View>
+        </>)}
+        <Text style={s.sub}>It cannot see pictures or video, so an image-only page can get through, and a normal page may be blocked by mistake.</Text>
+      </Glass>
+
+      <Glass>
+        <Text style={s.h2}>2. Stop uninstall</Text>
+        <Text style={s.sub}>Makes Android ask for "deactivate admin" before SafeGuard can be removed.</Text>
+        <View style={[s.badge, !info.admin && s.badgeRed, { alignSelf: 'flex-start', marginVertical: 8 }]}><Text style={s.badgeText}>{info.admin ? '● On' : '● Off'}</Text></View>
+        {!info.admin && <Btn small title="Turn on" onPress={() => needParent(() => SG.requestAdmin())} />}
+      </Glass>
+
+      <Glass>
+        <Text style={s.h2}>Parent PIN</Text>
+        <Btn small kind="ghost" title="Change PIN" onPress={() => needParent(onChangePin)} />
+        <Text style={s.sub}>A child can still switch things off in Android Settings. Google Family Link on top is the strongest setup.</Text>
+      </Glass>
+    </ScrollView>
+  );
+}
+
+function Step({ n, done, title, body, bodyColor, children }) {
+  return (
+    <View style={s.step}>
+      <View style={[s.num, done && { backgroundColor: T.ok }]}>{done ? <Icon name="check" size={16} color="#fff" sw={3} /> : <Text style={s.numText}>{n}</Text>}</View>
+      <View style={{ flex: 1 }}>
+        <Text style={s.stepTitle}>{title}</Text>
+        {!!body && <Text style={[s.sub, bodyColor && { color: bodyColor }]}>{body}</Text>}
+        <View style={{ marginTop: 6, alignItems: 'flex-start' }}>{children}</View>
+      </View>
+    </View>
+  );
+}
+
+const mk = (T) => StyleSheet.create({
+  root: { flex: 1, backgroundColor: T.bg },
+  page: { padding: 16, paddingTop: PAGE_TOP, paddingBottom: 120, gap: 14 },
+  glass: { borderRadius: 16, overflow: 'hidden', backgroundColor: T.glass },
+  glassInner: { padding: 14 },
+  h1: { color: T.accent, fontSize: 26, fontWeight: '700' },
+  h2: { color: T.text, fontSize: 17, fontWeight: '600', marginBottom: 6 },
+  p: { color: T.p, fontSize: 15, lineHeight: 21, marginVertical: 4 },
+  sub: { color: T.sub, fontSize: 13, marginVertical: 2 },
+  big: { color: T.text, fontSize: 38, fontWeight: '700', textAlign: 'center' },
+  ringText: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  btn: { backgroundColor: T.accent, borderRadius: 24, paddingVertical: 13, paddingHorizontal: 20, alignItems: 'center' },
+  btnGhost: { backgroundColor: T.tintFill },
+  btnSmall: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: 20 },
+  btnText: { color: '#fff', fontWeight: '600', fontSize: 17 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 },
+  chip: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: 18, backgroundColor: T.fill },
+  chipOn: { backgroundColor: T.accent }, chipText: { color: T.text, fontSize: 15 },
+  seg: { flexDirection: 'row', backgroundColor: T.fill, borderRadius: 10, padding: 2, marginVertical: 8 },
+  segItem: { flex: 1, paddingVertical: 7, borderRadius: 8, alignItems: 'center' },
+  segOn: { backgroundColor: T.segOn, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
+  segText: { color: T.text, fontSize: 14 },
+  badge: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 14, backgroundColor: 'rgba(48,209,88,0.16)', marginTop: 6 },
+  badgeRed: { backgroundColor: 'rgba(255,69,58,0.16)' }, badgeText: { color: T.text, fontSize: 13, fontWeight: '500' },
+  nav: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', backgroundColor: T.navBg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: T.sep, paddingBottom: 8, elevation: 12 }, navRow: { flexDirection: 'row' },
+  navBtn: { flex: 1, alignItems: 'center', paddingTop: 9, paddingBottom: 4 },
+  navIcon: { fontSize: 23 }, navLabel: { color: T.sub, fontSize: 10, marginTop: 3 },
+  bubble: { maxWidth: '100%', paddingVertical: 6, paddingHorizontal: 9, borderRadius: 10, elevation: 1 },
+  bIn: { alignSelf: 'flex-start', backgroundColor: T.bubbleIn, borderTopLeftRadius: 2 },
+  bOut: { alignSelf: 'flex-end', backgroundColor: T.bOutBg, borderTopRightRadius: 2 },
+  bubbleText: { color: T.text, fontSize: 16 }, bTime: { color: T.sub, fontSize: 10, textAlign: 'right', marginTop: 3 },
+  composer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  round: { width: 36, height: 36, borderRadius: 18, backgroundColor: T.fill, alignItems: 'center', justifyContent: 'center' },
+  pill: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 38, borderRadius: 19, borderWidth: 1, borderColor: T.sep, paddingLeft: 6, paddingRight: 4 },
+  sendBtn: { width: 30, height: 30, borderRadius: 15, backgroundColor: T.accent, alignItems: 'center', justifyContent: 'center' },
+  send: { backgroundColor: T.accent },
+  input: { flex: 1, color: T.text, fontSize: 16, paddingHorizontal: 10, paddingVertical: 8 },
+  urlInput: { backgroundColor: T.fill, borderRadius: 12, paddingVertical: 10 },
+  err: { color: T.bad, fontSize: 13, marginVertical: 4 },
+  step: { flexDirection: 'row', gap: 12, marginTop: 14 },
+  num: { width: 28, height: 28, borderRadius: 14, backgroundColor: T.accent, alignItems: 'center', justifyContent: 'center' },
+  numText: { color: '#fff', fontWeight: '700' }, stepTitle: { color: T.text, fontSize: 16, fontWeight: '600' },
+  code: { color: T.code, backgroundColor: T.codeBg, borderRadius: 10, padding: 10, marginVertical: 6, fontFamily: Platform.OS === 'android' ? 'monospace' : 'Menlo', fontSize: 12 },
+  pinWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  pinTitle: { color: T.text, fontSize: 22, fontWeight: '600', marginTop: 10, marginBottom: 4 },
+  dots: { flexDirection: 'row', gap: 16, marginVertical: 20 },
+  dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 1.5, borderColor: T.text },
+  pad: { width: 270, flexDirection: 'row', flexWrap: 'wrap', gap: 18, justifyContent: 'center', marginBottom: 20 },
+  key: { width: 78, height: 78, borderRadius: 39, backgroundColor: T.fill, alignItems: 'center', justifyContent: 'center' },
+  keyText: { color: T.text, fontSize: 30, fontWeight: '300' },
+});
+
+const PAL = {
+  dark: { bg: '#0B141A', grad: ['#0B141A', '#0B141A', '#0B141A'], glass: '#202C33', border: 'rgba(255,255,255,0.08)', border2: 'rgba(255,255,255,0.14)',
+    fill: '#202C33', text: '#E9EDEF', sub: '#8696A0', p: '#D1D7DB', accent: '#00A884', accent2: '#25D366', fab: '#00A884', ph: '#8696A0', ring: 'rgba(255,255,255,0.12)',
+    ringOn: '#00A884', code: '#53BDEB', codeBg: 'rgba(255,255,255,0.06)', navOn: 'rgba(0,168,132,0.28)', navBg: '#1F2C34', crystalBorder: 'rgba(255,255,255,0.18)',
+    bubbleIn: '#202C33', wa: '#00A884', waChip: 'rgba(0,168,132,0.18)', waChipText: '#00A884', bOutBg: '#005C4B', bOutText: '#E9EDEF', sep: 'rgba(134,150,160,0.22)',
+    tint: 'dark', status: 'light', crystal: ['rgba(255,255,255,0.10)', 'rgba(255,255,255,0.02)', 'rgba(255,255,255,0.06)'], shine: 'rgba(255,255,255,0.35)',
+    ok: '#25D366', bad: '#F15C6D', segOn: '#2A3942', tintFill: 'rgba(0,168,132,0.16)', head: '#1F2C34', headText: '#E9EDEF', wall: '#0B141A' },
+  light: { bg: '#FFFFFF', grad: ['#FFFFFF', '#FFFFFF', '#FFFFFF'], glass: '#F0F2F5', border: 'rgba(0,0,0,0.06)', border2: 'rgba(0,0,0,0.10)',
+    fill: '#F0F2F5', text: '#111B21', sub: '#667781', p: '#3B4A54', accent: '#008069', accent2: '#25D366', fab: '#25D366', ph: '#667781', ring: 'rgba(0,0,0,0.08)',
+    ringOn: '#008069', code: '#027EB5', codeBg: 'rgba(0,0,0,0.05)', navOn: 'rgba(0,168,132,0.18)', navBg: '#FFFFFF', crystalBorder: 'rgba(0,0,0,0.08)',
+    bubbleIn: '#FFFFFF', wa: '#008069', waChip: 'rgba(0,128,105,0.12)', waChipText: '#008069', bOutBg: '#D9FDD3', bOutText: '#111B21', sep: 'rgba(0,0,0,0.09)',
+    tint: 'light', status: 'dark', crystal: ['rgba(255,255,255,0.85)', 'rgba(255,255,255,0.25)', 'rgba(255,255,255,0.55)'], shine: 'rgba(255,255,255,1)',
+    ok: '#1DAA61', bad: '#EA0038', segOn: '#FFFFFF', tintFill: 'rgba(0,128,105,0.12)', head: '#008069', headText: '#FFFFFF', wall: '#EFEAE2' },
+};
+const STYLES = { dark: mk(PAL.dark), light: mk(PAL.light) };
+let T = PAL.dark;
+let s = STYLES.dark;

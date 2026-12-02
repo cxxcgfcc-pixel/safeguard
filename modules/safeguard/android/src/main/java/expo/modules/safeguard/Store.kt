@@ -1,0 +1,91 @@
+package expo.modules.safeguard
+
+import android.content.Context
+import java.security.MessageDigest
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Settings and counters shared by the JS module and the accessibility service. */
+object Store {
+  private fun sha(s: String): String =
+    MessageDigest.getInstance("SHA-256").digest(("safeguard-salt:" + s).toByteArray()).joinToString("") { "%02x".format(it) }
+
+  fun hasPin(ctx: Context): Boolean = !(p(ctx).getString("pinHash", "") ?: "").isEmpty()
+  fun setPin(ctx: Context, pin: String) = p(ctx).edit().putString("pinHash", sha(pin)).apply()
+  fun checkPin(ctx: Context, pin: String): Boolean = (p(ctx).getString("pinHash", "") ?: "") == sha(pin)
+
+  private const val PREFS = "safeguard"
+
+  private fun p(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+  private fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+  fun limitMinutes(ctx: Context): Int = p(ctx).getInt("limitMin", 60)
+  fun setLimitMinutes(ctx: Context, v: Int) = p(ctx).edit().putInt("limitMin", v).apply()
+
+  fun extraKeywords(ctx: Context): Set<String> = p(ctx).getStringSet("extraKeywords", emptySet()) ?: emptySet()
+  fun setExtraKeywords(ctx: Context, v: List<String>) = p(ctx).edit().putStringSet("extraKeywords", v.toSet()).apply()
+
+  fun blockedCount(ctx: Context): Int = p(ctx).getInt("blockedCount", 0)
+  fun incBlocked(ctx: Context) = p(ctx).edit().putInt("blockedCount", blockedCount(ctx) + 1).apply()
+
+  fun usedSeconds(ctx: Context): Int {
+    val pr = p(ctx)
+    if (pr.getString("day", "") != today()) {
+      pr.edit().putString("day", today()).putInt("usedSec", 0).putInt("bonusMin", 0).remove("appUsed").apply()
+      return 0
+    }
+    return pr.getInt("usedSec", 0)
+  }
+  fun addUsed(ctx: Context, sec: Int) {
+    val cur = usedSeconds(ctx)
+    p(ctx).edit().putInt("usedSec", cur + sec).apply()
+  }
+  fun resetUsed(ctx: Context) = p(ctx).edit().putString("day", today()).putInt("usedSec", 0).putInt("bonusMin", 0).remove("appUsed").apply()
+
+  fun bonusMinutes(ctx: Context): Int { usedSeconds(ctx); return p(ctx).getInt("bonusMin", 0) }
+  fun addBonus(ctx: Context, m: Int) { val b = bonusMinutes(ctx); p(ctx).edit().putInt("bonusMin", b + m).apply() }
+
+  /** Allowed seconds today, including PIN-granted extra time. */
+  fun allowedSeconds(ctx: Context): Int = (limitMinutes(ctx) + bonusMinutes(ctx)) * 60
+
+  // ---- bedtime (minutes since midnight)
+  fun setBedtime(ctx: Context, on: Boolean, start: Int, end: Int) = p(ctx).edit().putBoolean("bedOn", on).putInt("bedStart", start).putInt("bedEnd", end).apply()
+  fun addBedPass(ctx: Context, minutes: Int) = p(ctx).edit().putLong("bedPassUntil", System.currentTimeMillis() + minutes * 60000L).apply()
+  fun inBedtime(ctx: Context): Boolean {
+    val pr = p(ctx)
+    if (!pr.getBoolean("bedOn", false)) return false
+    if (System.currentTimeMillis() < pr.getLong("bedPassUntil", 0L)) return false
+    val c = java.util.Calendar.getInstance()
+    val m = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
+    val st = pr.getInt("bedStart", 21 * 60)
+    val en = pr.getInt("bedEnd", 7 * 60)
+    return if (st <= en) (m >= st && m < en) else (m >= st || m < en)
+  }
+  /** "" = free, "limit" = daily limit reached, "bedtime" = inside bedtime. */
+  fun lockReason(ctx: Context): String {
+    if (limitMinutes(ctx) > 0 && usedSeconds(ctx) >= allowedSeconds(ctx)) return "limit"
+    if (inBedtime(ctx)) return "bedtime"
+    return ""
+  }
+
+  // ---- per-app limits and usage (JSON maps package -> minutes / seconds)
+  private fun readMap(ctx: Context, key: String): org.json.JSONObject =
+    try { org.json.JSONObject(p(ctx).getString(key, "{}") ?: "{}") } catch (e: Exception) { org.json.JSONObject() }
+  fun setAppLimits(ctx: Context, json: String) = p(ctx).edit().putString("appLimits", json).apply()
+  fun appLimitMinutes(ctx: Context, pkg: String): Int = readMap(ctx, "appLimits").optInt(pkg, 0)
+  fun appUsedSeconds(ctx: Context, pkg: String): Int { usedSeconds(ctx); return readMap(ctx, "appUsed").optInt(pkg, 0) }
+  fun appUsedJson(ctx: Context): String { usedSeconds(ctx); return p(ctx).getString("appUsed", "{}") ?: "{}" }
+  fun addAppUsed(ctx: Context, pkg: String, sec: Int) {
+    usedSeconds(ctx)
+    val o = readMap(ctx, "appUsed")
+    o.put(pkg, o.optInt(pkg, 0) + sec)
+    p(ctx).edit().putString("appUsed", o.toString()).apply()
+  }
+
+  // ---- sites the parent allows even if a blocked word shows up
+  fun allowedWords(ctx: Context): Set<String> = p(ctx).getStringSet("allowedWords", emptySet()) ?: emptySet()
+  fun setAllowedWords(ctx: Context, v: List<String>) = p(ctx).edit().putStringSet("allowedWords", v.toSet()).apply()
+
+  fun setPinHash(ctx: Context, h: String) = p(ctx).edit().putString("pinHash", h).apply()
+}

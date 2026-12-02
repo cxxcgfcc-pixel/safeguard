@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "SafeGuard",
+    "slug": "safe-guard",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "android": {
+      "package": "com.safeguard.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
+      }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "fb8e7f28-cbfd-4e31-a24c-f16942fac5b6"
+      }
+    },
+    "owner": "ahmedwaleed12011",
+    "icon": "./assets/icon.png",
+    "backgroundColor": "#ffffff",
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/icon.png"
+    },
+    "plugins": [
+      "expo-notifications"
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+const assert = require('assert');
+const { containsProfanity: p, isAdultUrl: u } = require('./filters');
+assert(p('you are a fuuuuck'));
+assert(p('sh1t'));
+assert(p('انت شرموط'));
+assert(!p('hello how are you'));
+assert(!p('assistant class'));
+assert(!p('كسبنا المباراة'));
+assert(u('https://www.pornhub.com/x'));
+assert(u('https://sub.xvideos.com'));
+assert(!u('https://wikipedia.org/wiki/Essex'));
+assert(!u('https://google.com/search?q=weather'));
+console.log('all filter tests passed');

@@ -1,0 +1,38 @@
+// Add these inside:  match /databases/{database}/documents { ... }   in your existing Firestore rules.
+
+function isParentOf(childUid) {
+  return get(/databases/$(database)/documents/users/$(childUid)).data.parentUid == request.auth.uid;
+}
+
+// the parent writes the controls, the child reads them
+match /controls/{childUid} {
+  allow read: if request.auth != null && (request.auth.uid == childUid || isParentOf(childUid));
+  allow write: if request.auth != null && isParentOf(childUid);
+}
+// the child phone reports status, the parent reads it
+match /devices/{childUid} {
+  allow read: if request.auth != null && (request.auth.uid == childUid || isParentOf(childUid));
+  allow write: if request.auth != null && request.auth.uid == childUid;
+}
+match /reports/{childUid}/days/{day} {
+  allow read: if request.auth != null && (request.auth.uid == childUid || isParentOf(childUid));
+  allow write: if request.auth != null && request.auth.uid == childUid;
+}
+// push tokens
+match /tokens/{uid} {
+  allow read, write: if request.auth != null && request.auth.uid == uid;
+}
+
+// reactions (any participant) and "delete for everyone" (sender only). Repeat the same block for groups with `members` instead of `participants`.
+match /chats/{chatId}/messages/{mid} {
+  allow update: if request.auth != null
+    && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants
+    && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
+      || (resource.data.from == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deleted', 'text', 'data', 'replyTo'])));
+}
+match /groups/{gid}/messages/{mid} {
+  allow update: if request.auth != null
+    && request.auth.uid in get(/databases/$(database)/documents/groups/$(gid)).data.members
+    && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
+      || (resource.data.from == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deleted', 'text', 'data', 'replyTo'])));
+}
