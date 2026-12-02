@@ -159,6 +159,7 @@ function WebApp() {
   const [tab, setTab] = useState('home');
   const [csec, setCsec] = useState('chats');
   const [inRoom, setInRoom] = useState(false);
+  const [chatKey, setChatKey] = useState(0);
   const [theme, setTheme] = useState('dark');
   const [lang, setLang] = useState('en');
   LANG = lang; T = PAL[theme]; s = STYLES[theme];
@@ -172,13 +173,11 @@ function WebApp() {
       <View style={{ flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
         <View style={{ flex: 1 }}>
           {tab === 'home' && <ScrollView contentContainerStyle={s.page}><Text style={s.h1}>SafeGuard</Text><HomeCards onGo={setTab} /></ScrollView>}
-          {tab === 'chat' && <Chat needParent={needParent} onRoom={setInRoom} sec={csec} onHome={() => setTab('home')} />}
+          {tab === 'chat' && <Chat key={chatKey} needParent={needParent} onRoom={setInRoom} sec={csec} onHome={() => setTab('home')} />}
           {tab === 'family' && <Family onGo={setTab} />}
           {tab === 'dns' && <WebDns />}
         </View>
-        {!(inRoom && tab === 'chat') && (tab === 'chat'
-          ? <CrystalNav key="c" tabs={[['chats', 'chat', 'Chats'], ['status', 'status', 'Status'], ['groups', 'groups', 'Groups']]} tab={csec} onTab={setCsec} />
-          : <CrystalNav key="o" tabs={[['home', 'home', 'Home'], ['chat', 'chat', 'Chat'], ['family', 'groups', 'Family'], ['dns', 'globe', 'DNS']]} tab={tab} onTab={setTab} />)}
+        <CrystalNav key="w" tabs={[['home', 'home', 'Home'], ['chats', 'chat', 'Chats'], ['status', 'status', 'Status'], ['groups', 'groups', 'Groups'], ['family', 'groups', 'Family'], ['dns', 'globe', 'DNS']]} tab={tab === 'chat' ? csec : tab} onTab={(k) => { if (k === 'chats' || k === 'status' || k === 'groups') { if (inRoom) { setInRoom(false); setChatKey((n) => n + 1); } setCsec(k); setTab('chat'); } else setTab(k); }} />
       </View>
     </Shell>
   );
