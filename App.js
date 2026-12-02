@@ -168,6 +168,11 @@ function WebApp() {
   const toggleLang = () => { const n = lang === 'ar' ? 'en' : 'ar'; setLang(n); AsyncStorage.setItem('lang', n); };
   const toggleTheme = () => { const n = theme === 'dark' ? 'light' : 'dark'; setTheme(n); AsyncStorage.setItem('theme', n); };
   const needParent = (fn) => { if (typeof window === 'undefined' || window.confirm(tr('Log out') + '?')) fn(); };
+  const [authUser, setAuthUser] = useState(undefined);
+  const [splash, setSplash] = useState(true);
+  useEffect(() => { const t = setTimeout(() => setSplash(false), 1700); const u = ChatStore.onAuth((x) => setAuthUser(x || null)); return () => { clearTimeout(t); u && u(); }; }, []);
+  if (splash || authUser === undefined) return <Shell theme={theme} hideTools><Splash /></Shell>;
+  if (!authUser) return <Shell theme={theme} onToggleTheme={toggleTheme} lang={lang} onToggleLang={toggleLang}><View style={{ flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' }}><AuthScreen /></View></Shell>;
   return (
     <Shell theme={theme} onToggleTheme={toggleTheme} lang={lang} onToggleLang={toggleLang} hideTools={inRoom && tab === 'chat'}>
       <View style={{ flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
@@ -194,6 +199,17 @@ function WebDns() {
   };
   return (
     <ScrollView contentContainerStyle={s.page}>
+      <View style={{ alignItems: 'center', justifyContent: 'center', height: 190, marginVertical: 4 }}>
+        {[0, 1, 2].map((i) => <View key={i} pointerEvents="none" style={{ position: 'absolute', width: 170, height: 170, borderRadius: 85, borderWidth: 2, borderColor: 'rgba(39,211,181,.55)', animationName: 'sgRad', animationDuration: '3s', animationIterationCount: 'infinite', animationDelay: i + 's', animationTimingFunction: 'ease-out' }} />)}
+        <LogoMark size={96} />
+      </View>
+      <Text style={[s.h1, { textAlign: 'center' }]}>Safe DNS</Text>
+      <Glass><View style={{ gap: 8 }}>
+        <Text style={s.h2}>iPhone / iPad: one-tap install</Text>
+        <Text style={s.sub}>Open this page in Safari on the iPhone, tap the button, then Settings > "Profile Downloaded" > Install. It turns on the family adult-site filter (CleanBrowsing) for every app and browser.</Text>
+        <Btn title="Download iPhone profile" onPress={() => { if (typeof window !== 'undefined') window.location.href = '/safeguard-dns.mobileconfig'; }} />
+        <Text style={s.sub}>The profile is not signed by Apple, so iOS shows "Not Signed". That is expected. A child with the passcode can still remove it in Settings > General > VPN & Device Management.</Text>
+      </View></Glass>
       <Text style={s.h2}>DNS filter</Text>
       <Text style={s.p}>Block adult sites</Text>
       <Text style={s.sub}>Works in every browser and app on the device. About one minute.</Text>
@@ -392,7 +408,7 @@ function Fab({ onPress, icon = 'plus' }) {
   useEffect(() => { Animated.spring(a, { toValue: 1, friction: 5, tension: 90, useNativeDriver: true }).start(); }, []);
   return (
     <Animated.View style={{ position: 'absolute', right: 18, bottom: 84, transform: [{ scale: a }] }}>
-      <Pressable onPress={onPress} style={({ pressed }) => ({ width: 56, height: 56, borderRadius: 18, backgroundColor: T.fab, alignItems: 'center', justifyContent: 'center', elevation: 6, transform: [{ scale: pressed ? 0.9 : 1 }] })}>
+      <Pressable onPress={onPress} style={({ pressed }) => ({ width: WEB ? 58 : 56, height: WEB ? 58 : 56, borderRadius: 20, backgroundColor: T.fab, ...(WEB ? { backgroundImage: 'linear-gradient(135deg,#6C7BFF,#27D3B5)', boxShadow: '0 14px 34px rgba(108,123,255,.5)' } : null), alignItems: 'center', justifyContent: 'center', elevation: 6, transform: [{ scale: pressed ? 0.9 : 1 }] })}>
         <Icon name={icon} size={26} color="#fff" sw={2.4} />
       </Pressable>
     </Animated.View>
@@ -500,6 +516,37 @@ const authMsg = (e) => {
   return 'Something went wrong. Try again.';
 };
 
+
+const WEBG = { backgroundImage: 'linear-gradient(135deg,#6C7BFF,#27D3B5)' };
+function LogoMark({ size = 92, pulse }) {
+  return (
+    <View style={[{ width: size, height: size, borderRadius: size * 0.33, alignItems: 'center', justifyContent: 'center', backgroundColor: '#6C7BFF' }, WEBG, { boxShadow: '0 20px 50px rgba(108,123,255,.5)' },
+      pulse && { animationName: 'sgPulse', animationDuration: '2.4s', animationIterationCount: 'infinite', animationTimingFunction: 'ease-in-out' }]}>
+      <Svg width={size * 0.5} height={size * 0.5} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><Path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /><Path d="M9 12l2 2 4-4" /></Svg>
+    </View>
+  );
+}
+function Splash() {
+  return (
+    <View style={[s.root, { alignItems: 'center', justifyContent: 'center', padding: 30 }]}>
+      <LogoMark pulse />
+      <RNText style={{ color: T.text, fontSize: 32, fontWeight: '800', marginTop: 22, letterSpacing: -1 }}>SafeGuard</RNText>
+      <Text style={{ color: T.sub, fontSize: 15, marginTop: 8 }}>Chat freely. Grow safely.</Text>
+      <View style={{ width: 140, height: 4, borderRadius: 4, backgroundColor: T.fill, marginTop: 34, overflow: 'hidden' }}>
+        <View style={[{ width: '40%', height: 4, borderRadius: 4, animationName: 'sgSlide', animationDuration: '1.2s', animationIterationCount: 'infinite', animationTimingFunction: 'ease-in-out' }, WEBG]} />
+      </View>
+    </View>
+  );
+}
+function IconField({ icon, ...p }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: T.glass, borderWidth: 1, borderColor: T.border2, borderRadius: 16, paddingHorizontal: 14, marginBottom: 12, width: '100%' }}>
+      <Icon name={icon} size={20} color={T.sub} />
+      <TextInput style={[s.input, { flex: 1, paddingHorizontal: 0, paddingVertical: 16, outlineStyle: 'none' }]} placeholderTextColor={T.ph} autoCapitalize="none" autoCorrect={false} {...p} placeholder={tr(p.placeholder)} />
+    </View>
+  );
+}
+
 function AuthScreen() {
   const [mode, setMode] = useState('in');
   const [f, setF] = useState({ username: '', password: '', name: '', phone: '', role: 'child', parentUsername: '' });
@@ -524,6 +571,40 @@ function AuthScreen() {
     } catch (e) { setErr(authMsg(e)); }
     setBusy(false);
   };
+  if (WEB) {
+    const up = mode === 'up';
+    const Seg2 = ({ k, label }) => (
+      <Pressable onPress={() => { setMode(k); setErr(''); }} style={[{ flex: 1, paddingVertical: 11, borderRadius: 12, alignItems: 'center' }, mode === k && WEBG]}>
+        <RNText style={{ color: mode === k ? '#fff' : T.sub, fontWeight: '600', fontSize: 15 }}>{tr(label)}</RNText>
+      </Pressable>
+    );
+    const RoleBtn = ({ k, label, icon }) => (
+      <Pressable onPress={() => set('role')(k)} style={{ flex: 1, paddingVertical: 14, borderRadius: 16, alignItems: 'center', gap: 6, backgroundColor: f.role === k ? 'rgba(108,123,255,.14)' : T.glass, borderWidth: 1.5, borderColor: f.role === k ? T.accent : T.border2 }}>
+        <Icon name={icon} size={22} color={f.role === k ? T.text : T.sub} />
+        <RNText style={{ color: f.role === k ? T.text : T.sub, fontSize: 13, fontWeight: '600' }}>{tr(label)}</RNText>
+      </Pressable>
+    );
+    return (
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ alignItems: 'center', padding: 26, paddingTop: 40, paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
+        <LogoMark size={68} />
+        <RNText style={{ color: T.text, fontSize: 26, fontWeight: '800', marginTop: 14, letterSpacing: -0.6 }}>{tr(up ? 'Create your account' : 'Welcome back')}</RNText>
+        <Text style={{ color: T.sub, fontSize: 15, marginTop: 8, textAlign: 'center' }}>{up ? 'Parents manage, children chat safely' : 'Sign in to keep your family connected'}</Text>
+        <View style={{ flexDirection: 'row', backgroundColor: T.glass, borderWidth: 1, borderColor: T.border2, borderRadius: 16, padding: 4, width: '100%', marginTop: 26, marginBottom: 16 }}>
+          <Seg2 k="in" label="Sign in" /><Seg2 k="up" label="Create account" />
+        </View>
+        {up && <View style={{ flexDirection: 'row', gap: 10, width: '100%', marginBottom: 14 }}><RoleBtn k="parent" label="Parent" icon="home" /><RoleBtn k="child" label="Child" icon="chat" /></View>}
+        {up && <IconField icon="groups" value={f.name} onChangeText={set('name')} placeholder="Your name" autoCapitalize="words" />}
+        <IconField icon="chat" value={f.username} onChangeText={set('username')} placeholder="Username (letters, numbers, _)" />
+        <IconField icon="shield" value={f.password} onChangeText={set('password')} placeholder="Password" secureTextEntry />
+        {up && <IconField icon="status" value={f.phone} onChangeText={set('phone')} placeholder="Phone number (not verified, kept private)" keyboardType="phone-pad" />}
+        {up && f.role === 'child' && <IconField icon="groups" value={f.parentUsername} onChangeText={set('parentUsername')} placeholder="Parent's username (parent signs up first)" />}
+        {up && <Text style={[s.sub, { alignSelf: 'flex-start', marginBottom: 8 }]}>{f.role === 'child' ? 'Your parent can see your chats. This cannot be changed later.' : 'As a parent you can read the chats of children linked to you.'}</Text>}
+        {!!err && <Text style={[s.err, { alignSelf: 'flex-start' }]}>{err}</Text>}
+        <View style={{ width: '100%' }}><Btn title={busy ? '...' : up ? 'Create account' : 'Sign in'} onPress={go} disabled={busy} /></View>
+        {!up && <Text style={[s.sub, { marginTop: 18, textAlign: 'center', fontSize: 12.5 }]}>Forgot your password? It cannot be reset. Create a new account.</Text>}
+      </ScrollView>
+    );
+  }
   return (
     <ScrollView style={s.page} contentContainerStyle={{ paddingBottom: 120, gap: 10 }} keyboardShouldPersistTaps="handled">
       <Text style={s.h1}>{mode === 'in' ? 'Sign in' : 'Create account'}</Text>
@@ -582,11 +663,11 @@ function Chat({ needParent, onRoom, sec, onHome }) {
 }
 
 const AV = Platform.OS === 'web' ? ['#6C7BFF', '#27D3B5', '#FF7A9C', '#FFB547', '#9B6CFF', '#2FB4FF', '#FF5D7A'] : ['#5E5CE6', '#FF6B5B', '#30B27A', '#BF5AF2', '#FF9F0A', '#32ADE6', '#FF375F'];
-function Avatar({ name, size = 52, group }) {
+function Avatar({ name, size = WEB ? 46 : 52, group }) {
   const n = String(name || '?');
   const c = AV[(n.charCodeAt(0) + n.length) % AV.length];
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: size, height: size, borderRadius: WEB ? size * 0.34 : size / 2, backgroundColor: c, alignItems: 'center', justifyContent: 'center' }}>
       {group ? <Icon name="groups" size={size * 0.5} color="#fff" /> : <RNText style={{ color: '#fff', fontSize: size * 0.42, fontWeight: '600' }}>{n.trim().charAt(0).toUpperCase()}</RNText>}
     </View>
   );
@@ -596,14 +677,14 @@ function ChatRow({ name, last, time, group, onPress, children }) {
   useEffect(() => { Animated.timing(a, { toValue: 1, duration: 280, useNativeDriver: true }).start(); }, []);
   return (
     <Animated.View style={{ opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>
-    <Pressable onPress={onPress} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12 }, pressed && onPress && { backgroundColor: T.fill }]}>
+    <Pressable onPress={onPress} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 13 }, WEB && { padding: 12, borderRadius: 18 }, pressed && onPress && { backgroundColor: T.fill }]}>
       <Avatar name={name} group={group} />
-      <View style={{ flex: 1, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: T.sep }}>
+      <View style={{ flex: 1, paddingVertical: WEB ? 0 : 11, borderBottomWidth: WEB ? 0 : StyleSheet.hairlineWidth, borderBottomColor: T.sep }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-          <RNText style={{ color: T.text, fontSize: 17, fontWeight: '600', flexShrink: 1 }} numberOfLines={1}>{name}</RNText>
-          {!!time && <RNText style={{ color: T.sub, fontSize: 14 }}>{time}</RNText>}
+          <RNText style={{ color: T.text, fontSize: WEB ? 15.5 : 17, fontWeight: WEB ? '700' : '600', flexShrink: 1 }} numberOfLines={1}>{name}</RNText>
+          {!!time && <RNText style={{ color: T.sub, fontSize: WEB ? 12 : 14 }}>{time}</RNText>}
         </View>
-        <Text style={{ color: T.sub, fontSize: 15, marginTop: 2 }} numberOfLines={1}>{last || ' '}</Text>
+        <Text style={{ color: T.sub, fontSize: WEB ? 13.5 : 15, marginTop: 2 }} numberOfLines={1}>{last || ' '}</Text>
         {children}
       </View>
     </Pressable>
@@ -622,6 +703,7 @@ function ChatList({ me, sec, onHome, onOpen, onMonitor, onLogout }) {
   const [menu, setMenu] = useState(false);
   const [uname, setUname] = useState('');
   const [msg, setMsg] = useState('');
+  const [q, setQ] = useState('');
   useEffect(() => ChatStore.listMyChats(me.uid, setChats, () => setMsg('No connection to the chat server.')), [me.uid]);
   const start = async () => {
     setMsg('');
@@ -639,18 +721,23 @@ function ChatList({ me, sec, onHome, onOpen, onMonitor, onLogout }) {
   };
   return (
     <View style={[s.page, { flex: 1 }]}>
-      <View style={[s.row, { justifyContent: 'space-between' }]}>
+      {!WEB && <View style={[s.row, { justifyContent: 'space-between' }]}>
         <View style={s.row}>{onHome && <RoundBtn icon="back" onPress={onHome} />}</View>
         <RoundBtn icon="dots" onPress={() => setMenu((v) => !v)} />
-      </View>
+      </View>}
+      {WEB && <View style={[s.row, { justifyContent: 'space-between', marginRight: 88 }]}>
+        <Text style={s.h1}>{sec === 'groups' ? 'Groups' : sec === 'status' ? 'Status' : 'Chats'}</Text>
+        <RoundBtn icon="dots" onPress={() => setMenu((v) => !v)} />
+      </View>}
       {menu && (
         <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
           {me.role === 'parent' && <Btn small title="Monitor" onPress={() => { setMenu(false); onMonitor(); }} />}
           <Btn small kind="ghost" title="Log out" onPress={onLogout} />
         </View>
       )}
-      <Text style={s.h1}>{sec === 'groups' ? 'Groups' : sec === 'status' ? 'Status' : 'Chats'}</Text>
+      {!WEB && <Text style={s.h1}>{sec === 'groups' ? 'Groups' : sec === 'status' ? 'Status' : 'Chats'}</Text>}
       <Text style={s.sub}>@{me.username} · {me.name}</Text>
+      {WEB && sec === 'chats' && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: T.glass, borderWidth: 1, borderColor: T.border2, borderRadius: 16, paddingHorizontal: 14, marginVertical: 8 }}><Icon name="status" size={19} color={T.sub} /><TextInput value={q} onChangeText={setQ} placeholder={tr('Search chats')} placeholderTextColor={T.ph} style={[s.input, { flex: 1, paddingHorizontal: 0, paddingVertical: 13, outlineStyle: 'none' }]} /></View>}
       {sec === 'groups' && <GroupsSection me={me} chats={chats} onOpen={onOpen} />}
       {sec === 'status' && <StatusSection me={me} chats={chats} />}
       {sec === 'chats' && (<>
@@ -660,7 +747,7 @@ function ChatList({ me, sec, onHome, onOpen, onMonitor, onLogout }) {
         <Btn small title="Add" onPress={start} />
       </View>}
       {!!msg && <Text style={s.err}>{msg}</Text>}
-      <FlatList data={chats} keyExtractor={(c) => c.id} contentContainerStyle={{ gap: 0, paddingBottom: 110 }}
+      <FlatList data={q.trim() ? chats.filter((c) => { const o = c.participants.find((p) => p !== me.uid); return (((c.names && c.names[o]) || '').toLowerCase().indexOf(q.trim().toLowerCase()) > -1); }) : chats} keyExtractor={(c) => c.id} contentContainerStyle={{ gap: 0, paddingBottom: 110 }}
         ListEmptyComponent={<Text style={s.sub}>No chats yet. Type a friend's username above to send a request.</Text>}
         renderItem={({ item }) => {
           const otherId = item.participants.find((p) => p !== me.uid);
@@ -937,9 +1024,9 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Animated.View style={{ flex: 1, backgroundColor: T.wall, opacity: enter, transform: [{ translateX: enter.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }] }}>
-        <View style={{ backgroundColor: T.head, paddingTop: SAFE_TOP + 8, paddingBottom: 8, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Pressable onPress={onBack} style={{ padding: 6 }}><Icon name="back" size={24} color={T.headText} /></Pressable>
-          <Avatar name={chat.title} size={38} group={chat.kind === 'group'} />
+        <View style={{ backgroundColor: WEB ? 'transparent' : T.head, paddingTop: SAFE_TOP + (WEB ? 14 : 8), paddingBottom: 8, paddingHorizontal: WEB ? 16 : 8, flexDirection: 'row', alignItems: 'center', gap: WEB ? 12 : 8 }}>
+          {WEB ? <Pressable onPress={onBack} style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: T.glass, borderWidth: 1, borderColor: T.border2, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={22} color={T.text} /></Pressable> : <Pressable onPress={onBack} style={{ padding: 6 }}><Icon name="back" size={24} color={T.headText} /></Pressable>}
+          <Avatar name={chat.title} size={WEB ? 44 : 38} group={chat.kind === 'group'} />
           <View style={{ flex: 1 }}>
             <RNText numberOfLines={1} style={{ color: T.headText, fontSize: 17, fontWeight: '600' }}>{chat.title}</RNText>
             <Text style={{ color: T.headText, opacity: 0.7, fontSize: 12 }}>{readOnly ? 'Read only. You are viewing as a parent.' : me.role === 'child' ? 'Your parent can see your chats.' : ' '}</Text>
@@ -961,14 +1048,14 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
             )}
             {emoji && <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', backgroundColor: T.glass, padding: 6, marginHorizontal: 6, borderRadius: 12 }}>{EMOJIS.map((e) => <Pressable key={e} onPress={() => setText((v) => v + e)} style={{ padding: 7 }}><RNText style={{ fontSize: 26 }}>{e}</RNText></Pressable>)}</View>}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6, paddingBottom: 10 }}>
-              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: T.bubbleIn, borderRadius: 26, paddingHorizontal: 8, minHeight: 46 }}>
+              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: T.bubbleIn, borderRadius: WEB ? 22 : 26, paddingHorizontal: 8, minHeight: 46 }}>
                 <Pressable onPress={() => setEmoji((v) => !v)} style={{ padding: 6 }}><RNText style={{ fontSize: 22 }}>{emoji ? '⌨️' : '😊'}</RNText></Pressable>
                 <TextInput style={[s.input, { flex: 1 }]} value={text} onChangeText={setText} placeholder={tr('Message')} placeholderTextColor={T.ph} onSubmitEditing={send} />
                 <Pressable onPress={attach} style={{ padding: 6 }}><Icon name="plus" size={22} color={T.sub} sw={2.2} /></Pressable>
                 {!has && <Pressable onPress={attach} style={{ padding: 6 }}><Icon name="camera" size={22} color={T.sub} /></Pressable>}
               </View>
               <Animated.View style={{ transform: [{ scale: sc }] }}>
-                <Pressable onPress={has ? send : attach} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: T.fab, alignItems: 'center', justifyContent: 'center' }}>
+                <Pressable onPress={has ? send : attach} style={{ width: 46, height: 46, borderRadius: WEB ? 16 : 23, backgroundColor: T.fab, ...(WEB ? { backgroundImage: 'linear-gradient(135deg,#6C7BFF,#27D3B5)' } : null), alignItems: 'center', justifyContent: 'center' }}>
                   <Icon name={has ? 'send' : 'camera'} size={22} color="#fff" sw={2} />
                 </Pressable>
               </Animated.View>
@@ -1237,7 +1324,7 @@ const WEB = Platform.OS === 'web';
 const GRAD = 'linear-gradient(135deg,#6C7BFF,#27D3B5)';
 if (WEB && typeof document !== 'undefined' && !document.getElementById('sg-skin')) {
   const st = document.createElement('style'); st.id = 'sg-skin';
-  st.textContent = '@keyframes sgUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}@keyframes sgPop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}@keyframes sgGlow{0%,100%{opacity:.75}50%{opacity:1}}@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}*{-webkit-tap-highlight-color:transparent}body{-webkit-font-smoothing:antialiased;font-family:Inter,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}';
+  st.textContent = '@keyframes sgUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}@keyframes sgPop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}@keyframes sgPulse{0%,100%{transform:scale(1);box-shadow:0 20px 50px rgba(108,123,255,.45)}50%{transform:scale(1.06);box-shadow:0 20px 70px rgba(39,211,181,.55)}}@keyframes sgSlide{0%{transform:translateX(-100%)}100%{transform:translateX(350%)}}@keyframes sgRad{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.15);opacity:0}}@keyframes sgGlow{0%,100%{opacity:.75}50%{opacity:1}}@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}*{-webkit-tap-highlight-color:transparent}body{-webkit-font-smoothing:antialiased;font-family:Inter,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}';
   document.head.appendChild(st);
 }
 const webSkin = (T, o) => {
