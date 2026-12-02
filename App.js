@@ -1084,7 +1084,7 @@ function Bubble({ item, me, readOnly, onReply, onMenu, openFile }) {
     onPanResponderTerminate: back,
   })).current;
   const rx = item.reactions ? Object.values(item.reactions) : [];
-  const col = mine ? T.bOutText : T.text;
+  const col = mine ? (WEB ? T.text : T.bOutText) : T.text;
   const bad = !item.deleted && item.kind !== 'image' && item.kind !== 'file' && containsProfanity(item.text || '');
   return (
     <Animated.View {...(readOnly ? {} : pan.panHandlers)} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '82%', marginBottom: rx.length ? 12 : 0, opacity: a, transform: [{ translateX: x }, { scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) }] }}>
@@ -1123,6 +1123,15 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
   const enter = useRef(new Animated.Value(0)).current;
   const sc = useRef(new Animated.Value(1)).current;
   const has = !!text.trim();
+  const [wall, setWall] = useState('');
+  const [wallOpen, setWallOpen] = useState(false);
+  const wkey = 'sg_wall_' + chat.id;
+  useEffect(() => { AsyncStorage.getItem(wkey).then((v) => v && setWall(v)).catch(() => {}); }, [chat.id]);
+  const setWallpaper = (v) => { setWall(v); setWallOpen(false); if (v) AsyncStorage.setItem(wkey, v).catch(() => {}); else AsyncStorage.removeItem(wkey).catch(() => {}); };
+  const pickWall = async () => {
+    try { const f = await pickWeb('image/*'); if (!f) return; const b = await shrinkImage(f, 900, 0.55); setWallpaper('img:' + b); } catch (e) { setWarn('Could not read the photo.'); }
+  };
+  const wallStyle = !wall ? {} : wall.startsWith('img:') ? { backgroundImage: `linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.35)),url(data:image/jpeg;base64,${wall.slice(4)})`, backgroundSize: 'cover', backgroundPosition: 'center' } : { backgroundImage: wall };
   const [rec, setRec] = useState(0);
   const recRef = useRef(null);
   const stopRec = () => { if (recRef.current && recRef.current.state !== 'inactive') recRef.current.stop(); };
@@ -1256,7 +1265,7 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
   ].filter(Boolean) : [];
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Animated.View style={{ flex: 1, backgroundColor: T.wall, opacity: enter, transform: [{ translateX: enter.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }] }}>
+      <Animated.View style={{ flex: 1, backgroundColor: T.wall, ...(WEB ? wallStyle : null), opacity: enter, transform: [{ translateX: enter.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }] }}>
         <View style={{ backgroundColor: WEB ? 'transparent' : T.head, paddingTop: SAFE_TOP + (WEB ? 14 : 8), paddingBottom: 8, paddingHorizontal: WEB ? 16 : 8, flexDirection: 'row', alignItems: 'center', gap: WEB ? 12 : 8 }}>
           {WEB ? <Pressable onPress={onBack} style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: T.glass, borderWidth: 1, borderColor: T.border2, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={22} color={T.text} /></Pressable> : <Pressable onPress={onBack} style={{ padding: 6 }}><Icon name="back" size={24} color={T.headText} /></Pressable>}
           <Avatar name={chat.title} size={WEB ? 44 : 38} group={chat.kind === 'group'} />
@@ -1264,8 +1273,16 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
             <RNText numberOfLines={1} style={{ color: T.headText, fontSize: 17, fontWeight: '600' }}>{chat.title}</RNText>
             <Text style={{ color: T.headText, opacity: 0.7, fontSize: 12 }}>{readOnly ? 'Read only. You are viewing as a parent.' : me.role === 'child' ? 'Your parent can see your chats.' : ' '}</Text>
           </View>
+          {WEB && <Pressable onPress={() => setWallOpen((v) => !v)} style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: T.glass, borderWidth: 1, borderColor: T.border2, alignItems: 'center', justifyContent: 'center' }}><RNText style={{ fontSize: 17 }}>🎨</RNText></Pressable>}
           {chat.kind !== 'group' && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: T.glass, borderWidth: 1, borderColor: T.border2, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6 }}><RNText style={{ fontSize: 15 }}>🔥</RNText><RNText style={{ color: T.text, fontWeight: '700', fontSize: 14 }}>{streak}</RNText></View>}
         </View>
+        {WEB && wallOpen && <View style={{ backgroundColor: T.glass, marginHorizontal: 10, padding: 10, borderRadius: 16, borderWidth: 1, borderColor: T.border2, gap: 8 }}>
+          <RNText style={{ color: T.sub, fontSize: 13 }}>{tr('Chat background (this device)')}</RNText>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            {[['', T.wall], ['linear-gradient(160deg,#1B2650,#0B1020)', '#1B2650'], ['linear-gradient(160deg,#0F3D3A,#0B1020)', '#0F3D3A'], ['linear-gradient(160deg,#4A1F4F,#120B20)', '#4A1F4F'], ['linear-gradient(160deg,#5A2A2A,#1A0D0D)', '#5A2A2A'], ['linear-gradient(160deg,#E8ECFF,#C9D3FF)', '#C9D3FF'], ['linear-gradient(160deg,#DFF7EE,#B6EBD8)', '#B6EBD8'], ['linear-gradient(160deg,#FFE9D6,#FFD0B0)', '#FFD0B0']].map(([v, c], i) => <Pressable key={i} onPress={() => setWallpaper(v)} style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: c, borderWidth: wall === v ? 3 : 1, borderColor: wall === v ? T.accent : T.border2 }} />)}
+          </View>
+          <Btn small kind="ghost" title="Pick a photo" onPress={pickWall} />
+        </View>}
         <FlatList ref={ref} style={{ flex: 1 }} data={rows} keyExtractor={(m) => m.id} contentContainerStyle={{ gap: 4, padding: 10 }}
           renderItem={({ item }) => item.sep
             ? <View style={{ alignSelf: 'center', backgroundColor: T.glass, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 3, marginVertical: 6 }}><Text style={{ color: T.sub, fontSize: 12 }}>{item.sep}</Text></View>
@@ -1608,7 +1625,7 @@ const webSkin = (T, o) => {
     navBtn: { ...o.navBtn, justifyContent: 'center', paddingTop: 0, paddingBottom: 0 },
     bubble: { ...o.bubble, borderRadius: 20, paddingVertical: 8, paddingHorizontal: 13, animationName: 'sgPop', animationDuration: '.25s', animationFillMode: 'both' },
     bIn: { ...o.bIn, borderTopLeftRadius: 20, borderBottomLeftRadius: 6 },
-    bOut: { ...o.bOut, borderTopRightRadius: 20, borderBottomRightRadius: 6, backgroundImage: GRAD },
+    bOut: { ...o.bOut, borderTopRightRadius: 20, borderBottomRightRadius: 6, backgroundColor: T.wall === '#0B1020' ? '#3A3F4C' : '#DDE0E8' },
     round: { ...o.round, borderRadius: 16, width: 40, height: 40 },
     pill: { ...o.pill, borderRadius: 22, backgroundColor: T.fill, borderColor: T.border2 },
     sendBtn: { ...o.sendBtn, width: 38, height: 38, borderRadius: 14, backgroundImage: GRAD },
