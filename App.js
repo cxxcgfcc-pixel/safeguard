@@ -807,17 +807,18 @@ function Bubble({ item, me, readOnly, onReply, onMenu, openFile }) {
   })).current;
   const rx = item.reactions ? Object.values(item.reactions) : [];
   const col = mine ? T.bOutText : T.text;
+  const bad = !item.deleted && item.kind !== 'image' && item.kind !== 'file' && containsProfanity(item.text || '');
   return (
     <Animated.View {...(readOnly ? {} : pan.panHandlers)} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '82%', marginBottom: rx.length ? 12 : 0, opacity: a, transform: [{ translateX: x }, { scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) }] }}>
-      <Pressable onLongPress={() => !readOnly && !item.deleted && onMenu(item)} delayLongPress={250} style={[s.bubble, mine ? s.bOut : s.bIn]}>
+      <Pressable onLongPress={() => !readOnly && !item.deleted && !bad && onMenu(item)} delayLongPress={250} style={[s.bubble, mine ? s.bOut : s.bIn]}>
         {!mine && !!item.name && <RNText style={{ color: T.accent, fontSize: 12.5, fontWeight: '700', marginBottom: 2 }}>{item.name}</RNText>}
-        {!!item.replyTo && !item.deleted && (
+        {!!item.replyTo && !item.deleted && !bad && (
           <View style={{ borderLeftWidth: 4, borderLeftColor: T.accent, backgroundColor: 'rgba(0,0,0,0.12)', borderRadius: 6, padding: 6, marginBottom: 4 }}>
             <RNText style={{ color: T.accent, fontSize: 12, fontWeight: '700' }}>{item.replyTo.name}</RNText>
             <RNText numberOfLines={2} style={{ color: col, opacity: 0.8, fontSize: 13 }}>{item.replyTo.text}</RNText>
           </View>
         )}
-        {item.deleted ? <Text style={{ color: T.sub, fontStyle: 'italic', fontSize: 15 }}>🚫 This message was deleted</Text>
+        {item.deleted || bad ? <Text style={{ color: T.sub, fontStyle: 'italic', fontSize: 15 }}>{bad && !item.deleted ? '🚫 Deleted: bad language' : '🚫 This message was deleted'}</Text>
           : item.kind === 'image' ? <Image source={{ uri: `data:${item.mime};base64,${item.data}` }} style={{ width: 220, height: 220, borderRadius: 8 }} resizeMode="cover" />
           : item.kind === 'file' ? <Pressable onPress={() => openFile(item)}><RNText style={[s.bubbleText, { color: col }]}>📄 {item.fileName}</RNText></Pressable>
           : <Text style={[s.bubbleText, { color: col }]}>{containsProfanity(item.text || '') ? 'Message hidden: bad language' : item.text}</Text>}
@@ -847,7 +848,10 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
   useEffect(() => { sc.setValue(0.6); Animated.spring(sc, { toValue: 1, friction: 4, useNativeDriver: true }).start(); }, [has]);
   useEffect(() => { Notify.setActiveChat(chat.id); return () => Notify.setActiveChat(null); }, [chat.id]);
   useEffect(() => (chat.kind === 'group' ? undefined : ChatStore.listenChat(chat.id, (d) => d && setStatus(d.status || 'active'), () => {})), [chat.id]);
-  useEffect(() => ChatStore.listenMessages(chat.id, (l) => { setMsgs(l); setTimeout(() => ref.current && ref.current.scrollToEnd({ animated: true }), 80); },
+  useEffect(() => ChatStore.listenMessages(chat.id, (l) => {
+    // profanity auto-delete: the sender's own device soft-deletes its bad-language messages (rules allow sender only); everyone sees them as deleted
+    if (!readOnly) l.forEach((m) => { if (m.from === me.uid && !m.deleted && m.kind !== 'image' && m.kind !== 'file' && containsProfanity(m.text || '')) ChatStore.deleteMessage(chat.id, chat.kind, m.id).catch(() => {}); });
+    setMsgs(l); setTimeout(() => ref.current && ref.current.scrollToEnd({ animated: true }), 80); },
     () => setWarn('No connection to the chat server.'), chat.kind), [chat.id]);
   const push = async (m, preview) => {
     try { await ChatStore.sendMessage(chat.id, me, m, preview, chat.kind); } catch (e) { setWarn('Not sent. Check the internet.'); }
