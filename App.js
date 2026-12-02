@@ -125,7 +125,7 @@ function MessageNotifier() {
       stop = ChatStore.watchIncoming(u.uid, (e) => {
         if (e.request) { Notify.show(e.from, 'sent you a friend request', null); return; }
         const m = e.m;
-        const text = m.kind === 'image' ? '📷 Photo' : m.kind === 'file' ? '📄 ' + (m.fileName || 'File')
+        const text = m.kind === 'image' ? '📷 Photo' : m.kind === 'audio' ? '🎤 Voice note' : m.kind === 'file' ? '📄 ' + (m.fileName || 'File')
           : containsProfanity(m.text || '') ? 'Message hidden: bad language' : (m.text || '');
         if (e.kind === 'group') Notify.show(e.title, e.from + ': ' + text, e.chatId);
         else Notify.show(e.from || e.title, text, e.chatId);
@@ -180,12 +180,12 @@ function WebApp() {
       if (busy) return; busy = true;
       try {
         const raw = await AsyncStorage.getItem(key); const q = raw ? JSON.parse(raw) : [];
-        const now = Date.now(); const due = q.filter((x) => x.at <= now);
+        const now = Date.now(); const due = q.filter((x) => x.at <= now && !x.serverId); q.forEach((x) => { if (x.serverId && x.at + 120000 < now) x.done = true; });
         if (due.length) {
           if (!prof) prof = await ChatStore.getProfile(authUser.uid);
           for (const x of due) { if (!containsProfanity(x.text)) { try { await ChatStore.sendMessage(x.chatId, prof, { text: x.text }, x.text.slice(0, 60), x.kind); } catch (e) { x.at = now + 60000; continue; } } x.done = true; }
-          await AsyncStorage.setItem(key, JSON.stringify(q.filter((x) => !x.done)));
         }
+        await AsyncStorage.setItem(key, JSON.stringify(q.filter((x) => !x.done)));
       } catch (e) { /* retry next tick */ }
       busy = false;
     };
@@ -1049,7 +1049,7 @@ const dayLabel = (ts) => {
   const d = ts && ts.toDate ? ts.toDate() : new Date(); const same = (x, y) => x.toDateString() === y.toDateString();
   return same(d, new Date()) ? 'Today' : same(d, new Date(Date.now() - 864e5)) ? 'Yesterday' : d.toLocaleDateString();
 };
-const preview = (m) => (m.kind === 'image' ? '📷 Photo' : m.kind === 'file' ? '📄 ' + (m.fileName || 'File') : m.text || '');
+const preview = (m) => (m.kind === 'image' ? '📷 Photo' : m.kind === 'audio' ? '🎤 Voice note' : m.kind === 'file' ? '📄 ' + (m.fileName || 'File') : m.text || '');
 
 function Bubble({ item, me, readOnly, onReply, onMenu, openFile }) {
   const mine = item.from === me.uid && !readOnly;
@@ -1079,6 +1079,7 @@ function Bubble({ item, me, readOnly, onReply, onMenu, openFile }) {
         )}
         {item.deleted || bad ? <Text style={{ color: T.sub, fontStyle: 'italic', fontSize: 15 }}>{bad && !item.deleted ? '🚫 Deleted: bad language' : '🚫 This message was deleted'}</Text>
           : item.kind === 'image' ? <Image source={{ uri: `data:${item.mime};base64,${item.data}` }} style={{ width: 220, height: 220, borderRadius: 8 }} resizeMode="cover" />
+          : item.kind === 'audio' ? (WEB ? React.createElement('audio', { controls: true, src: `data:${item.mime};base64,${item.data}`, style: { width: 210, height: 40 } }) : <RNText style={[s.bubbleText, { color: col }]}>🎤 Voice note</RNText>)
           : item.kind === 'file' ? <Pressable onPress={() => openFile(item)}><RNText style={[s.bubbleText, { color: col }]}>📄 {item.fileName}</RNText></Pressable>
           : <Text style={[s.bubbleText, { color: col }]}>{containsProfanity(item.text || '') ? 'Message hidden: bad language' : item.text}</Text>}
         <View style={{ flexDirection: 'row', alignSelf: 'flex-end', alignItems: 'center', gap: 3, marginTop: 2 }}>
@@ -1103,6 +1104,30 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
   const enter = useRef(new Animated.Value(0)).current;
   const sc = useRef(new Animated.Value(1)).current;
   const has = !!text.trim();
+  const [rec, setRec] = useState(0);
+  const recRef = useRef(null);
+  const stopRec = () => { if (recRef.current && recRef.current.state !== 'inactive') recRef.current.stop(); };
+  const toggleRec = async () => {
+    if (rec) { stopRec(); return; }
+    try {
+      if (typeof MediaRecorder === 'undefined') { setWarn('Voice notes are not supported in this browser.'); return; }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mt = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((t) => MediaRecorder.isTypeSupported(t)) || '';
+      const mr = new MediaRecorder(stream, mt ? { mimeType: mt, audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 24000 });
+      const chunks = []; const t0 = Date.now();
+      mr.ondataavailable = (e) => e.data && e.data.size && chunks.push(e.data);
+      mr.onstop = async () => {
+        clearInterval(recRef.tick); stream.getTracks().forEach((t) => t.stop()); setRec(0);
+        if (Date.now() - t0 < 700) return;
+        const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
+        const b = await readB64(blob);
+        if (b.length > MAX_FILE_B64) { setWarn('Voice note is too long. Keep it under about 1 minute.'); return; }
+        push({ kind: 'audio', mime: (mr.mimeType || 'audio/webm').split(';')[0], data: b }, '🎤 Voice note');
+      };
+      recRef.current = mr; mr.start(); setRec(1);
+      recRef.tick = setInterval(() => { const sec = Math.round((Date.now() - t0) / 1000); setRec(sec + 1); if (sec >= 90) stopRec(); }, 1000);
+    } catch (e) { setWarn('Microphone is blocked. Allow it in the browser.'); }
+  };
   const [schedOpen, setSchedOpen] = useState(false);
   const [schedAt, setSchedAt] = useState('');
   const [schedList, setSchedList] = useState([]);
@@ -1115,11 +1140,16 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
     if (containsProfanity(v)) { setWarn('Not scheduled: bad language is not allowed here.'); return; }
     if (!at || at < Date.now() + 20000) { setWarn('Pick a time in the future.'); return; }
     const raw = await AsyncStorage.getItem(skey); const q = raw ? JSON.parse(raw) : [];
-    q.push({ id: String(Date.now()), chatId: chat.id, kind: chat.kind, text: v, at });
+    let serverId = null;
+    try {
+      const r = await fetch('/api/schedule', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: await ChatStore.getIdToken(), chatId: chat.id, kind: chat.kind === 'group' ? 'group' : 'chat', text: v, at }) });
+      const j = await r.json(); if (r.ok && j.id) serverId = j.id;
+    } catch (e) { /* server unavailable: schedule on this device */ }
+    q.push({ id: String(Date.now()), chatId: chat.id, kind: chat.kind, text: v, at, serverId });
     await AsyncStorage.setItem(skey, JSON.stringify(q));
     setText(''); setSchedOpen(false); setSchedAt(''); setWarn(''); loadSched();
   };
-  const delSched = async (id) => { const raw = await AsyncStorage.getItem(skey); const q = (raw ? JSON.parse(raw) : []).filter((x) => x.id !== id); await AsyncStorage.setItem(skey, JSON.stringify(q)); loadSched(); };
+  const delSched = async (id) => { const cur = schedList.find((x) => x.id === id); if (cur && cur.serverId) { try { await fetch('/api/schedule/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: await ChatStore.getIdToken(), id: cur.serverId }) }); } catch (e) { /* ignore */ } } const raw = await AsyncStorage.getItem(skey); const q = (raw ? JSON.parse(raw) : []).filter((x) => x.id !== id); await AsyncStorage.setItem(skey, JSON.stringify(q)); loadSched(); };
   const streak = (() => {
     if (chat.kind === 'group') return 0;
     const days = {};
@@ -1236,13 +1266,14 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
               <RNText style={{ color: T.sub, fontSize: 13 }}>{tr('Send the typed message at:')}</RNText>
               {React.createElement('input', { type: 'datetime-local', value: schedAt, onChange: (e) => setSchedAt(e.target.value), style: { padding: 10, borderRadius: 10, border: '1px solid rgba(255,255,255,.2)', background: 'transparent', color: T.text, fontSize: 16 } })}
               <Btn small title="Schedule" onPress={addSched} />
-              <RNText style={{ color: T.sub, fontSize: 12 }}>{tr('Sends only while SafeGuard is open on this device.')}</RNText>
+              <RNText style={{ color: T.sub, fontSize: 12 }}>{tr('Sent by the server at that time, even if the app is closed.')}</RNText>
             </View>}
             {emoji && <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', backgroundColor: T.glass, padding: 6, marginHorizontal: 6, borderRadius: 12 }}>{EMOJIS.map((e) => <Pressable key={e} onPress={() => setText((v) => v + e)} style={{ padding: 7 }}><RNText style={{ fontSize: 26 }}>{e}</RNText></Pressable>)}</View>}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6, paddingBottom: 10 }}>
               <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: T.bubbleIn, borderRadius: WEB ? 22 : 26, paddingHorizontal: 8, minHeight: 46 }}>
                 <Pressable onPress={() => setEmoji((v) => !v)} style={{ padding: 6 }}><RNText style={{ fontSize: 22 }}>{emoji ? '⌨️' : '😊'}</RNText></Pressable>
                 <TextInput style={[s.input, { flex: 1, minWidth: 0 }, WEB && { outlineStyle: 'none', outlineWidth: 0, backgroundColor: 'transparent', borderWidth: 0 }]} value={text} onChangeText={setText} placeholder={tr('Message')} placeholderTextColor={T.ph} onSubmitEditing={send} />
+                {WEB && !has && <Pressable onPress={toggleRec} style={{ padding: 6, flexDirection: 'row', alignItems: 'center' }}>{rec > 0 && <RNText style={{ color: '#FF5D7A', fontSize: 13, marginRight: 4 }}>● {rec - 1}s</RNText>}<RNText style={{ fontSize: 20 }}>{rec ? '⏹️' : '🎤'}</RNText></Pressable>}
                 {WEB && <Pressable onPress={() => setSchedOpen((v) => !v)} style={{ padding: 6 }}><RNText style={{ fontSize: 20 }}>⏰</RNText></Pressable>}
                 <Pressable onPress={attach} style={{ padding: 6 }}><Icon name="plus" size={22} color={T.sub} sw={2.2} /></Pressable>
                 {!has && <Pressable onPress={attach} style={{ padding: 6 }}><Icon name="camera" size={22} color={T.sub} /></Pressable>}

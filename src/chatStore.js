@@ -219,3 +219,5 @@ export async function changePassword(username, oldPw, newPw) {
   await reauthenticateWithCredential(u, EmailAuthProvider.credential(emailOf(username), oldPw));
   await updatePassword(u, newPw);
 }
+
+export const getIdToken = () => (auth.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(null));

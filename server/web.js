@@ -23,8 +23,17 @@ const MOBILECONFIG = `<?xml version="1.0" encoding="UTF-8"?>
 <key>PayloadUUID</key><string>C4D2E9A8-1F37-4A55-8B6E-93D0A7B21C40</string>
 <key>PayloadVersion</key><integer>1</integer>
 </dict></plist>`;
-http.createServer((req, res) => {
+const sched = require('./scheduler');
+const readJson = (req) => new Promise((ok) => { let b = ''; req.on('data', (c) => { b += c; if (b.length > 20000) req.destroy(); }); req.on('end', () => { try { ok(JSON.parse(b)); } catch (e) { ok({}); } }); });
+http.createServer(async (req, res) => {
   const pn = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (pn.startsWith('/api/schedule')) {
+    res.setHeader('Content-Type', 'application/json');
+    if (pn === '/api/schedule/status') return res.end(JSON.stringify({ enabled: sched.enabled() }));
+    if (req.method !== 'POST' || !sched.enabled()) { res.statusCode = 503; return res.end('{"error":"unavailable"}'); }
+    try { const body = await readJson(req); const r = await (pn === '/api/schedule/cancel' ? sched.cancel(body) : sched.schedule(body)); res.statusCode = r.code; return res.end(JSON.stringify(r)); }
+    catch (e) { res.statusCode = 500; return res.end('{"error":"server"}'); }
+  }
   // real Firebase app at "/", sample-data design concept at "/design"
   if (pn === '/design') {
     res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'no-cache');
