@@ -1,7 +1,7 @@
 import { initializeApp, getApps } from 'firebase/app';
 import { Platform } from 'react-native';
 import { initializeAuth, getAuth, getReactNativePersistence, createUserWithEmailAndPassword, signInWithEmailAndPassword,
-  signOut as fbSignOut, onAuthStateChanged, deleteUser } from 'firebase/auth';
+  signOut as fbSignOut, onAuthStateChanged, deleteUser, reauthenticateWithCredential, EmailAuthProvider, updatePassword } from 'firebase/auth';
 import { initializeFirestore, collection, doc, getDoc, setDoc, updateDoc, addDoc, query, where, orderBy, limitToLast,
   onSnapshot, serverTimestamp, writeBatch, limit, deleteField } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -205,3 +205,17 @@ export const reactMessage = (chatId, kind, id, uid, emoji, remove) =>
   updateDoc(doc(db, col(kind), chatId, 'messages', id), { ['reactions.' + uid]: remove ? deleteField() : emoji });
 export const deleteMessage = (chatId, kind, id) =>
   updateDoc(doc(db, col(kind), chatId, 'messages', id), { deleted: true, text: '', data: deleteField(), replyTo: deleteField() });
+
+/** own profile fields only (name, bio, photo). Never role/parent. */
+export async function updateProfile(uid, patch) {
+  const p = {};
+  if (typeof patch.name === 'string') p.name = patch.name.trim().slice(0, 40);
+  if (typeof patch.bio === 'string') p.bio = patch.bio.trim().slice(0, 140);
+  if (typeof patch.photo === 'string') p.photo = patch.photo.length < 60000 ? patch.photo : '';
+  await updateDoc(doc(db, 'users', uid), p);
+}
+export async function changePassword(username, oldPw, newPw) {
+  const u = auth.currentUser;
+  await reauthenticateWithCredential(u, EmailAuthProvider.credential(emailOf(username), oldPw));
+  await updatePassword(u, newPw);
+}

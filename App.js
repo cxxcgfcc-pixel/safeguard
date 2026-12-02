@@ -172,6 +172,26 @@ function WebApp() {
   const [authUser, setAuthUser] = useState(undefined);
   const [splash, setSplash] = useState(true);
   useEffect(() => { const t = setTimeout(() => setSplash(false), 1700); const u = ChatStore.onAuth((x) => setAuthUser(x || null)); return () => { clearTimeout(t); u && u(); }; }, []);
+  useEffect(() => {
+    if (!authUser) return undefined;
+    let prof = null; let busy = false;
+    const key = 'sg_sched_' + authUser.uid;
+    const tick = async () => {
+      if (busy) return; busy = true;
+      try {
+        const raw = await AsyncStorage.getItem(key); const q = raw ? JSON.parse(raw) : [];
+        const now = Date.now(); const due = q.filter((x) => x.at <= now);
+        if (due.length) {
+          if (!prof) prof = await ChatStore.getProfile(authUser.uid);
+          for (const x of due) { if (!containsProfanity(x.text)) { try { await ChatStore.sendMessage(x.chatId, prof, { text: x.text }, x.text.slice(0, 60), x.kind); } catch (e) { x.at = now + 60000; continue; } } x.done = true; }
+          await AsyncStorage.setItem(key, JSON.stringify(q.filter((x) => !x.done)));
+        }
+      } catch (e) { /* retry next tick */ }
+      busy = false;
+    };
+    const t = setInterval(tick, 15000); tick();
+    return () => clearInterval(t);
+  }, [authUser]);
   if (splash || authUser === undefined) return <Shell theme={theme} hideTools><Splash /></Shell>;
   if (!authUser) return <Shell theme={theme} onToggleTheme={toggleTheme} lang={lang} onToggleLang={toggleLang}><View style={{ flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' }}><AuthScreen /></View></Shell>;
   return (
@@ -244,9 +264,40 @@ function HomeStats() {
   );
 }
 function SettingsScreen({ theme, onToggleTheme, lang, onToggleLang }) {
-  const [u, setU] = useState(null);
   const [p, setP] = useState(null);
-  useEffect(() => ChatStore.onAuth((x) => { setU(x || null); if (x) ChatStore.getProfile(x.uid).then(setP).catch(() => {}); }), []);
+  const [name, setName] = useState('');
+  const [bio, setBio] = useState('');
+  const [photo, setPhoto] = useState('');
+  const [msg, setMsg] = useState('');
+  const [op, setOp] = useState('');
+  const [np, setNp] = useState('');
+  const [pm, setPm] = useState('');
+  useEffect(() => ChatStore.onAuth((x) => { if (x) ChatStore.getProfile(x.uid).then((q) => { setP(q); setName((q && q.name) || ''); setBio((q && q.bio) || ''); setPhoto((q && q.photo) || ''); }).catch(() => {}); }), []);
+  const pick = async () => {
+    try {
+      const f = await pickWeb('image/*'); if (!f) return;
+      const url = URL.createObjectURL(f);
+      const img = await new Promise((res, rej) => { const im = new window.Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
+      const k = 160 / Math.min(img.width, img.height);
+      const c = document.createElement('canvas'); c.width = 160; c.height = 160;
+      c.getContext('2d').drawImage(img, (160 - img.width * k) / 2, (160 - img.height * k) / 2, img.width * k, img.height * k);
+      URL.revokeObjectURL(url);
+      setPhoto(c.toDataURL('image/jpeg', 0.7));
+    } catch (e) { setMsg('Could not read the photo.'); }
+  };
+  const save = async () => {
+    setMsg('');
+    if (name.trim().length < 2) { setMsg('Enter a name.'); return; }
+    if (containsProfanity(name) || containsProfanity(bio)) { setMsg('Not saved: bad language is not allowed here.'); return; }
+    try { await ChatStore.updateProfile(p.uid, { name, bio, photo }); setMsg('Saved.'); }
+    catch (e) { setMsg('Could not save. The server rules may not allow profile edits yet.'); }
+  };
+  const savePw = async () => {
+    setPm('');
+    if (np.length < 6) { setPm('New password must be at least 6 characters.'); return; }
+    try { await ChatStore.changePassword(p.username, op, np); setOp(''); setNp(''); setPm('Password changed.'); }
+    catch (e) { setPm(/wrong|invalid|credential/i.test(String(e && e.code) + String(e && e.message)) ? 'Current password is wrong.' : 'Could not change the password.'); }
+  };
   const row = (label, right, onPress) => (
     <Pressable onPress={onPress} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: T.border2 }}>
       <RNText style={{ color: T.text, fontSize: 16 }}>{tr(label)}</RNText>
@@ -254,12 +305,28 @@ function SettingsScreen({ theme, onToggleTheme, lang, onToggleLang }) {
     </Pressable>
   );
   return (
-    <ScrollView contentContainerStyle={s.page}>
+    <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
       <Text style={s.h1}>Settings</Text>
-      <Glass><View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <Avatar name={(p && p.name) || '?'} size={56} />
-        <View><RNText style={{ color: T.text, fontSize: 18, fontWeight: '700' }}>{(p && p.name) || '-'}</RNText>
-          <RNText style={{ color: T.sub, fontSize: 14 }}>{p ? '@' + p.username + ' · ' + p.role : ''}</RNText></View>
+      <Glass><View style={{ alignItems: 'center', gap: 10 }}>
+        <Pressable onPress={pick}>
+          {photo ? <Image source={{ uri: photo }} style={{ width: 96, height: 96, borderRadius: 32 }} /> : <Avatar name={name || '?'} size={96} />}
+        </Pressable>
+        <Btn small kind="ghost" title="Change photo" onPress={pick} />
+        <RNText style={{ color: T.sub, fontSize: 14 }}>{p ? '@' + p.username + ' · ' + p.role : ''}</RNText>
+      </View></Glass>
+      <Glass><View style={{ gap: 8 }}>
+        <Text style={s.h2}>Profile</Text>
+        <Field value={name} onChangeText={setName} placeholder="Name" maxLength={40} />
+        <Field value={bio} onChangeText={setBio} placeholder="Bio" maxLength={140} />
+        {!!msg && <Text style={msg === 'Saved.' ? s.sub : s.err}>{msg}</Text>}
+        <Btn small title="Save profile" onPress={save} />
+      </View></Glass>
+      <Glass><View style={{ gap: 8 }}>
+        <Text style={s.h2}>Change password</Text>
+        <Field value={op} onChangeText={setOp} placeholder="Current password" secureTextEntry />
+        <Field value={np} onChangeText={setNp} placeholder="New password" secureTextEntry />
+        {!!pm && <Text style={pm === 'Password changed.' ? s.sub : s.err}>{pm}</Text>}
+        <Btn small title="Change password" onPress={savePw} />
       </View></Glass>
       <Glass><View>
         {row('Theme', theme === 'dark' ? 'Dark' : 'Light', onToggleTheme)}
@@ -1036,6 +1103,32 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
   const enter = useRef(new Animated.Value(0)).current;
   const sc = useRef(new Animated.Value(1)).current;
   const has = !!text.trim();
+  const [schedOpen, setSchedOpen] = useState(false);
+  const [schedAt, setSchedAt] = useState('');
+  const [schedList, setSchedList] = useState([]);
+  const skey = 'sg_sched_' + me.uid;
+  const loadSched = () => AsyncStorage.getItem(skey).then((r) => setSchedList((r ? JSON.parse(r) : []).filter((x) => x.chatId === chat.id))).catch(() => {});
+  useEffect(() => { loadSched(); const t = setInterval(loadSched, 10000); return () => clearInterval(t); }, [chat.id]);
+  const addSched = async () => {
+    const at = new Date(schedAt).getTime(); const v = text.trim();
+    if (!v) { setWarn('Type the message first, then pick a time.'); return; }
+    if (containsProfanity(v)) { setWarn('Not scheduled: bad language is not allowed here.'); return; }
+    if (!at || at < Date.now() + 20000) { setWarn('Pick a time in the future.'); return; }
+    const raw = await AsyncStorage.getItem(skey); const q = raw ? JSON.parse(raw) : [];
+    q.push({ id: String(Date.now()), chatId: chat.id, kind: chat.kind, text: v, at });
+    await AsyncStorage.setItem(skey, JSON.stringify(q));
+    setText(''); setSchedOpen(false); setSchedAt(''); setWarn(''); loadSched();
+  };
+  const delSched = async (id) => { const raw = await AsyncStorage.getItem(skey); const q = (raw ? JSON.parse(raw) : []).filter((x) => x.id !== id); await AsyncStorage.setItem(skey, JSON.stringify(q)); loadSched(); };
+  const streak = (() => {
+    if (chat.kind === 'group') return 0;
+    const days = {};
+    msgs.forEach((m) => { if (m.deleted || !m.createdAt || !m.createdAt.toDate) return; const d = m.createdAt.toDate(); const k = d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); (days[k] = days[k] || {})[m.from] = 1; });
+    const both = (d) => { const e = days[d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate()]; return !!e && Object.keys(e).length >= 2; };
+    const d = new Date(); if (!both(d)) d.setDate(d.getDate() - 1);
+    let n = 0; while (both(d)) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  })();
   useEffect(() => { Animated.spring(enter, { toValue: 1, friction: 9, tension: 70, useNativeDriver: true }).start(); }, []);
   useEffect(() => { sc.setValue(0.6); Animated.spring(sc, { toValue: 1, friction: 4, useNativeDriver: true }).start(); }, [has]);
   useEffect(() => { Notify.setActiveChat(chat.id); return () => Notify.setActiveChat(null); }, [chat.id]);
@@ -1122,6 +1215,7 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
             <RNText numberOfLines={1} style={{ color: T.headText, fontSize: 17, fontWeight: '600' }}>{chat.title}</RNText>
             <Text style={{ color: T.headText, opacity: 0.7, fontSize: 12 }}>{readOnly ? 'Read only. You are viewing as a parent.' : me.role === 'child' ? 'Your parent can see your chats.' : ' '}</Text>
           </View>
+          {chat.kind !== 'group' && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: T.glass, borderWidth: 1, borderColor: T.border2, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6 }}><RNText style={{ fontSize: 15 }}>🔥</RNText><RNText style={{ color: T.text, fontWeight: '700', fontSize: 14 }}>{streak}</RNText></View>}
         </View>
         <FlatList ref={ref} style={{ flex: 1 }} data={rows} keyExtractor={(m) => m.id} contentContainerStyle={{ gap: 4, padding: 10 }}
           renderItem={({ item }) => item.sep
@@ -1137,11 +1231,19 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
                 <Pressable onPress={() => setReply(null)} style={{ transform: [{ rotate: '45deg' }] }}><Icon name="plus" size={22} color={T.sub} /></Pressable>
               </View>
             )}
+            {schedList.map((x) => <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: T.glass, marginHorizontal: 6, marginBottom: 4, padding: 8, borderRadius: 12 }}><View style={{ flex: 1 }}><RNText numberOfLines={1} style={{ color: T.text, fontSize: 13 }}>⏰ {new Date(x.at).toLocaleString()}</RNText><RNText numberOfLines={1} style={{ color: T.sub, fontSize: 13 }}>{x.text}</RNText></View><Pressable onPress={() => delSched(x.id)}><RNText style={{ color: T.sub, fontSize: 18, padding: 4 }}>✕</RNText></Pressable></View>)}
+            {WEB && schedOpen && <View style={{ backgroundColor: T.glass, marginHorizontal: 6, marginBottom: 4, padding: 10, borderRadius: 14, gap: 8 }}>
+              <RNText style={{ color: T.sub, fontSize: 13 }}>{tr('Send the typed message at:')}</RNText>
+              {React.createElement('input', { type: 'datetime-local', value: schedAt, onChange: (e) => setSchedAt(e.target.value), style: { padding: 10, borderRadius: 10, border: '1px solid rgba(255,255,255,.2)', background: 'transparent', color: T.text, fontSize: 16 } })}
+              <Btn small title="Schedule" onPress={addSched} />
+              <RNText style={{ color: T.sub, fontSize: 12 }}>{tr('Sends only while SafeGuard is open on this device.')}</RNText>
+            </View>}
             {emoji && <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', backgroundColor: T.glass, padding: 6, marginHorizontal: 6, borderRadius: 12 }}>{EMOJIS.map((e) => <Pressable key={e} onPress={() => setText((v) => v + e)} style={{ padding: 7 }}><RNText style={{ fontSize: 26 }}>{e}</RNText></Pressable>)}</View>}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6, paddingBottom: 10 }}>
               <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: T.bubbleIn, borderRadius: WEB ? 22 : 26, paddingHorizontal: 8, minHeight: 46 }}>
                 <Pressable onPress={() => setEmoji((v) => !v)} style={{ padding: 6 }}><RNText style={{ fontSize: 22 }}>{emoji ? '⌨️' : '😊'}</RNText></Pressable>
                 <TextInput style={[s.input, { flex: 1 }]} value={text} onChangeText={setText} placeholder={tr('Message')} placeholderTextColor={T.ph} onSubmitEditing={send} />
+                {WEB && <Pressable onPress={() => setSchedOpen((v) => !v)} style={{ padding: 6 }}><RNText style={{ fontSize: 20 }}>⏰</RNText></Pressable>}
                 <Pressable onPress={attach} style={{ padding: 6 }}><Icon name="plus" size={22} color={T.sub} sw={2.2} /></Pressable>
                 {!has && <Pressable onPress={attach} style={{ padding: 6 }}><Icon name="camera" size={22} color={T.sub} /></Pressable>}
               </View>
