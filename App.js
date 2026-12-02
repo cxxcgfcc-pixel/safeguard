@@ -282,7 +282,10 @@ function SettingsScreen({ theme, onToggleTheme, lang, onToggleLang }) {
       const c = document.createElement('canvas'); c.width = 160; c.height = 160;
       c.getContext('2d').drawImage(img, (160 - img.width * k) / 2, (160 - img.height * k) / 2, img.width * k, img.height * k);
       URL.revokeObjectURL(url);
-      setPhoto(c.toDataURL('image/jpeg', 0.7));
+      const d = c.toDataURL('image/jpeg', 0.7);
+      setPhoto(d);
+      try { await ChatStore.updateProfile(p.uid, { photo: d }); setMsg('Photo saved.'); }
+      catch (e2) { setMsg('Could not save the photo: ' + ((e2 && (e2.code || e2.message)) || 'error')); }
     } catch (e) { setMsg('Could not read the photo.'); }
   };
   const save = async () => {
@@ -312,13 +315,14 @@ function SettingsScreen({ theme, onToggleTheme, lang, onToggleLang }) {
           {photo ? <Image source={{ uri: photo }} style={{ width: 96, height: 96, borderRadius: 32 }} /> : <Avatar name={name || '?'} size={96} />}
         </Pressable>
         <Btn small kind="ghost" title="Change photo" onPress={pick} />
+        {!!msg && /photo/i.test(msg) && <Text style={/saved\./i.test(msg) ? s.sub : s.err}>{msg}</Text>}
         <RNText style={{ color: T.sub, fontSize: 14 }}>{p ? '@' + p.username + ' · ' + p.role : ''}</RNText>
       </View></Glass>
       <Glass><View style={{ gap: 8 }}>
         <Text style={s.h2}>Profile</Text>
         <Field value={name} onChangeText={setName} placeholder="Name" maxLength={40} />
         <Field value={bio} onChangeText={setBio} placeholder="Bio" maxLength={140} />
-        {!!msg && <Text style={msg === 'Saved.' ? s.sub : s.err}>{msg}</Text>}
+        {!!msg && <Text style={/saved\./i.test(msg) ? s.sub : s.err}>{msg}</Text>}
         <Btn small title="Save profile" onPress={save} />
       </View></Glass>
       <Glass><View style={{ gap: 8 }}>
