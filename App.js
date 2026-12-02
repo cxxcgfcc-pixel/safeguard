@@ -1242,7 +1242,7 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6, paddingBottom: 10 }}>
               <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: T.bubbleIn, borderRadius: WEB ? 22 : 26, paddingHorizontal: 8, minHeight: 46 }}>
                 <Pressable onPress={() => setEmoji((v) => !v)} style={{ padding: 6 }}><RNText style={{ fontSize: 22 }}>{emoji ? '⌨️' : '😊'}</RNText></Pressable>
-                <TextInput style={[s.input, { flex: 1 }]} value={text} onChangeText={setText} placeholder={tr('Message')} placeholderTextColor={T.ph} onSubmitEditing={send} />
+                <TextInput style={[s.input, { flex: 1, minWidth: 0 }, WEB && { outlineStyle: 'none', outlineWidth: 0, backgroundColor: 'transparent', borderWidth: 0 }]} value={text} onChangeText={setText} placeholder={tr('Message')} placeholderTextColor={T.ph} onSubmitEditing={send} />
                 {WEB && <Pressable onPress={() => setSchedOpen((v) => !v)} style={{ padding: 6 }}><RNText style={{ fontSize: 20 }}>⏰</RNText></Pressable>}
                 <Pressable onPress={attach} style={{ padding: 6 }}><Icon name="plus" size={22} color={T.sub} sw={2.2} /></Pressable>
                 {!has && <Pressable onPress={attach} style={{ padding: 6 }}><Icon name="camera" size={22} color={T.sub} /></Pressable>}
