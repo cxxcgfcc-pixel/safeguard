@@ -1,10 +1,14 @@
 // Shared by app and server. Pure JS, no deps.
 const BAD_WORDS = [
   // English
-  'fuck', 'shit', 'bitch', 'asshole', 'bastard', 'dick', 'cunt', 'slut', 'whore',
-  // Arabic / Franco-Arabic (extend this list as needed)
-  'كس', 'شرموط', 'شرموطة', 'متناك', 'خول', 'عرص', 'ابن الكلب', 'ابن الوسخة', 'منيوك', 'زب',
-  'sharmot', 'metnak', 'khawal', 'a7a', 'ayre', 'kos omak', 'ksomak',
+  'fuck', 'fucker', 'motherfucker', 'shit', 'bullshit', 'bitch', 'asshole', 'bastard', 'dick', 'cock', 'pussy', 'cunt', 'slut', 'whore',
+  'nigger', 'faggot', 'retard', 'jerkoff', 'wanker',
+  // Arabic
+  'كس', 'كسمك', 'كس امك', 'كسم', 'احا', 'شرموط', 'شرموطه', 'شراميط', 'متناك', 'متناكه', 'منيوك', 'منيك', 'خول', 'خولات', 'عرص', 'معرص', 'عرصه',
+  'حمار', 'متخلف', 'ابن الكلب', 'ابن الوسخه', 'ابن المتناكه', 'ابن الشرموطه', 'ابن العرص', 'زب', 'زبي', 'طيز', 'قحبه', 'لبوه', 'نيك', 'نيكني', 'يلعن', 'كلب ابن كلب', 'خرا', 'كسختك', 'ولاد الكلب', 'ولاد الوسخه', 'زانيه', 'ابن الزانيه', 'خنيث',
+  // Franco-Arabic
+  'sharmot', 'sharmoot', 'sharmota', 'sharameet', 'metnak', 'metnaka', 'khawal', 'a7a', 'ayre', 'ayri', 'kos omak', 'ksomak', 'kosomak', 'kosom',
+  'ibn el kalb', 'ibn el sharmota', 'ya khawal', 'ya ars', 'wes5', 'zeby', 'zebi',
 ];
 const ADULT_KEYWORDS = [
   'porn', 'xxx', 'xvideos', 'xnxx', 'pornhub', 'redtube', 'youporn', 'xhamster', 'brazzers',
@@ -26,15 +30,31 @@ function normalize(text) {
     .replace(/(.)\1{2,}/g, '$1$1');              // fuuuck -> fuuck
 }
 
+const collapse = (x) => x.replace(/(.)\1+/g, '$1');
+
+function tokensOf(text) {
+  const n = normalize(text).replace(/[^a-z\u0600-\u06FF ]/g, ' ');
+  const raw = n.split(/\s+/).filter(Boolean);
+  // join runs of single letters: "s h i t" -> "shit"
+  const out = [];
+  let run = '';
+  const flush = () => { if (run) { out.push(run); run = ''; } };
+  raw.forEach((t) => { if (t.length === 1) run += t; else { flush(); out.push(t); } });
+  flush();
+  // a short run of two single letters is probably real words ("a b"): keep both forms
+  return out.map(collapse);
+}
+
 function containsProfanity(text) {
-  const n = normalize(text);
-  const squeezed = n.replace(/[^a-z\u0600-\u06FF ]/g, '');
-  const tokens = squeezed.split(/\s+/);
+  const tokens = tokensOf(text);
+  const joined = tokens.join(' ');
+  const glued = tokens.join('');
   return BAD_WORDS.some((w) => {
-    const nw = normalize(w);
+    const nw = collapse(normalize(w));
+    if (nw.indexOf(' ') >= 0) return joined.includes(nw) || glued.includes(nw.replace(/ /g, ''));
     // short words (<=3 chars) must match a whole token to avoid false hits
     if (nw.length <= 3) return tokens.includes(nw);
-    return squeezed.includes(nw) || squeezed.replace(/(.)\1/g, '$1').includes(nw);
+    return tokens.some((t) => t.includes(nw));
   });
 }
 

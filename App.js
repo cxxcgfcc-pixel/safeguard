@@ -134,11 +134,26 @@ function MessageNotifier() {
   }, []);
   return null;
 }
+function Toast() {
+  const [t, setT] = useState(null);
+  useEffect(() => {
+    let h;
+    const off = Notify.onToast((x) => { setT(x); clearTimeout(h); h = setTimeout(() => setT(null), 4500); });
+    return () => { off(); clearTimeout(h); };
+  }, []);
+  if (!t) return null;
+  return (
+    <Pressable onPress={() => setT(null)} style={{ position: 'absolute', top: 12, left: 12, right: 12, zIndex: 999, backgroundColor: 'rgba(30,30,30,0.96)', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)' }}>
+      <RNText style={{ color: '#fff', fontWeight: '700', fontSize: 14 }}>{t.title}</RNText>
+      <RNText numberOfLines={2} style={{ color: '#ddd', fontSize: 13, marginTop: 2 }}>{t.body}</RNText>
+    </Pressable>
+  );
+}
 function ChildSync() {
   useEffect(() => (Platform.OS === 'web' || !SG.available ? undefined : Sync.watchChild()), []);
   return null;
 }
-export default function Root() { return <><MessageNotifier /><ChildSync />{Platform.OS === 'web' ? <WebApp /> : <NativeApp />}</>; }
+export default function Root() { return <><MessageNotifier /><ChildSync /><Toast />{Platform.OS === 'web' ? <WebApp /> : <NativeApp />}</>; }
 
 function WebApp() {
   const [tab, setTab] = useState('home');
