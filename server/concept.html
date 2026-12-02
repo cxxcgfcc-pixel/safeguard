@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>SafeGuard · Design Concept</title>
+<style>
+:root{
+  --bg:#0b1020;--bg2:#121935;--card:rgba(255,255,255,.06);--card2:rgba(255,255,255,.10);
+  --line:rgba(255,255,255,.09);--tx:#eef1ff;--mut:#98a2c8;
+  --a:#6c7bff;--a2:#27d3b5;--warn:#ffb547;--bad:#ff5d7a;--ok:#34d399;
+  --grad:linear-gradient(135deg,#6c7bff,#27d3b5);
+  --r:20px;--ease:cubic-bezier(.22,.9,.3,1);
+}
+body.light{--bg:#f3f5ff;--bg2:#ffffff;--card:#ffffff;--card2:#eceffd;--line:rgba(20,30,80,.09);--tx:#141a38;--mut:#6a7399}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:Inter,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#05070f;color:var(--tx);display:flex;align-items:center;justify-content:center;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input{font:inherit;color:inherit}
+#app{position:relative;width:100%;height:100%;max-width:430px;max-height:900px;background:var(--bg);overflow:hidden;display:flex;flex-direction:column}
+@media(min-width:500px){#app{height:min(900px,96vh);border-radius:38px;box-shadow:0 0 0 8px #181d33,0 30px 80px rgba(0,0,0,.6)}}
+.glow{position:absolute;inset:0;pointer-events:none;background:radial-gradient(420px 300px at 85% -5%,rgba(108,123,255,.28),transparent 70%),radial-gradient(380px 300px at -10% 105%,rgba(39,211,181,.18),transparent 70%)}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;opacity:0;pointer-events:none;transform:translateX(24px);transition:opacity .28s var(--ease),transform .32s var(--ease)}
+.screen.on{opacity:1;pointer-events:auto;transform:none}
+.screen.back{transform:translateX(-24px)}
+.body{flex:1;overflow-y:auto;padding:0 18px 100px;scrollbar-width:none}
+.body::-webkit-scrollbar{display:none}
+.top{padding:18px 20px 10px;display:flex;align-items:center;gap:12px;position:relative;z-index:2}
+.top h1{font-size:26px;font-weight:800;letter-spacing:-.5px;flex:1}
+.top h2{font-size:18px;font-weight:700;flex:1}
+.ib{width:40px;height:40px;border-radius:14px;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;transition:transform .15s}
+.ib:active{transform:scale(.9)}
+svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.logo{width:92px;height:92px;border-radius:30px;background:var(--grad);display:grid;place-items:center;box-shadow:0 20px 50px rgba(108,123,255,.5)}
+.logo svg{width:46px;height:46px;stroke:#fff;stroke-width:2.2}
+/* splash + auth */
+#splash,#auth{align-items:center;justify-content:center;text-align:center;padding:30px}
+.pulse{animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{transform:scale(1);box-shadow:0 20px 50px rgba(108,123,255,.45)}50%{transform:scale(1.06);box-shadow:0 20px 70px rgba(39,211,181,.55)}}
+.brand{font-size:32px;font-weight:800;margin-top:22px;letter-spacing:-1px}
+.sub{color:var(--mut);margin-top:8px;font-size:15px;line-height:1.5}
+.loadbar{width:140px;height:4px;border-radius:4px;background:var(--card2);margin-top:34px;overflow:hidden}
+.loadbar i{display:block;height:100%;width:40%;background:var(--grad);border-radius:4px;animation:slide 1.2s ease-in-out infinite}
+@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(350%)}}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px;width:100%;margin:26px 0 16px;position:relative}
+.seg button{flex:1;padding:11px;border-radius:12px;font-weight:600;color:var(--mut);position:relative;z-index:1;transition:color .25s}
+.seg button.on{color:#fff}
+.seg .pill{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:12px;background:var(--grad);transition:transform .3s var(--ease)}
+.fld{width:100%;display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:0 14px;margin-bottom:12px;transition:border-color .2s,box-shadow .2s}
+.fld:focus-within{border-color:var(--a);box-shadow:0 0 0 4px rgba(108,123,255,.18)}
+.fld input{flex:1;background:none;border:0;outline:0;padding:16px 0;min-width:0}
+.fld svg{stroke:var(--mut);width:20px}
+.btn{width:100%;padding:16px;border-radius:16px;background:var(--grad);color:#fff;font-weight:700;font-size:16px;box-shadow:0 12px 30px rgba(108,123,255,.35);transition:transform .15s,filter .2s;position:relative;overflow:hidden}
+.btn:active{transform:scale(.97)}
+.btn.ghost{background:var(--card);color:var(--tx);box-shadow:none;border:1px solid var(--line)}
+.role{display:flex;gap:10px;width:100%;margin-bottom:14px}
+.role button{flex:1;padding:14px 8px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);font-size:13px;font-weight:600;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:6px;transition:.25s}
+.role button.on{border-color:var(--a);color:var(--tx);background:rgba(108,123,255,.14)}
+.hide{display:none!important}
+/* tabs */
+.tabbar svg{width:20px;height:20px}.tabbar{position:absolute;left:10px;right:10px;bottom:12px;height:64px;border-radius:24px;background:rgba(20,26,55,.82);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line);display:flex;padding:6px;z-index:10;box-shadow:0 14px 40px rgba(0,0,0,.4);transition:transform .35s var(--ease)}
+body.light .tabbar{background:rgba(255,255,255,.88)}
+.tabbar.off{transform:translateY(120px)}
+.tabbar button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:20px;color:var(--mut);font-size:10px;font-weight:600;position:relative;transition:color .25s}
+.tabbar button.on{color:#fff;background:var(--grad)}
+.tabbar .dot{position:absolute;top:8px;right:calc(50% - 20px);width:9px;height:9px;border-radius:9px;background:var(--bad);border:2px solid var(--bg2)}
+/* cards */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:12px}
+.av{width:46px;height:46px;border-radius:16px;display:grid;place-items:center;font-weight:800;color:#fff;flex-shrink:0;position:relative;font-size:17px}
+.av.on::after{content:"";position:absolute;right:-2px;bottom:-2px;width:13px;height:13px;border-radius:13px;background:var(--ok);border:3px solid var(--bg)}
+.grow{flex:1;min-width:0}
+.nm{font-weight:700;font-size:15.5px}
+.ms{color:var(--mut);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.tm{color:var(--mut);font-size:12px}
+.badge{min-width:22px;height:22px;border-radius:11px;background:var(--grad);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 6px;margin-top:5px;margin-left:auto}
+.item{display:flex;align-items:center;gap:13px;padding:13px 12px;border-radius:18px;transition:background .2s,transform .15s;animation:up .5s var(--ease) both}
+.item:active{background:var(--card2);transform:scale(.985)}
+@keyframes up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.search{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:0 14px;margin:6px 0 12px}
+.search input{flex:1;background:none;border:0;outline:0;padding:13px 0}
+.search svg{stroke:var(--mut);width:19px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:12px;scrollbar-width:none}
+.chip{padding:8px 15px;border-radius:20px;background:var(--card);border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--mut);white-space:nowrap;transition:.25s}
+.chip.on{background:var(--grad);color:#fff;border-color:transparent}
+.fab{position:absolute;right:22px;bottom:100px;width:58px;height:58px;border-radius:20px;background:var(--grad);display:grid;place-items:center;box-shadow:0 14px 34px rgba(108,123,255,.5);z-index:9;transition:transform .2s}
+.fab:active{transform:scale(.9) rotate(90deg)}
+.fab svg{stroke:#fff;width:26px}
+/* chat */
+#chat .msgs{flex:1;overflow-y:auto;padding:10px 16px 12px;display:flex;flex-direction:column;gap:7px;scrollbar-width:none}
+.b{max-width:78%;padding:10px 14px;border-radius:20px;font-size:15px;line-height:1.4;animation:pop .3s var(--ease) both;position:relative}
+.b small{display:block;font-size:10.5px;opacity:.65;margin-top:3px;text-align:right}
+.b.me{align-self:flex-end;background:var(--grad);color:#fff;border-bottom-right-radius:6px}
+.b.th{align-self:flex-start;background:var(--card2);border-bottom-left-radius:6px}
+.b.sys{align-self:center;background:rgba(255,181,71,.14);border:1px solid rgba(255,181,71,.35);color:var(--warn);font-size:12.5px;border-radius:14px;max-width:90%;display:flex;gap:8px;align-items:center}
+.b.sys svg{width:16px;flex-shrink:0}
+@keyframes pop{from{opacity:0;transform:scale(.85) translateY(10px)}to{opacity:1;transform:none}}
+.day{align-self:center;font-size:11.5px;color:var(--mut);background:var(--card);padding:4px 12px;border-radius:12px;margin:6px 0}
+.typing{align-self:flex-start;background:var(--card2);padding:13px 16px;border-radius:20px;display:flex;gap:4px}
+.typing i{width:7px;height:7px;border-radius:7px;background:var(--mut);animation:bn 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes bn{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-6px);opacity:1}}
+.compose{display:flex;gap:10px;padding:8px 14px 86px;align-items:center}
+.compose .fld{margin:0;flex:1;border-radius:22px}
+.send{width:50px;height:50px;border-radius:18px;background:var(--grad);display:grid;place-items:center;flex-shrink:0;transition:transform .15s}
+.send:active{transform:scale(.88)}
+.send svg{stroke:#fff}
+/* family */
+.hero{border-radius:26px;padding:20px;background:linear-gradient(135deg,#4a56d8,#1fb59d);position:relative;overflow:hidden;margin-bottom:16px;color:#fff}
+.hero::after{content:"";position:absolute;right:-40px;top:-40px;width:170px;height:170px;border-radius:50%;background:rgba(255,255,255,.12)}
+.hero::before{content:"";position:absolute;right:30px;bottom:-60px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.08)}
+.ring{--p:80;width:86px;height:86px;border-radius:50%;background:conic-gradient(#fff calc(var(--p)*1%),rgba(255,255,255,.25) 0);display:grid;place-items:center;flex-shrink:0;transition:--p 1s}
+.ring div{width:68px;height:68px;border-radius:50%;background:#2a8ea8;display:grid;place-items:center;font-weight:800;font-size:20px}
+.stat{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.stat .card{margin:0;padding:14px}
+.stat b{font-size:22px;display:block;margin-top:4px;letter-spacing:-.5px}
+.stat span{color:var(--mut);font-size:12.5px}
+.sec{font-size:13px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.8px;margin:18px 4px 10px;display:flex;justify-content:space-between}
+.kid{display:flex;gap:14px;align-items:center;padding:14px;border-radius:22px;background:var(--card);border:1px solid var(--line);margin-bottom:12px;transition:transform .15s,border-color .2s;animation:up .5s var(--ease) both}
+.kid:active{transform:scale(.98)}
+.pb{height:8px;border-radius:8px;background:var(--card2);overflow:hidden;margin-top:8px}
+.pb i{display:block;height:100%;border-radius:8px;background:var(--grad);width:0;transition:width 1s var(--ease)}
+.pb i.w{background:linear-gradient(90deg,var(--warn),var(--bad))}
+.tag{font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:10px}
+.tag.ok{background:rgba(52,211,153,.15);color:var(--ok)}
+.tag.lk{background:rgba(255,93,122,.15);color:var(--bad)}
+.tag.wn{background:rgba(255,181,71,.15);color:var(--warn)}
+/* child detail */
+.bars{display:flex;align-items:flex-end;gap:9px;height:110px;margin-top:12px}
+.bars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;font-size:11px;color:var(--mut)}
+.bars i{width:100%;border-radius:8px 8px 4px 4px;background:var(--card2);height:0;transition:height .9s var(--ease)}
+.bars div.t i{background:var(--grad)}
+.sw{width:50px;height:30px;border-radius:30px;background:var(--card2);position:relative;transition:background .25s;flex-shrink:0}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:24px;background:#fff;transition:transform .28s var(--ease);box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.sw.on{background:var(--ok)}.sw.on::after{transform:translateX(20px)}
+.set{display:flex;align-items:center;gap:14px;padding:14px 4px;border-bottom:1px solid var(--line)}
+.set:last-child{border:0}
+.si{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;flex-shrink:0}
+.si svg{width:20px;stroke:#fff}
+.rng{width:100%;appearance:none;height:8px;border-radius:8px;background:var(--card2);outline:0;margin-top:12px}
+.rng::-webkit-slider-thumb{appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.4);border:5px solid var(--a)}
+.lockbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:17px;border-radius:18px;font-weight:700;font-size:16px;background:rgba(255,93,122,.14);color:var(--bad);border:1.5px solid rgba(255,93,122,.4);transition:.3s;margin-bottom:12px}
+.lockbtn.on{background:var(--bad);color:#fff;animation:shake .5s}
+@keyframes shake{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+.app{display:flex;align-items:center;gap:12px;padding:10px 0}
+.app .ic{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:18px;flex-shrink:0}
+/* alerts */
+.al{display:flex;gap:13px;padding:14px;border-radius:20px;background:var(--card);border:1px solid var(--line);margin-bottom:10px;animation:up .5s var(--ease) both;position:relative;overflow:hidden}
+.al::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
+.al .si{background:var(--c)}
+.al .x{margin-left:auto;align-self:flex-start;color:var(--mut)}
+/* sheet */
+.sheet-bg{position:absolute;inset:0;background:rgba(3,6,18,.6);opacity:0;pointer-events:none;transition:opacity .3s;z-index:20}
+.sheet-bg.on{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg2);border-radius:30px 30px 0 0;padding:14px 22px 30px;z-index:21;transform:translateY(105%);transition:transform .4s var(--ease);border-top:1px solid var(--line)}
+.sheet.on{transform:none}
+.grab{width:44px;height:5px;border-radius:5px;background:var(--card2);margin:0 auto 18px}
+.code{display:flex;gap:8px;justify-content:center;margin:18px 0}
+.code span{width:44px;height:56px;border-radius:14px;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;font-size:24px;font-weight:800;animation:pop .5s var(--ease) both}
+.toast{position:absolute;top:18px;left:50%;transform:translate(-50%,-90px);background:var(--bg2);border:1px solid var(--line);padding:12px 18px;border-radius:16px;font-size:13.5px;font-weight:600;z-index:40;transition:transform .4s var(--ease);box-shadow:0 10px 30px rgba(0,0,0,.4);white-space:nowrap;display:flex;gap:8px;align-items:center}
+.toast.on{transform:translate(-50%,0)}
+.prof{text-align:center;padding:10px 0 18px}
+.prof .av{width:90px;height:90px;border-radius:30px;margin:0 auto 12px;font-size:34px}
+
+.story{width:58px;height:58px;border-radius:50%;padding:3px;background:conic-gradient(#6c7bff,#27d3b5,#ffb547,#ff5d7a,#6c7bff);animation:spin 6s linear infinite;flex-shrink:0;position:relative}
+.story .av{width:100%;height:100%;border-radius:50%;border:3px solid var(--bg);animation:spin 6s linear infinite reverse}
+.story.seen{background:var(--card2);animation:none}.story.seen .av{animation:none}
+.story.mine{background:var(--card2);animation:none;margin-right:2px}.story.mine .av{animation:none}
+.story.mine i{position:absolute;right:-2px;bottom:-2px;width:22px;height:22px;border-radius:50%;background:var(--a);color:#fff;font-style:normal;display:grid;place-items:center;font-weight:800;border:2px solid var(--bg)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.radar{position:relative;width:220px;height:220px;margin:14px auto 22px;display:grid;place-items:center}
+.radar div{position:absolute;border-radius:50%}
+.radar .sw1,.radar .sw2,.radar .sw3{inset:0;border:2px solid rgba(39,211,181,.55);animation:rad 3s ease-out infinite}
+.radar .sw2{animation-delay:1s}.radar .sw3{animation-delay:2s}
+@keyframes rad{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.15);opacity:0}}
+.radar .core{width:104px;height:104px;background:var(--grad);display:grid;place-items:center;box-shadow:0 0 60px rgba(39,211,181,.5);transition:filter .4s}
+.radar .core svg{width:50px;height:50px;stroke:#fff}
+.radar.off .sw1,.radar.off .sw2,.radar.off .sw3{animation:none;opacity:0}
+.radar.off .core{filter:grayscale(1) brightness(.6);box-shadow:none}
+.feed{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);font-size:13.5px;animation:up .4s var(--ease) both}
+.feed:last-child{border:0}.feed code{color:var(--mut);font-size:12.5px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.react{position:absolute;bottom:-12px;right:10px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:1px 7px;font-size:13px;animation:pop .3s var(--ease)}
+.emo{display:flex;gap:6px;justify-content:center;padding:0 0 4px;animation:up .3s var(--ease)}
+.emo button{font-size:22px;width:42px;height:42px;border-radius:14px;background:var(--card);transition:transform .15s}
+.emo button:active{transform:scale(1.3)}
+.mic{width:50px;height:50px;border-radius:18px;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;flex-shrink:0;transition:.25s}
+.mic.rec{background:var(--bad);animation:pulse2 1s infinite}
+@keyframes pulse2{50%{box-shadow:0 0 0 12px rgba(255,93,122,.2)}}
+.gcard{display:flex;gap:14px;align-items:center;padding:14px;border-radius:22px;background:var(--card);border:1px solid var(--line);margin-bottom:12px;animation:up .5s var(--ease) both}
+.stack{display:flex}.stack i{width:26px;height:26px;border-radius:50%;border:2px solid var(--bg);margin-left:-8px;display:block}.stack i:first-child{margin-left:0}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+<div class="glow"></div>
+
+<!-- SPLASH -->
+<section class="screen on" id="splash">
+  <div class="logo pulse"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
+  <div class="brand">SafeGuard</div>
+  <p class="sub">Chat freely. Grow safely.</p>
+  <div class="loadbar"><i></i></div>
+</section>
+
+<!-- AUTH -->
+<section class="screen" id="auth">
+  <div class="logo" style="width:68px;height:68px;border-radius:22px"><svg viewBox="0 0 24 24" style="width:34px;height:34px"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
+  <div class="brand" style="font-size:26px;margin-top:14px" id="authT">Welcome back</div>
+  <p class="sub" id="authS">Sign in to keep your family connected</p>
+  <div class="seg" id="seg"><span class="pill"></span><button class="on" data-m="in">Sign in</button><button data-m="up">Create account</button></div>
+  <div class="role hide" id="role">
+    <button class="on" data-r="p"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Parent</button>
+    <button data-r="c"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.5"/><path d="M6 20c0-3 3-5 6-5s6 2 6 5"/></svg>Child</button>
+  </div>
+  <label class="fld hide" id="fName"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><input placeholder="Full name"></label>
+  <label class="fld"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 8l9 6 9-6"/></svg><input placeholder="Username or email" value="ahmed"></label>
+  <label class="fld"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 018 0v3"/></svg><input type="password" placeholder="Password" value="password"></label>
+  <button class="btn" id="go">Sign in</button>
+  <p class="sub" style="font-size:12.5px;margin-top:18px">Design concept · all data is sample data</p>
+</section>
+
+<!-- CHATS -->
+<section class="screen" id="chats">
+  <div class="top"><h1>Chats</h1><button class="ib" data-go="alerts" style="position:relative"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0112 0c0 6 2 7 2 7H4s2-1 2-7"/><path d="M10 20a2 2 0 004 0"/></svg></button></div>
+  <div class="body">
+    <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" placeholder="Search chats"></label>
+    <div class="chips" id="chips"><button class="chip on">All</button><button class="chip">Family</button><button class="chip">Friends</button><button class="chip">Unread</button></div>
+    <div id="clist"></div>
+  </div>
+  <button class="fab" data-t="New chat"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+</section>
+
+<!-- CHAT -->
+<section class="screen" id="chat">
+  <div class="top"><button class="ib" data-go="chats"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="av on" id="chAv" style="background:#6c7bff">S</div>
+    <div class="grow"><div class="nm" id="chNm">Sara</div><div class="tm" id="chSt" style="color:var(--ok)">online</div></div>
+    <button class="ib" data-t="Voice calls are not in this concept"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/></svg></button></div>
+  <div class="msgs" id="msgs"></div>
+  <form class="compose" id="cf"><label class="fld"><input id="ci" placeholder="Message" autocomplete="off"></label><button class="send" type="submit"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-7z"/></svg></button></form>
+</section>
+
+<!-- FAMILY -->
+<section class="screen" id="family">
+  <div class="top"><h1>Family</h1><button class="ib" id="addKid"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+  <div class="body">
+    <div class="hero"><div class="row" style="position:relative;z-index:1">
+      <div class="grow"><div style="opacity:.8;font-size:13px">Family safety score</div><div style="font-size:26px;font-weight:800;margin:4px 0;letter-spacing:-.5px">Looking good</div><div style="opacity:.85;font-size:13.5px;line-height:1.4">2 of 3 devices protected. 1 alert needs a look.</div></div>
+      <div class="ring" id="ring"><div id="ringT">0</div></div></div></div>
+    <div class="stat">
+      <div class="card"><span>Screen time today</span><b>5h 42m</b></div>
+      <div class="card"><span>Blocked today</span><b>37</b></div>
+    </div>
+    <div class="sec"><span>Children</span><span style="text-transform:none;letter-spacing:0;color:var(--a)">3 linked</span></div>
+    <div id="kids"></div>
+  </div>
+</section>
+
+<!-- CHILD -->
+<section class="screen" id="child">
+  <div class="top"><button class="ib" data-go="family"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="kNm">Omar</h2><span class="tag ok" id="kSt">Online</span></div>
+  <div class="body">
+    <button class="lockbtn" id="lock"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 018 0v3"/></svg><span>Lock device now</span></button>
+    <div class="card"><div class="row"><div class="grow"><div class="nm">Screen time</div><div class="ms" id="kSub">3h 05m of 4h daily limit</div></div><b style="font-size:20px" id="kPct">77%</b></div>
+      <div class="bars" id="bars"></div></div>
+    <div class="card"><div class="row"><div class="nm grow">Daily limit</div><b id="limV">4h</b></div><input class="rng" id="lim" type="range" min="1" max="8" value="4"></div>
+    <div class="card" style="padding:6px 16px">
+      <div class="set"><div class="si" style="background:#6c7bff"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></div><div class="grow"><div class="nm">Safe web filter</div><div class="ms">Adult and risky sites blocked</div></div><button class="sw on"></button></div>
+      <div class="set"><div class="si" style="background:#ff5d7a"><svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg></div><div class="grow"><div class="nm">Bad language filter</div><div class="ms">Masks profanity in chats</div></div><button class="sw on"></button></div>
+      <div class="set"><div class="si" style="background:#27d3b5"><svg viewBox="0 0 24 24"><path d="M12 21s7-6 7-12a7 7 0 10-14 0c0 6 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg></div><div class="grow"><div class="nm">Location sharing</div><div class="ms">Shown to parents only</div></div><button class="sw"></button></div>
+      <div class="set"><div class="si" style="background:#ffb547"><svg viewBox="0 0 24 24"><path d="M21 13A9 9 0 1111 3a7 7 0 0010 10z"/></svg></div><div class="grow"><div class="nm">Bedtime lock</div><div class="ms">10:00 PM to 7:00 AM</div></div><button class="sw on"></button></div>
+    </div>
+    <div class="sec"><span>Top apps today</span></div>
+    <div class="card" id="apps" style="padding:6px 16px"></div>
+  </div>
+</section>
+
+<!-- ALERTS -->
+<section class="screen" id="alerts">
+  <div class="top"><button class="ib" data-go="chats"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>Alerts</h1><button class="ib" id="clr" data-t="All caught up"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button></div>
+  <div class="body" id="alist"></div>
+</section>
+
+<!-- SETTINGS -->
+<section class="screen" id="settings">
+  <div class="top"><h1>Settings</h1></div>
+  <div class="body">
+    <div class="prof"><div class="av" style="background:var(--grad)">A</div><div class="nm" style="font-size:20px">Ahmed Waleed</div><div class="ms">Parent account</div></div>
+    <div class="card" style="padding:6px 16px">
+      <div class="set"><div class="si" style="background:#6c7bff"><svg viewBox="0 0 24 24"><path d="M21 13A9 9 0 1111 3a7 7 0 0010 10z"/></svg></div><div class="grow nm">Light theme</div><button class="sw" id="thm"></button></div>
+      <div class="set"><div class="si" style="background:#27d3b5"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0112 0c0 6 2 7 2 7H4s2-1 2-7"/></svg></div><div class="grow nm">Push notifications</div><button class="sw on"></button></div>
+      <div class="set"><div class="si" style="background:#ffb547"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 018 0v3"/></svg></div><div class="grow"><div class="nm">Parent PIN</div><div class="ms">Needed to change limits</div></div><button class="sw on"></button></div>
+      <div class="set"><div class="si" style="background:#ff5d7a"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></div><div class="grow"><div class="nm">Strict protection</div><div class="ms">Child cannot remove the app</div></div><button class="sw on"></button></div>
+    </div>
+    <div class="card" style="padding:6px 16px">
+      <div class="set" data-t="Password change opens here"><div class="si" style="background:#4a56d8"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></svg></div><div class="grow nm">Change password</div><svg viewBox="0 0 24 24" style="stroke:var(--mut)"><path d="M9 5l7 7-7 7"/></svg></div>
+      <div class="set" data-t="Help center"><div class="si" style="background:#1fb59d"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .8-1.5 1.2-1.5 2.5M12 17h.01"/></svg></div><div class="grow nm">Help and support</div><svg viewBox="0 0 24 24" style="stroke:var(--mut)"><path d="M9 5l7 7-7 7"/></svg></div>
+    </div>
+    <button class="btn ghost" id="out" style="color:var(--bad)">Sign out</button>
+  </div>
+</section>
+
+
+<!-- STATUS -->
+<section class="screen" id="status">
+  <div class="top"><h1>Status</h1><button class="ib" data-t="Camera opens here"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button></div>
+  <div class="body">
+    <div class="row" style="margin:6px 0 18px"><div class="story mine"><div class="av" style="background:var(--grad)">A</div><i>+</i></div><div><div class="nm">My status</div><div class="ms">Tap to add. Disappears in 24h</div></div></div>
+    <div class="sec"><span>Recent updates</span></div>
+    <div id="stl"></div>
+  </div>
+</section>
+<!-- GROUPS -->
+<section class="screen" id="groups">
+  <div class="top"><h1>Groups</h1><button class="ib" data-t="Create a group"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+  <div class="body" id="grl"></div>
+</section>
+<!-- DNS -->
+<section class="screen" id="dns">
+  <div class="top"><h1>Safe DNS</h1><span class="tag ok" id="dnsTag">Protected</span></div>
+  <div class="body">
+    <div class="radar" id="radar"><div class="sw1"></div><div class="sw2"></div><div class="sw3"></div><div class="core"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div></div>
+    <div style="text-align:center;margin:-6px 0 18px"><div class="nm" style="font-size:20px" id="dnsT">Filter is on</div><div class="ms">Blocked <b id="blk" style="color:var(--a2)">0</b> risky requests today</div></div>
+    <button class="btn" id="dnsBtn" style="margin-bottom:16px">Turn filter off</button>
+    <div class="sec"><span>Block categories</span></div>
+    <div class="card" style="padding:6px 16px">
+      <div class="set"><div class="si" style="background:#ff5d7a"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5 5l14 14"/></svg></div><div class="grow"><div class="nm">Adult content</div><div class="ms">Always on for children</div></div><button class="sw on"></button></div>
+      <div class="set"><div class="si" style="background:#ffb547"><svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/></svg></div><div class="grow"><div class="nm">Malware and phishing</div><div class="ms">Scam links and fake logins</div></div><button class="sw on"></button></div>
+      <div class="set"><div class="si" style="background:#9b6cff"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="11" rx="3"/><path d="M8 12h2M14 12h2"/></svg></div><div class="grow"><div class="nm">Gambling and games</div><div class="ms">Betting and loot box sites</div></div><button class="sw"></button></div>
+      <div class="set"><div class="si" style="background:#2fb4ff"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg></div><div class="grow"><div class="nm">Social media</div><div class="ms">Block during study hours</div></div><button class="sw"></button></div>
+    </div>
+    <div class="sec"><span>Live activity</span></div>
+    <div class="card" id="feed" style="padding:6px 16px;min-height:150px"></div>
+  </div>
+</section>
+
+<nav class="tabbar off" id="tabs">
+  <button data-go="chats" class="on"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Chats</button>
+  <button data-go="status"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke-dasharray="4 3"/><circle cx="12" cy="12" r="3"/></svg>Status</button>
+  <button data-go="groups"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/></svg>Groups</button>
+  <button data-go="family"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9H3z"/><path d="M10 20v-6h4v6"/></svg>Family</button>
+  <button data-go="dns"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>DNS</button>
+  <button data-go="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>More<i class="dot" id="dot"></i></button>
+</nav>
+
+<div class="sheet-bg" id="sbg"></div>
+<div class="sheet" id="sheet"><div class="grab"></div>
+  <div class="nm" style="font-size:20px;text-align:center">Link a child device</div>
+  <p class="sub" style="text-align:center">Open SafeGuard on the child's phone and enter this code. It works for 10 minutes.</p>
+  <div class="code" id="code"></div>
+  <button class="btn" id="copy">Copy code</button>
+</div>
+<div class="toast" id="toast"><span id="tt"></span></div>
+</div>
+
+<script>
+(function(){
+var $=function(s,r){return (r||document).querySelector(s)},$$=function(s,r){return [].slice.call((r||document).querySelectorAll(s))};
+var order=['chats','status','groups','family','dns','settings'],cur='splash',toastT;
+function toast(t){$('#tt').textContent=t;var e=$('#toast');e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(function(){e.classList.remove('on')},1800)}
+function go(id){
+  if(id===cur)return;
+  var o=$('#'+cur)||document.createElement('i'),n=$('#'+id);
+  var fwd=order.indexOf(id)>order.indexOf(cur)||id==='chat'||id==='child'||id==='alerts';
+  o.classList.remove('on');if(!fwd)o.style.transform='translateX(24px)';else o.style.transform='translateX(-24px)';
+  n.style.transition='none';n.style.transform=fwd?'translateX(24px)':'translateX(-24px)';
+  void n.offsetWidth;n.style.transition='';n.style.transform='';n.classList.add('on');
+  cur=id;
+  var show=order.indexOf(id)>-1||id==='chat'||id==='child';$('#tabs').classList.toggle('off',!show);
+  var hl=id==='chat'?'chats':id==='child'?'family':id;
+  $$('#tabs button').forEach(function(b){b.classList.toggle('on',b.dataset.go===hl)});
+  if(id==='dns')animDns();
+  if(id==='family')animFamily();
+  if(id==='alerts')$('#dot').style.display='none';
+}
+document.addEventListener('click',function(e){
+  var g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}
+  var t=e.target.closest('[data-t]');if(t){toast(t.dataset.t)}
+  var s=e.target.closest('.sw');if(s&&s.id!=='thm')s.classList.toggle('on');
+});
+/* splash->auth */
+var splT=setTimeout(function(){go('auth')},1700);
+/* auth */
+var mode='in';
+$$('#seg button').forEach(function(b,i){b.onclick=function(){
+  mode=b.dataset.m;$$('#seg button').forEach(function(x){x.classList.toggle('on',x===b)});
+  $('#seg .pill').style.transform='translateX('+(i*100)+'%)';
+  var up=mode==='up';$('#role').classList.toggle('hide',!up);$('#fName').classList.toggle('hide',!up);
+  $('#authT').textContent=up?'Create your account':'Welcome back';
+  $('#authS').textContent=up?'Parents manage, children chat safely':'Sign in to keep your family connected';
+  $('#go').textContent=up?'Create account':'Sign in';
+}});
+$$('#role button').forEach(function(b){b.onclick=function(){$$('#role button').forEach(function(x){x.classList.toggle('on',x===b)})}});
+$('#go').onclick=function(){var b=this;b.textContent='...';setTimeout(function(){go('chats');b.textContent=mode==='up'?'Create account':'Sign in';toast('Signed in as Ahmed')},550)};
+$('#out').onclick=function(){go('auth')};
+/* chats data */
+var colors=['#6c7bff','#27d3b5','#ff7a9c','#ffb547','#9b6cff','#2fb4ff'];
+var chats=[
+ {n:'Sara',m:'See you at 5? Bring the notebook',t:'2:41 PM',u:2,on:1,g:'Family',c:0,h:[['th','See you at 5? Bring the notebook','2:41 PM']]},
+ {n:'Family Group',m:'Dad: Dinner is ready',t:'1:15 PM',u:0,on:0,g:'Family',c:1,h:[['th','Dinner is ready','1:15 PM']]},
+ {n:'Omar',m:'Sent a photo',t:'12:02 PM',u:1,on:1,g:'Family',c:2,h:[['th','Look at my drawing','12:02 PM']]},
+ {n:'Youssef',m:'Match tomorrow after school',t:'Yesterday',u:0,on:0,g:'Friends',c:3,h:[['th','Match tomorrow after school','Yesterday']]},
+ {n:'Mariam',m:'Thanks!',t:'Yesterday',u:3,on:1,g:'Friends',c:4,h:[['th','Thanks!','Yesterday']]},
+ {n:'Mr. Karim',m:'Homework is on the portal',t:'Mon',u:0,on:0,g:'Friends',c:5,h:[['th','Homework is on the portal','Mon']]}
+];
+var filt='All',qv='',openC=null;
+function renderChats(){
+  var h='';chats.filter(function(c){return (filt==='All'||c.g===filt||(filt==='Unread'&&c.u))&&c.n.toLowerCase().indexOf(qv)>-1}).forEach(function(c,i){
+    h+='<div class="item" style="animation-delay:'+i*45+'ms" data-i="'+chats.indexOf(c)+'"><div class="av'+(c.on?' on':'')+'" style="background:'+colors[c.c]+'">'+c.n[0]+'</div><div class="grow"><div class="nm">'+c.n+'</div><div class="ms">'+c.m+'</div></div><div style="text-align:right"><div class="tm">'+c.t+'</div>'+(c.u?'<div class="badge">'+c.u+'</div>':'')+'</div></div>';
+  });
+  $('#clist').innerHTML=h||'<p class="sub" style="text-align:center;margin-top:40px">No chats found</p>';
+}
+$('#clist').onclick=function(e){var it=e.target.closest('.item');if(!it)return;openChat(+it.dataset.i)};
+$('#q').oninput=function(){qv=this.value.toLowerCase();renderChats()};
+$$('#chips .chip').forEach(function(c){c.onclick=function(){filt=c.textContent;$$('#chips .chip').forEach(function(x){x.classList.toggle('on',x===c)});renderChats()}});
+var bad=/\b(stupid|idiot|hate you)\b/i;
+function bub(cls,txt,time){var d=document.createElement('div');d.className='b '+cls;
+  if(cls==='sys'){d.innerHTML='<svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4"/></svg><span>'+txt+'</span>'}else{d.textContent=txt;var s=document.createElement('small');s.textContent=time;d.appendChild(s)}
+  $('#msgs').appendChild(d);$('#msgs').scrollTop=1e5;return d}
+function openChat(i){
+  var c=chats[i];openC=c;c.u=0;
+  $('#chNm').textContent=c.n;$('#chAv').textContent=c.n[0];$('#chAv').style.background=colors[c.c];
+  $('#chAv').classList.toggle('on',!!c.on);$('#chSt').textContent=c.on?'online':'last seen today';$('#chSt').style.color=c.on?'var(--ok)':'var(--mut)';
+  $('#msgs').innerHTML='<div class="day">Today</div>';
+  c.h.forEach(function(m){bub(m[0],m[1],m[2])});
+  renderChats();go('chat');
+}
+var replies=['Sounds good','Ok, see you soon','Haha nice','Got it','Can you send it later?'];
+$('#cf').onsubmit=function(e){e.preventDefault();var v=$('#ci').value.trim();if(!v)return;$('#ci').value='';
+  if(bad.test(v)){bub('sys','Message blocked by the bad language filter. Try kinder words.');return}
+  bub('me',v,'now');
+  var t=document.createElement('div');t.className='typing';t.innerHTML='<i></i><i></i><i></i>';
+  setTimeout(function(){$('#msgs').appendChild(t);$('#msgs').scrollTop=1e5},350);
+  setTimeout(function(){t.remove();bub('th',replies[Math.floor(Math.random()*replies.length)],'now')},1600)};
+/* family */
+var kids=[
+ {n:'Omar',age:11,u:'3h 05m',p:77,s:'Online',tg:'ok',c:2,d:[40,55,70,48,62,80,77],lim:4},
+ {n:'Laila',age:14,u:'2h 10m',p:54,s:'Locked',tg:'lk',c:1,d:[60,45,50,66,40,58,54],lim:4},
+ {n:'Hamza',age:9,u:'0h 27m',p:22,s:'Offline',tg:'wn',c:3,d:[20,30,25,18,35,28,22],lim:2}
+];
+var kh='';kids.forEach(function(k,i){kh+='<div class="kid" data-k="'+i+'" style="animation-delay:'+i*80+'ms"><div class="av" style="background:'+colors[k.c]+'">'+k.n[0]+'</div><div class="grow"><div class="row"><div class="nm grow">'+k.n+' <span class="tm">· '+k.age+'</span></div><span class="tag '+k.tg+'">'+k.s+'</span></div><div class="ms" style="margin-top:4px">'+k.u+' today</div><div class="pb"><i class="'+(k.p>75?'w':'')+'" data-w="'+k.p+'"></i></div></div></div>'});
+$('#kids').innerHTML=kh;
+$('#kids').onclick=function(e){var k=e.target.closest('.kid');if(k)openKid(+k.dataset.k)};
+function animFamily(){
+  var n=0,el=$('#ringT'),r=$('#ring');r.style.setProperty('--p',0);
+  var iv=setInterval(function(){n+=4;if(n>=86){n=86;clearInterval(iv)}el.textContent=n;r.style.setProperty('--p',n)},20);
+  setTimeout(function(){$$('#kids .pb i').forEach(function(i){i.style.width=i.dataset.w+'%'})},120);
+}
+var days=['M','T','W','T','F','S','S'];
+function openKid(i){
+  var k=kids[i];$('#kNm').textContent=k.n;var s=$('#kSt');s.textContent=k.s;s.className='tag '+k.tg;
+  $('#kSub').textContent=k.u+' of '+k.lim+'h daily limit';$('#kPct').textContent=k.p+'%';
+  $('#lim').value=k.lim;$('#limV').textContent=k.lim+'h';
+  var lb=$('#lock');lb.classList.toggle('on',k.s==='Locked');lb.querySelector('span').textContent=k.s==='Locked'?'Device locked. Tap to unlock':'Lock device now';
+  var b='';k.d.forEach(function(v,j){b+='<div class="'+(j===6?'t':'')+'"><i data-h="'+v+'"></i>'+days[j]+'</div>'});$('#bars').innerHTML=b;
+  var ap=[['💬','SafeGuard Chat','1h 20m','#6c7bff'],['▶️','Videos','48m','#ff5d7a'],['🎮','Games','35m','#ffb547'],['📚','Study apps','22m','#27d3b5']],h='';
+  ap.forEach(function(a){h+='<div class="app"><div class="ic" style="background:'+a[3]+'33">'+a[0]+'</div><div class="grow nm" style="font-size:14.5px">'+a[1]+'</div><span class="tm" style="font-size:13px">'+a[2]+'</span></div>'});$('#apps').innerHTML=h;
+  go('child');
+  setTimeout(function(){$$('#bars i').forEach(function(x){x.style.height=x.dataset.h+'%'})},150);
+}
+$('#lock').onclick=function(){var on=this.classList.toggle('on');this.querySelector('span').textContent=on?'Device locked. Tap to unlock':'Lock device now';toast(on?'Device locked':'Device unlocked');var s=$('#kSt');s.textContent=on?'Locked':'Online';s.className='tag '+(on?'lk':'ok')};
+$('#lim').oninput=function(){$('#limV').textContent=this.value+'h'};
+/* alerts */
+var al=[['#ff5d7a','Blocked site','Laila tried to open a blocked site','5 min ago','<path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/>'],['#ffb547','Limit almost reached','Omar used 77% of his daily limit','32 min ago','<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],['#6c7bff','Bad language blocked','1 message was masked in Family Group','1 h ago','<path d="M4 5h16v11H9l-5 4z"/>'],['#27d3b5','Hamza is online','Hamza opened the app at school','3 h ago','<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>']];
+function renderAl(){var h='';al.forEach(function(a,i){h+='<div class="al" style="--c:'+a[0]+';animation-delay:'+i*70+'ms"><div class="si"><svg viewBox="0 0 24 24">'+a[4]+'</svg></div><div class="grow"><div class="nm">'+a[1]+'</div><div class="ms" style="white-space:normal">'+a[2]+'</div><div class="tm" style="margin-top:5px">'+a[3]+'</div></div><button class="x" data-d="'+i+'"><svg viewBox="0 0 24 24" style="width:18px"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'});
+  $('#alist').innerHTML=h||'<div style="text-align:center;margin-top:90px"><div class="logo" style="width:80px;height:80px;margin:0 auto 18px;border-radius:26px"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></div><div class="nm" style="font-size:19px">All clear</div><p class="sub">No alerts right now.</p></div>'}
+renderAl();
+$('#alist').onclick=function(e){var x=e.target.closest('.x');if(!x)return;var card=x.closest('.al');card.style.transition='.3s';card.style.opacity=0;card.style.transform='translateX(60px)';setTimeout(function(){al.splice(+x.dataset.d,1);renderAl()},280)};
+$('#clr').onclick=function(){al=[];renderAl()};
+/* sheet */
+function code(){var s='',h='';for(var i=0;i<6;i++){var d=Math.floor(Math.random()*10);s+=d;h+='<span style="animation-delay:'+i*70+'ms">'+d+'</span>'}$('#code').innerHTML=h;return s}
+var cd='';
+$('#addKid').onclick=function(){cd=code();$('#sbg').classList.add('on');$('#sheet').classList.add('on')};
+$('#sbg').onclick=function(){$('#sbg').classList.remove('on');$('#sheet').classList.remove('on')};
+$('#copy').onclick=function(){toast('Code copied');$('#sbg').click()};
+
+/* status / groups / dns */
+var sts=[['Sara',0,'10 min ago',0],['Omar',2,'1 h ago',0],['Youssef',3,'3 h ago',1],['Mariam',4,'5 h ago',1]],sh='';
+sts.forEach(function(x,i){sh+='<div class="item" style="animation-delay:'+i*60+'ms" data-t="Opening status"><div class="story'+(x[3]?' seen':'')+'"><div class="av" style="background:'+colors[x[1]]+'">'+x[0][0]+'</div></div><div class="grow"><div class="nm">'+x[0]+'</div><div class="ms">'+x[2]+'</div></div></div>'});
+$('#stl').innerHTML=sh;
+var gps=[['Family Group','Dad: Dinner is ready',4,[0,1,2,3]],['Class 8B','Mr. Karim: Quiz on Sunday',24,[3,4,5,0]],['Football team','Youssef: Training at 6',12,[5,2,1]]],gh='';
+gps.forEach(function(g,i){gh+='<div class="gcard" style="animation-delay:'+i*70+'ms" data-t="Opening group"><div class="av" style="background:'+colors[i+1]+';border-radius:18px;width:52px;height:52px">'+g[0][0]+'</div><div class="grow"><div class="nm">'+g[0]+'</div><div class="ms">'+g[1]+'</div><div class="row" style="margin-top:8px;gap:8px"><div class="stack">'+g[3].map(function(c){return '<i style="background:'+colors[c]+'"></i>'}).join('')+'</div><span class="tm">'+g[2]+' members</span></div></div></div>'});
+$('#grl').innerHTML=gh;
+var dnsOn=true,bk=0,bkT,fT,doms=['ads.tracker-net.com','adult-site.xyz','free-prizes-now.top','casino-bet.win','phish-bank-login.cc','malware-cdn.ru'];
+function animDns(){clearInterval(bkT);var t=+$('#blk').textContent||0;bkT=setInterval(function(){if(!dnsOn)return;t++;$('#blk').textContent=t},900);
+  clearInterval(fT);var f=$('#feed');if(!f.children.length)for(var i=0;i<3;i++)addFeed();fT=setInterval(addFeed,2200)}
+function addFeed(){if(!dnsOn||cur!=='dns')return;var f=$('#feed'),d=document.createElement('div');d.className='feed';d.innerHTML='<span class="tag lk">Blocked</span><code>'+doms[Math.floor(Math.random()*doms.length)]+'</code><span class="tm">now</span>';f.insertBefore(d,f.firstChild);while(f.children.length>4)f.removeChild(f.lastChild)}
+$('#dnsBtn').onclick=function(){dnsOn=!dnsOn;$('#radar').classList.toggle('off',!dnsOn);this.textContent=dnsOn?'Turn filter off':'Turn filter on';$('#dnsT').textContent=dnsOn?'Filter is on':'Filter is off';var t=$('#dnsTag');t.textContent=dnsOn?'Protected':'Off';t.className='tag '+(dnsOn?'ok':'lk');toast(dnsOn?'Safe DNS enabled':'Safe DNS disabled')};
+/* chat extras */
+var em=document.createElement('div');em.className='emo hide';em.id='emo';['👍','❤️','😂','😮','🙏'].forEach(function(e){var b=document.createElement('button');b.textContent=e;b.onclick=function(){if(tgt){var r=document.createElement('span');r.className='react';r.textContent=e;tgt.appendChild(r)}em.classList.add('hide')};em.appendChild(b)});
+$('#cf').parentNode.insertBefore(em,$('#cf'));
+var tgt=null;
+$('#msgs').addEventListener('dblclick',function(e){var b=e.target.closest('.b');if(!b||b.classList.contains('sys'))return;tgt=b;em.classList.remove('hide')});
+var mic=document.createElement('button');mic.type='button';mic.className='mic';mic.innerHTML='<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>';
+$('#cf').insertBefore(mic,$('#cf .send'));
+mic.onclick=function(){if(mic.classList.contains('rec')){mic.classList.remove('rec');bub('me','Voice note 0:04','now');toast('Voice note sent')}else{mic.classList.add('rec');toast('Recording... tap again to send')}};
+/* theme */
+$('#thm').onclick=function(){this.classList.toggle('on');document.body.classList.toggle('light')};
+/* hash preview for screenshots */
+renderChats();
+var hh=location.hash.slice(1);
+if(hh){clearTimeout(splT);$('#splash').classList.remove('on');cur='none';$('#none')||0;setTimeout(function(){
+  var p=hh.split('.');
+  if(p[0]==='light'){document.body.classList.add('light');$('#thm').classList.add('on');p.shift()}
+  var s=p[0];
+  if(s==='chat'){openChat(0);bub('me','Yes, I will bring it','2:43 PM');bub('th','Perfect, thank you','2:43 PM');bub('sys','Message blocked by the bad language filter. Try kinder words.')}
+  else if(s==='child'){go('chats');openKid(0)}
+  else if(s==='sheet'){go('family');$('#addKid').click()}
+  else go(s)},80)}
+if(0){}
+})();
+</script>
+</body>
+</html>
