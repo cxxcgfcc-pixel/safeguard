@@ -53,6 +53,7 @@ const ICONS = {
   check: 'M5 12.5l4.5 4.5L19 7.5',
   camera: 'M4 8h3l2-3h6l2 3h3v11H4z M12 11a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
   send: 'M3 20l18-8L3 4l2 6.5 9 1.5-9 1.5z',
+  gear: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M19 12l2-1.5-2-3.5-2.3.8a7 7 0 0 0-1.7-1L14.5 4h-4l-.5 2.8a7 7 0 0 0-1.7 1L6 7 4 10.5 6 12l-2 1.5L6 17l2.3-.8a7 7 0 0 0 1.7 1l.5 2.8h4l.5-2.8a7 7 0 0 0 1.7-1L19 17l2-3.5z',
   reply: 'M10 8V4l-7 7 7 7v-4c6 0 9 2 11 6 0-7-4-12-11-12z',
 };
 function Icon({ name, size = 24, color, sw = 1.9 }) {
@@ -177,17 +178,106 @@ function WebApp() {
     <Shell theme={theme} onToggleTheme={toggleTheme} lang={lang} onToggleLang={toggleLang} hideTools={inRoom && tab === 'chat'}>
       <View style={{ flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
         <View style={{ flex: 1 }}>
-          {tab === 'home' && <ScrollView contentContainerStyle={s.page}><Text style={s.h1}>SafeGuard</Text><HomeCards onGo={setTab} /></ScrollView>}
+          {tab === 'home' && <ScrollView contentContainerStyle={s.page}><Text style={s.h1}>SafeGuard</Text><HomeStats /><HomeCards onGo={setTab} /></ScrollView>}
+          {tab === 'settings' && <SettingsScreen theme={theme} onToggleTheme={toggleTheme} lang={lang} onToggleLang={toggleLang} />}
           {tab === 'chat' && <Chat key={chatKey} needParent={needParent} onRoom={setInRoom} sec={csec} onHome={() => setTab('home')} />}
           {tab === 'family' && <Family onGo={setTab} />}
           {tab === 'dns' && <WebDns />}
         </View>
-        {!(inRoom && tab === 'chat') && <CrystalNav key="w" tabs={[['home', 'home', 'Home'], ['chats', 'chat', 'Chats'], ['status', 'status', 'Status'], ['groups', 'groups', 'Groups'], ['family', 'groups', 'Family'], ['dns', 'globe', 'DNS']]} tab={tab === 'chat' ? csec : tab} onTab={(k) => { if (k === 'chats' || k === 'status' || k === 'groups') { if (inRoom) { setInRoom(false); setChatKey((n) => n + 1); } setCsec(k); setTab('chat'); } else setTab(k); }} />}
+        {!(inRoom && tab === 'chat') && <CrystalNav key="w" tabs={[['home', 'home', 'Home'], ['chats', 'chat', 'Chats'], ['status', 'status', 'Status'], ['groups', 'groups', 'Groups'], ['family', 'groups', 'Family'], ['dns', 'globe', 'DNS'], ['settings', 'gear', 'Settings']]} tab={tab === 'chat' ? csec : tab} onTab={(k) => { if (k === 'chats' || k === 'status' || k === 'groups') { if (inRoom) { setInRoom(false); setChatKey((n) => n + 1); } setCsec(k); setTab('chat'); } else setTab(k); }} />}
       </View>
     </Shell>
   );
 }
 
+function useFamilyStats() {
+  const [st, setSt] = useState({ tot: 0, blk: 0, kids: 0, has: false });
+  useEffect(() => {
+    let offs = []; let dead = false;
+    const un = ChatStore.onAuth((u) => {
+      offs.forEach((f) => f && f()); offs = [];
+      if (!u) { setSt({ tot: 0, blk: 0, kids: 0, has: false }); return; }
+      ChatStore.getProfile(u.uid).then((p) => {
+        if (dead || !p || p.role !== 'parent') return;
+        const agg = {};
+        offs.push(ChatStore.listChildren(p.uid, (k) => {
+          setSt((o) => ({ ...o, kids: k.length }));
+          k.forEach((c) => { offs.push(ChatStore.listenReports(c.uid, (rep) => {
+            agg[c.uid] = { tot: rep.reduce((a, r) => a + (r.used || 0), 0), blk: rep.reduce((a, r) => a + (r.blocked || 0), 0), n: rep.length };
+            const v = Object.values(agg);
+            setSt((o) => ({ ...o, tot: v.reduce((a, x) => a + x.tot, 0), blk: v.reduce((a, x) => a + x.blk, 0), has: v.some((x) => x.n > 0) }));
+          })); });
+        }, () => {}));
+      }).catch(() => {});
+    });
+    return () => { dead = true; un && un(); offs.forEach((f) => f && f()); };
+  }, []);
+  return st;
+}
+function StatCard({ label, value, color }) {
+  return (
+    <View style={{ flex: 1 }}><Glass>
+      <RNText style={{ color: T.sub, fontSize: 12.5 }}>{tr(label)}</RNText>
+      <RNText style={{ color: color || T.text, fontSize: 24, fontWeight: '800', marginTop: 4 }}>{value}</RNText>
+    </Glass></View>
+  );
+}
+function HomeStats() {
+  const f = useFamilyStats();
+  const score = f.has ? Math.max(0, 100 - Math.min(100, f.blk * 5)) : 0;
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ borderRadius: 26, padding: 20, backgroundImage: 'linear-gradient(135deg,#4a56d8,#1fb59d)', animationName: 'sgUp', animationDuration: '.5s', animationFillMode: 'both' }}>
+        <RNText style={{ color: 'rgba(255,255,255,.8)', fontSize: 13 }}>{tr('Safety score')}</RNText>
+        <RNText style={{ color: '#fff', fontSize: 44, fontWeight: '800', letterSpacing: -1 }}>{score}</RNText>
+        <RNText style={{ color: 'rgba(255,255,255,.85)', fontSize: 13 }}>{f.has ? 'Based on blocked attempts reported by your children' : 'Starts counting when a child phone reports'}</RNText>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <StatCard label="Screen time" value={fmtHM(f.tot)} />
+        <StatCard label="Blocked" value={String(f.blk)} color={T.accent2 || T.ok} />
+      </View>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <StatCard label="Children" value={String(f.kids)} />
+        <StatCard label="DNS blocks" value="0" />
+      </View>
+    </View>
+  );
+}
+function SettingsScreen({ theme, onToggleTheme, lang, onToggleLang }) {
+  const [u, setU] = useState(null);
+  const [p, setP] = useState(null);
+  useEffect(() => ChatStore.onAuth((x) => { setU(x || null); if (x) ChatStore.getProfile(x.uid).then(setP).catch(() => {}); }), []);
+  const row = (label, right, onPress) => (
+    <Pressable onPress={onPress} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: T.border2 }}>
+      <RNText style={{ color: T.text, fontSize: 16 }}>{tr(label)}</RNText>
+      <RNText style={{ color: T.sub, fontSize: 15 }}>{right}</RNText>
+    </Pressable>
+  );
+  return (
+    <ScrollView contentContainerStyle={s.page}>
+      <Text style={s.h1}>Settings</Text>
+      <Glass><View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <Avatar name={(p && p.name) || '?'} size={56} />
+        <View><RNText style={{ color: T.text, fontSize: 18, fontWeight: '700' }}>{(p && p.name) || '-'}</RNText>
+          <RNText style={{ color: T.sub, fontSize: 14 }}>{p ? '@' + p.username + ' · ' + p.role : ''}</RNText></View>
+      </View></Glass>
+      <Glass><View>
+        {row('Theme', theme === 'dark' ? 'Dark' : 'Light', onToggleTheme)}
+        {row('Language', lang === 'ar' ? 'العربية' : 'English', onToggleLang)}
+        {row('Profanity protection', 'Always on')}
+      </View></Glass>
+      <Btn kind="ghost" title="Log out" onPress={() => { if (typeof window === 'undefined' || window.confirm('Log out?')) ChatStore.signOut(); }} />
+    </ScrollView>
+  );
+}
+function DnsFeed() {
+  return (
+    <Glass><View style={{ gap: 6 }}>
+      <Text style={s.h2}>Live DNS activity</Text>
+      <Text style={s.sub}>No blocked requests yet. This list fills in when the Android app reports DNS blocks. It stays empty on web and iPhone.</Text>
+    </View></Glass>
+  );
+}
 function WebDns() {
   const [ok, setOk] = useState(false);
   const [test, setTest] = useState('');
@@ -204,6 +294,7 @@ function WebDns() {
         <LogoMark size={96} />
       </View>
       <Text style={[s.h1, { textAlign: 'center' }]}>Safe DNS</Text>
+      <DnsFeed />
       <Glass><View style={{ gap: 8 }}>
         <Text style={s.h2}>iPhone / iPad: one-tap install</Text>
         <Text style={s.sub}>Open this page in Safari on the iPhone, tap the button, then Settings > "Profile Downloaded" > Install. It turns on the family adult-site filter (CleanBrowsing) for every app and browser.</Text>
@@ -1130,7 +1221,12 @@ function Family({ onGo }) {
   if (user === undefined) return <View style={s.page} />;
   if (!user || !me) return <ScrollView contentContainerStyle={s.page}>{head}<Glass><Text style={s.p}>Sign in from the Chat tab to manage your family.</Text><Btn title="Open Chat" onPress={() => onGo('chat')} /></Glass></ScrollView>;
   if (me.role !== 'parent') return <ScrollView contentContainerStyle={s.page}>{head}<Glass><Text style={s.p}>Your parent manages the limits, bedtime and blocked sites for this phone.</Text></Glass></ScrollView>;
-  if (!kids.length) return <ScrollView contentContainerStyle={s.page}>{head}<Glass><Text style={s.p}>No children linked yet. A child signs up with your username as parent.</Text></Glass></ScrollView>;
+  if (!kids.length) return <ScrollView contentContainerStyle={s.page}>{head}{WEB && (<>
+    <View style={{ borderRadius: 26, padding: 20, backgroundImage: 'linear-gradient(135deg,#4a56d8,#1fb59d)', animationName: 'sgUp', animationDuration: '.5s', animationFillMode: 'both' }}>
+      <RNText style={{ color: 'rgba(255,255,255,.8)', fontSize: 13 }}>{tr('Family')}</RNText>
+      <RNText style={{ color: '#fff', fontSize: 26, fontWeight: '800', marginVertical: 4 }}>0 children linked</RNText>
+    </View>
+    <View style={{ flexDirection: 'row', gap: 10 }}><StatCard label="Screen time" value="0h 0m" /><StatCard label="Blocked" value="0" /></View></>)}<Glass><Text style={s.p}>No children linked yet. A child signs up with your username as parent.</Text></Glass></ScrollView>;
 
   const save = (patch) => { setMsg(''); ChatStore.saveControls(kid, patch).catch(() => setMsg('Not saved. Check the internet.')); };
   const lim = typeof ctl.limitMin === 'number' ? ctl.limitMin : 60;
