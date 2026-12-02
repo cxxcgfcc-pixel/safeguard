@@ -372,12 +372,12 @@ function CrystalNav({ tabs, tab, onTab }) {
   const pop = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     if (!tw) return;
-    Animated.spring(x, { toValue: idx * tw + tw / 2 - 32, useNativeDriver: true, friction: 8, tension: 90 }).start();
+    Animated.spring(x, { toValue: idx * tw + tw / 2 - (WEB ? 30 : 32), useNativeDriver: true, friction: 8, tension: 90 }).start();
     pop.setValue(0.7); Animated.spring(pop, { toValue: 1, friction: 4, useNativeDriver: true }).start();
   }, [idx, tw]);
   return (
     <View style={s.nav} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-      {tw > 0 && <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 8, width: 64, height: 32, borderRadius: 16, backgroundColor: T.navOn, transform: [{ translateX: x }, { scaleX: pop }] }} />}
+      {tw > 0 && <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 8, width: 64, height: 32, borderRadius: 16, backgroundColor: T.navOn, ...(WEB ? { backgroundImage: GRAD, top: 7, height: 34, width: 60, borderRadius: 17 } : null), transform: [{ translateX: x }, { scaleX: pop }] }} />}
       {tabs.map(([k, i, l]) => (
         <Pressable key={k} style={s.navBtn} onPress={() => onTab(k)}>
           <Icon name={i} size={24} color={tab === k ? T.text : T.sub} />
@@ -415,15 +415,15 @@ function SetupPin({ onSet }) {
 // ---------- Home / time ----------
 function HomeCards({ onGo }) {
   const items = [
-    ['chat', '#30D158', 'Chat and groups', 'Chats, groups and status with your friends', () => onGo('chat'), null],
-    ['globe', '#0A84FF', 'DNS filter', 'Block adult sites on this device', () => onGo('dns'), null],
-    ['shield', '#FF9F0A', 'Profanity protection', "Bad words are blocked in chat. Parents can read their children's chats.", null, 'Always on'],
+    ['chat', WEB ? '#6C7BFF' : '#30D158', 'Chat and groups', 'Chats, groups and status with your friends', () => onGo('chat'), null],
+    ['globe', WEB ? '#27D3B5' : '#0A84FF', 'DNS filter', 'Block adult sites on this device', () => onGo('dns'), null],
+    ['shield', WEB ? '#FFB547' : '#FF9F0A', 'Profanity protection', "Bad words are blocked in chat. Parents can read their children's chats.", null, 'Always on'],
   ];
   return (
     <Glass flush>
       {items.map(([icon, col, title, body, onPress, tag], i) => (
         <Pressable key={title} onPress={onPress || undefined} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 14 }, pressed && onPress && { backgroundColor: T.fill }]}>
-          <View style={{ width: 34, height: 34, borderRadius: 8, backgroundColor: col, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={20} color="#fff" /></View>
+          <View style={{ width: WEB ? 40 : 34, height: WEB ? 40 : 34, borderRadius: WEB ? 13 : 8, backgroundColor: col, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={20} color="#fff" /></View>
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12, paddingRight: 14, borderBottomWidth: i < items.length - 1 ? StyleSheet.hairlineWidth : 0, borderBottomColor: T.sep }}>
             <View style={{ flex: 1 }}>
               <Text style={{ color: T.text, fontSize: 17 }}>{title}</Text>
@@ -581,7 +581,7 @@ function Chat({ needParent, onRoom, sec, onHome }) {
     onLogout={() => needParent(() => ChatStore.signOut())} />;
 }
 
-const AV = ['#5E5CE6', '#FF6B5B', '#30B27A', '#BF5AF2', '#FF9F0A', '#32ADE6', '#FF375F'];
+const AV = Platform.OS === 'web' ? ['#6C7BFF', '#27D3B5', '#FF7A9C', '#FFB547', '#9B6CFF', '#2FB4FF', '#FF5D7A'] : ['#5E5CE6', '#FF6B5B', '#30B27A', '#BF5AF2', '#FF9F0A', '#32ADE6', '#FF375F'];
 function Avatar({ name, size = 52, group }) {
   const n = String(name || '?');
   const c = AV[(n.charCodeAt(0) + n.length) % AV.length];
@@ -1231,7 +1231,48 @@ function Step({ n, done, title, body, bodyColor, children }) {
   );
 }
 
-const mk = (T) => StyleSheet.create({
+
+// ---------- web design skin (concept look; web only, native untouched) ----------
+const WEB = Platform.OS === 'web';
+const GRAD = 'linear-gradient(135deg,#6C7BFF,#27D3B5)';
+if (WEB && typeof document !== 'undefined' && !document.getElementById('sg-skin')) {
+  const st = document.createElement('style'); st.id = 'sg-skin';
+  st.textContent = '@keyframes sgUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}@keyframes sgPop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}@keyframes sgGlow{0%,100%{opacity:.75}50%{opacity:1}}@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}*{-webkit-tap-highlight-color:transparent}body{-webkit-font-smoothing:antialiased;font-family:Inter,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}';
+  document.head.appendChild(st);
+}
+const webSkin = (T, o) => {
+  if (!WEB) return o;
+  const dark = T.tint === 'dark';
+  return { ...o,
+    root: { ...o.root, backgroundImage: dark ? 'radial-gradient(420px 300px at 85% -5%,rgba(108,123,255,.26),transparent 70%),radial-gradient(380px 300px at -10% 105%,rgba(39,211,181,.16),transparent 70%)' : 'radial-gradient(420px 300px at 85% -5%,rgba(108,123,255,.16),transparent 70%),radial-gradient(380px 300px at -10% 105%,rgba(39,211,181,.12),transparent 70%)' },
+    glass: { ...o.glass, borderRadius: 22, borderWidth: 1, borderColor: T.border2, animationName: 'sgUp', animationDuration: '.5s', animationFillMode: 'both', animationTimingFunction: 'cubic-bezier(.22,.9,.3,1)' },
+    h1: { ...o.h1, color: T.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.6 },
+    h2: { ...o.h2, fontWeight: '700' },
+    btn: { ...o.btn, borderRadius: 16, backgroundImage: GRAD, boxShadow: '0 10px 26px rgba(108,123,255,.35)', transitionDuration: '.15s' },
+    btnGhost: { ...o.btnGhost, backgroundImage: 'none', boxShadow: 'none' },
+    btnSmall: { ...o.btnSmall, borderRadius: 14 },
+    btnText: { ...o.btnText, fontWeight: '700' },
+    chip: { ...o.chip, borderRadius: 20, borderWidth: 1, borderColor: T.sep },
+    chipOn: { ...o.chipOn, backgroundImage: GRAD, borderColor: 'transparent' },
+    seg: { ...o.seg, borderRadius: 16, padding: 4, borderWidth: 1, borderColor: T.sep },
+    segItem: { ...o.segItem, borderRadius: 12, paddingVertical: 9 },
+    segOn: { ...o.segOn, backgroundImage: GRAD },
+    badge: { ...o.badge, borderRadius: 10 },
+    nav: { position: 'absolute', left: 10, right: 10, bottom: 12, height: 66, flexDirection: 'row', backgroundColor: T.navBg, borderRadius: 24, borderWidth: 1, borderColor: T.border2, paddingBottom: 0, backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)', boxShadow: '0 14px 40px rgba(0,0,0,.35)', animationName: 'sgUp', animationDuration: '.5s', animationFillMode: 'both' },
+    navBtn: { ...o.navBtn, justifyContent: 'center', paddingTop: 0, paddingBottom: 0 },
+    bubble: { ...o.bubble, borderRadius: 20, paddingVertical: 8, paddingHorizontal: 13, animationName: 'sgPop', animationDuration: '.25s', animationFillMode: 'both' },
+    bIn: { ...o.bIn, borderTopLeftRadius: 20, borderBottomLeftRadius: 6 },
+    bOut: { ...o.bOut, borderTopRightRadius: 20, borderBottomRightRadius: 6, backgroundImage: GRAD },
+    round: { ...o.round, borderRadius: 16, width: 40, height: 40 },
+    pill: { ...o.pill, borderRadius: 22, backgroundColor: T.fill, borderColor: T.border2 },
+    sendBtn: { ...o.sendBtn, width: 38, height: 38, borderRadius: 14, backgroundImage: GRAD },
+    send: { ...o.send, backgroundImage: GRAD },
+    urlInput: { ...o.urlInput, borderRadius: 16, borderWidth: 1, borderColor: T.border2 },
+    num: { ...o.num, backgroundImage: GRAD },
+    key: { ...o.key, borderWidth: 1, borderColor: T.border2 },
+  };
+};
+const mk = (T) => StyleSheet.create(webSkin(T, {
   root: { flex: 1, backgroundColor: T.bg },
   page: { padding: 16, paddingTop: PAGE_TOP, paddingBottom: 120, gap: 14 },
   glass: { borderRadius: 16, overflow: 'hidden', backgroundColor: T.glass },
@@ -1283,9 +1324,9 @@ const mk = (T) => StyleSheet.create({
   pad: { width: 270, flexDirection: 'row', flexWrap: 'wrap', gap: 18, justifyContent: 'center', marginBottom: 20 },
   key: { width: 78, height: 78, borderRadius: 39, backgroundColor: T.fill, alignItems: 'center', justifyContent: 'center' },
   keyText: { color: T.text, fontSize: 30, fontWeight: '300' },
-});
+}));
 
-const PAL = {
+const NATPAL = {
   dark: { bg: '#0B141A', grad: ['#0B141A', '#0B141A', '#0B141A'], glass: '#202C33', border: 'rgba(255,255,255,0.08)', border2: 'rgba(255,255,255,0.14)',
     fill: '#202C33', text: '#E9EDEF', sub: '#8696A0', p: '#D1D7DB', accent: '#00A884', accent2: '#25D366', fab: '#00A884', ph: '#8696A0', ring: 'rgba(255,255,255,0.12)',
     ringOn: '#00A884', code: '#53BDEB', codeBg: 'rgba(255,255,255,0.06)', navOn: 'rgba(0,168,132,0.28)', navBg: '#1F2C34', crystalBorder: 'rgba(255,255,255,0.18)',
@@ -1299,6 +1340,21 @@ const PAL = {
     tint: 'light', status: 'dark', crystal: ['rgba(255,255,255,0.85)', 'rgba(255,255,255,0.25)', 'rgba(255,255,255,0.55)'], shine: 'rgba(255,255,255,1)',
     ok: '#1DAA61', bad: '#EA0038', segOn: '#FFFFFF', tintFill: 'rgba(0,128,105,0.12)', head: '#008069', headText: '#FFFFFF', wall: '#EFEAE2' },
 };
+const WEBPAL = {
+  dark: { bg: '#0B1020', grad: ['#0B1020', '#0B1020', '#0B1020'], glass: 'rgba(255,255,255,0.06)', border: 'rgba(255,255,255,0.08)', border2: 'rgba(255,255,255,0.14)',
+    fill: 'rgba(255,255,255,0.08)', text: '#EEF1FF', sub: '#98A2C8', p: '#D5DBF5', accent: '#6C7BFF', accent2: '#27D3B5', fab: '#6C7BFF', ph: '#98A2C8', ring: 'rgba(255,255,255,0.12)',
+    ringOn: '#27D3B5', code: '#27D3B5', codeBg: 'rgba(255,255,255,0.06)', navOn: 'rgba(108,123,255,0.38)', navBg: 'rgba(20,26,55,0.88)', crystalBorder: 'rgba(255,255,255,0.18)',
+    bubbleIn: 'rgba(255,255,255,0.10)', wa: '#6C7BFF', waChip: 'rgba(108,123,255,0.18)', waChipText: '#8D99FF', bOutBg: '#5563E6', bOutText: '#FFFFFF', sep: 'rgba(134,150,160,0.22)',
+    tint: 'dark', status: 'light', crystal: ['rgba(255,255,255,0.10)', 'rgba(255,255,255,0.02)', 'rgba(255,255,255,0.06)'], shine: 'rgba(255,255,255,0.35)',
+    ok: '#34D399', bad: '#FF5D7A', segOn: 'rgba(255,255,255,0.14)', tintFill: 'rgba(108,123,255,0.16)', head: 'rgba(18,25,53,0.95)', headText: '#EEF1FF', wall: '#0B1020' },
+  light: { bg: '#F3F5FF', grad: ['#F3F5FF', '#F3F5FF', '#F3F5FF'], glass: '#FFFFFF', border: 'rgba(20,30,80,0.08)', border2: 'rgba(20,30,80,0.10)',
+    fill: '#ECEFFD', text: '#141A38', sub: '#6A7399', p: '#3A4270', accent: '#5563E6', accent2: '#1FB59D', fab: '#5563E6', ph: '#6A7399', ring: 'rgba(0,0,0,0.08)',
+    ringOn: '#1FB59D', code: '#4A56D8', codeBg: 'rgba(0,0,0,0.05)', navOn: 'rgba(85,99,230,0.22)', navBg: 'rgba(255,255,255,0.92)', crystalBorder: 'rgba(0,0,0,0.08)',
+    bubbleIn: '#FFFFFF', wa: '#5563E6', waChip: 'rgba(85,99,230,0.12)', waChipText: '#4A56D8', bOutBg: '#5563E6', bOutText: '#FFFFFF', sep: 'rgba(0,0,0,0.09)',
+    tint: 'light', status: 'dark', crystal: ['rgba(255,255,255,0.85)', 'rgba(255,255,255,0.25)', 'rgba(255,255,255,0.55)'], shine: 'rgba(255,255,255,1)',
+    ok: '#16A877', bad: '#E5365A', segOn: '#FFFFFF', tintFill: 'rgba(85,99,230,0.12)', head: '#5563E6', headText: '#FFFFFF', wall: '#F3F5FF' },
+};
+const PAL = WEB ? WEBPAL : NATPAL;
 const STYLES = { dark: mk(PAL.dark), light: mk(PAL.light) };
 let T = PAL.dark;
 let s = STYLES.dark;
