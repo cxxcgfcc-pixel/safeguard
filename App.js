@@ -1610,6 +1610,7 @@ const GRAD = 'linear-gradient(135deg,#6C7BFF,#27D3B5)';
 if (WEB && typeof document !== 'undefined' && !document.getElementById('sg-skin')) {
   const st = document.createElement('style'); st.id = 'sg-skin';
   st.textContent = '@keyframes sgUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}@keyframes sgPop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}@keyframes sgPulse{0%,100%{transform:scale(1);box-shadow:0 20px 50px rgba(108,123,255,.45)}50%{transform:scale(1.06);box-shadow:0 20px 70px rgba(39,211,181,.55)}}@keyframes sgSlide{0%{transform:translateX(-100%)}100%{transform:translateX(350%)}}@keyframes sgRad{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.15);opacity:0}}@keyframes sgGlow{0%,100%{opacity:.75}50%{opacity:1}}@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}*{-webkit-tap-highlight-color:transparent}body{-webkit-font-smoothing:antialiased;font-family:Inter,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}';
+  st.textContent += '[role=button],[tabindex="0"]{transition:transform .15s cubic-bezier(.22,.9,.3,1),opacity .2s,filter .2s}[role=button]:active{transform:scale(.96)}@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}';
   document.head.appendChild(st);
 }
 const webSkin = (T, o) => {
