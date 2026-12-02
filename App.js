@@ -1167,6 +1167,17 @@ function Family({ onGo }) {
   return (
     <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
       {head}
+      {WEB && (<>
+        <View style={{ borderRadius: 26, padding: 20, overflow: 'hidden', backgroundImage: 'linear-gradient(135deg,#4a56d8,#1fb59d)', animationName: 'sgUp', animationDuration: '.5s', animationFillMode: 'both' }}>
+          <RNText style={{ color: 'rgba(255,255,255,.8)', fontSize: 13 }}>{tr('Family')}</RNText>
+          <RNText style={{ color: '#fff', fontSize: 26, fontWeight: '800', letterSpacing: -0.5, marginVertical: 4 }}>{kids.length} {kids.length === 1 ? 'child' : 'children'} linked</RNText>
+          <RNText style={{ color: 'rgba(255,255,255,.85)', fontSize: 13.5 }}>{(kids.find((k) => k.uid === kid) || kids[0] || {}).name || ''}{ageH !== null ? (ageH < 0.25 ? ' · online' : ' · last seen ' + Math.round(ageH) + 'h ago') : ''}</RNText>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flex: 1 }}><Glass><RNText style={{ color: T.sub, fontSize: 12.5 }}>{tr('Screen time')}</RNText><RNText style={{ color: T.text, fontSize: 22, fontWeight: '800', marginTop: 4 }}>{fmtHM(tot)}</RNText></Glass></View>
+          <View style={{ flex: 1 }}><Glass><RNText style={{ color: T.sub, fontSize: 12.5 }}>{tr('Blocked')}</RNText><RNText style={{ color: T.text, fontSize: 22, fontWeight: '800', marginTop: 4 }}>{blk}</RNText></Glass></View>
+        </View>
+      </>)}
       {kids.length > 1 && <View style={s.chips}>{kids.map((k) => (<Pressable key={k.uid} style={[s.chip, kid === k.uid && s.chipOn]} onPress={() => setKid(k.uid)}><Text style={[s.chipText, kid === k.uid && { color: '#fff' }]}>{k.name}</Text></Pressable>))}</View>}
       {!!msg && <Text style={s.err}>{msg}</Text>}
 
