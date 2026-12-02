@@ -501,7 +501,7 @@ mic.onclick=function(){if(mic.classList.contains('rec')){mic.classList.remove('r
 $('#thm').onclick=function(){this.classList.toggle('on');document.body.classList.toggle('light')};
 /* hash preview for screenshots */
 renderChats();
-var hh=location.hash.slice(1);
+var hh=(location.search.indexOf('preview')>-1)?location.hash.slice(1):'';
 if(hh){clearTimeout(splT);$('#splash').classList.remove('on');cur='none';$('#none')||0;setTimeout(function(){
   var p=hh.split('.');
   if(p[0]==='light'){document.body.classList.add('light');$('#thm').classList.add('on');p.shift()}
