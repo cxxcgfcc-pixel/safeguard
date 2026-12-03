@@ -119,5 +119,27 @@ async function chat({ idToken, messages, files }) {
     return { code: 200, body: { answer: out.slice(0, 12000) } };
   } catch (e) { return { code: 502, body: { error: 'upstream' } }; }
 }
-module.exports = { enabled, check, chat, list, model: () => active, models: () => MODELS, cap: () => ({ used, cap: DAILY_CAP }) };
+// Latency probe: time one plain call against a named model. Auth required; no key ever leaves the server.
+async function bench({ idToken, model, text }) {
+  const uid = await uidOf(idToken);
+  if (!uid) return { code: 401, body: { error: 'auth' } };
+  if (!enabled()) return { code: 503, body: { error: 'ai_off' } };
+  const m = String(model || '').replace(/[^a-z0-9.\-]/gi, '').slice(0, 60);
+  if (!m) return { code: 400, body: { error: 'model' } };
+  const t = String(text || 'Reply with the single word: ok').slice(0, 300);
+  const t0 = Date.now();
+  try {
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent?key=' + KEY, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: t }] }], generationConfig: { temperature: 0, maxOutputTokens: 120 } }),
+    });
+    const j = await r.json().catch(() => ({}));
+    const ms = Date.now() - t0;
+    const ps = (((j.candidates || [])[0] || {}).content || {}).parts;
+    const out = ps && ps[0] ? String(ps[0].text || '').slice(0, 80) : '';
+    const msg = (j.error && j.error.message) || '';
+    return { code: 200, body: { model: m, ok: r.ok, up: r.status, ms, chars: out.length, text: out, detail: r.ok ? '' : msg.slice(0, 160) } };
+  } catch (e) { return { code: 200, body: { model: m, ok: false, up: 0, ms: Date.now() - t0, detail: String((e && e.message) || 'net').slice(0, 120) } }; }
+}
+module.exports = { enabled, check, chat, list, bench, model: () => active, models: () => MODELS, cap: () => ({ used, cap: DAILY_CAP }) };
 
