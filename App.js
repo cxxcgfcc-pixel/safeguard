@@ -1289,6 +1289,7 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
   const [text, setText] = useState('');
   const [warn, setWarn] = useState('');
   const [profView, setProfView] = useState(null);
+  const swipe = useRef(null);
   const [status, setStatus] = useState('active');
   const [reply, setReply] = useState(null);
   const [sheet, setSheet] = useState(null);
@@ -1438,7 +1439,8 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
     sheet.from === me.uid ? ['Delete for everyone', () => ChatStore.deleteMessage(chat.id, chat.kind, sheet.id).catch(() => setWarn('Not sent. Check the internet.'))] : null,
   ].filter(Boolean) : [];
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      {...(WEB ? { onTouchStart: (e) => { const t = e.nativeEvent.touches && e.nativeEvent.touches[0]; swipe.current = t ? { x: t.pageX, y: t.pageY, t: Date.now() } : null; }, onTouchEnd: (e) => { const st = swipe.current; swipe.current = null; const t = e.nativeEvent.changedTouches && e.nativeEvent.changedTouches[0]; if (!st || !t || profView || sheet) return; const dx = t.pageX - st.x; const dy = t.pageY - st.y; if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2 && Date.now() - st.t < 700 && (dx < 0 || st.x < 28)) onBack(); } } : null)}>
       <ProfileView profile={profView} onClose={() => setProfView(null)} />
       <Animated.View style={{ flex: 1, backgroundColor: T.wall, ...(WEB ? wallStyle : null), opacity: enter, transform: [{ translateX: enter.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }] }}>
         <View style={{ backgroundColor: WEB ? 'transparent' : T.head, paddingTop: SAFE_TOP + (WEB ? 14 : 8), paddingBottom: 8, paddingHorizontal: WEB ? 16 : 8, flexDirection: 'row', alignItems: 'center', gap: WEB ? 12 : 8 }}>
