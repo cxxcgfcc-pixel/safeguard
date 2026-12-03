@@ -1564,7 +1564,7 @@ function AiRoom({ me, onBack }) {
   const [provOpen, setProvOpen] = useState(false);
   useEffect(() => {
     AsyncStorage.getItem('sg_ai_provider').then((v) => { if (v) setProv(v); }).catch(() => {});
-    fetch('/api/ai/providers').then((r) => r.json()).then((j) => {
+    fetch('/api/ai/choices').then((r) => r.json()).then((j) => {
       if (j && Array.isArray(j.models) && j.models.length) {
         setModels(j.models);
         setProv((cur) => (j.models.some((m) => m.id === cur) ? cur : (j.default || 'gemini')));
