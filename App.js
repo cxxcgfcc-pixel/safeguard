@@ -23,6 +23,7 @@ Object.assign(AR, {"Filter every device (router)": "فلترة كل الأجهز
 Object.assign(AR, {"Family": "العيلة", "Sign in from the Chat tab to manage your family.": "سجل دخول من تبويب الشات عشان تدير العيلة.", "Open Chat": "افتح الشات", "Your parent manages the limits, bedtime and blocked sites for this phone.": "ولي أمرك هو اللي يدير الحدود ووقت النوم والمواقع المحجوبة على الموبايل ده.", "No children linked yet. A child signs up with your username as parent.": "مفيش أطفال مرتبطين لسه. الطفل يسجل حساب ويكتب اسم مستخدمك كولي أمر.", "Child's phone": "موبايل الطفل", "Protection": "الحماية", "Uninstall lock": "قفل الحذف", "Used today": "المستخدم اليوم", "Blocked today": "المحجوب اليوم", "Not reported yet": "لسه ما بعت تقرير", "Daily limit": "الحد اليومي", "Off": "إيقاف", "Bedtime": "وقت النوم", "Start": "البداية", "End": "النهاية", "Phone locks during these hours. A parent PIN gives 30 more minutes.": "الموبايل يتقفل في الساعات دي. PIN ولي الأمر يدي 30 دقيقة زيادة.", "App limits": "حدود التطبيقات", "Search apps": "دور على تطبيق", "Pick an app to set its daily limit.": "اختار تطبيق عشان تحدد وقته اليومي.", "Blocked sites": "مواقع محجوبة", "Allowed sites": "مواقع مسموحة", "Add a site or word": "أضف موقع أو كلمة", "Add": "إضافة", "Allowed sites are never blocked even if a blocked word shows up.": "المواقع المسموحة ما تتحجب حتى لو ظهرت كلمة ممنوعة.", "Child PIN": "PIN الطفل", "New 4-digit PIN": "PIN جديد من 4 أرقام", "Set PIN on child's phone": "غيّر PIN موبايل الطفل", "PIN must be 4 digits.": "الـ PIN لازم يكون 4 أرقام.", "PIN sent to the child phone.": "تم إرسال الـ PIN لموبايل الطفل.", "Weekly report": "التقرير الأسبوعي", "Screen time": "وقت الشاشة", "Daily average": "المتوسط اليومي", "Pages blocked": "صفحات محجوبة", "Most used apps": "أكثر التطبيقات استخدامًا", "No data yet. The child phone reports while SafeGuard is running.": "لسه مفيش بيانات. موبايل الطفل يبعت وSafeGuard شغال.", "Not saved. Check the internet.": "ما اتحفظش. تأكد من الإنترنت.", "Phone not heard from for": "الموبايل ساكت من", "h": "س", "Ask a parent to enter the PIN for 30 more minutes.": "اطلب من ولي الأمر يكتب الـ PIN عشان 30 دقيقة زيادة."});
 Object.assign(AR, {"Today": "اليوم", "Yesterday": "أمس", "Reply": "رد", "Copy": "نسخ", "Delete for everyone": "حذف للجميع", "This message was deleted": "تم حذف هذه الرسالة", "Copied": "تم النسخ"});
 Object.assign(AR, {"No internet connection": "مفيش اتصال بالإنترنت", "No messages yet. Say hi 👋": "مفيش رسائل لسه. ابدأ بالسلام 👋", "No chat matches your search.": "مفيش محادثة مطابقة لبحثك.", "Send later": "ابعت بعدين", "Code, files and safety checks": "كود وملفات وفحص الأمان", "Ask me anything": "اسألني أي حاجة", "Code, files, or a message that looked strange. Send a .txt, .html, .json or a whole .zip and I read what is inside.": "كود، ملفات، أو رسالة شكلها غريب. ابعت ملف .txt أو .html أو .json أو .zip وأنا أقرأ اللي جواه.", "The AI is not switched on yet. It needs a free key on the server.": "الذكاء الاصطناعي لسه مش متشغل. محتاج مفتاح مجاني على السيرفر.", "SafeGuard AI is writing…": "SafeGuard AI بيكتب…"});
+Object.assign(AR, {"Make a picture": "اعمل صورة", "New picture": "صورة جديدة", "Edit a photo": "عدّل صورة", "Remove something": "شيل حاجة من الصورة", "Choose photo": "اختار صورة", "Describe it": "اكتب المطلوب", "Create": "اعملها", "Picture making is not switched on yet.": "صناعة الصور لسه مش متشغلة.", "Pick a photo first.": "اختار صورة الأول.", "Allow photos to use this.": "اسمح بالوصول للصور عشان تستخدمها.", "Photo up to 8 MB.": "الصورة لحد 8 ميجا.", "Here is your picture.": "دي الصورة بتاعتك.", "Making the picture…": "بجهز الصورة…", "Could not make that image. Try again.": "مقدرتش أعمل الصورة. جرب تاني.", "That request is not allowed.": "الطلب ده مش مسموح."});
 let LANG = 'en';
 const tr = (x) => { if (LANG !== 'ar' || typeof x !== 'string') return x; const t = x.trim(); const v = AR[t]; return v ? x.replace(t, v) : x; };
 const Text = ({ children, ...p }) => <RNText {...p}>{React.Children.map(children, (e) => (typeof e === 'string' ? tr(e) : e))}</RNText>;
@@ -1530,9 +1531,25 @@ function AiRoom({ me, onBack }) {
   const [files, setFiles] = useState([]);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
+  const [imgOn, setImgOn] = useState(false);
+  const [imgSheet, setImgSheet] = useState(false);
+  const [imgMode, setImgMode] = useState('gen');
+  const [imgSrc, setImgSrc] = useState(null);
+  const [imgText, setImgText] = useState('');
+  const [imgBusy, setImgBusy] = useState(false);
   const ref = useRef(null);
+  useEffect(() => { fetch('/api/ai/status').then((r) => r.json()).then((j) => setImgOn(!!(j && j.images))).catch(() => {}); }, []);
   useEffect(() => { AsyncStorage.getItem(storeKey).then((v) => { try { setMsgs(v ? JSON.parse(v) : []); } catch (e) { setMsgs([]); } }).catch(() => {}).then(() => setReady(true)); }, [storeKey]);
-  useEffect(() => { if (!ready) return; AsyncStorage.setItem(storeKey, JSON.stringify(msgs.slice(-60))).catch(() => {}); }, [msgs, ready, storeKey]);
+  useEffect(() => {
+    if (!ready) return;
+    const keep = 2; let seen = 0;
+    const slim = msgs.slice().reverse().map((m) => {
+      if (!m.image) return m;
+      seen++;
+      return seen <= keep ? m : { ...m, image: null, text: (m.text || '') + ' [picture]' };
+    }).reverse();
+    AsyncStorage.setItem(storeKey, JSON.stringify(slim.slice(-60))).catch(() => {});
+  }, [msgs, ready, storeKey]);
   useEffect(() => { setTimeout(() => ref.current && ref.current.scrollToEnd({ animated: true }), 90); }, [msgs.length, busy]);
 
   const addFiles = async () => {
@@ -1574,6 +1591,50 @@ function AiRoom({ me, onBack }) {
     setBusy(false);
   };
 
+  const pickPhoto = async () => {
+    setNote('');
+    try {
+      if (WEB) {
+        const f = await pickWeb('image/*');
+        if (!f) return;
+        if ((f.size || 0) > 8 * 1024 * 1024) { setNote(tr('Photo up to 8 MB.')); return; }
+        const b = await shrinkImage(f, 1024, 0.8);
+        setImgSrc('data:image/jpeg;base64,' + b);
+      } else {
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm || !perm.granted) { setNote(tr('Allow photos to use this.')); return; }
+        const res = await ImagePicker.launchImageLibraryAsync({ base64: true, quality: 0.8, mediaTypes: ImagePicker.MediaTypeOptions.Images });
+        if (!res || res.canceled || !res.assets || !res.assets[0]) return;
+        const a = res.assets[0];
+        setImgSrc('data:' + (a.mimeType || 'image/jpeg') + ';base64,' + (a.base64 || ''));
+      }
+    } catch (e) { setNote(tr('Could not read that photo.')); }
+  };
+
+  const makeImage = async () => {
+    const p = imgText.trim();
+    if (imgBusy || !p) return;
+    if (imgMode !== 'gen' && !imgSrc) { setNote(tr('Pick a photo first.')); return; }
+    setNote(''); setImgBusy(true);
+    const caption = imgMode === 'gen' ? p : (imgMode === 'remove' ? tr('Remove something') + ': ' + p : tr('Edit a photo') + ': ' + p);
+    setMsgs((cur) => cur.concat([{ id: 'u' + Date.now(), role: 'user', text: caption, at: Date.now(), image: imgMode === 'gen' ? null : imgSrc }]));
+    try {
+      const idToken = await ChatStore.getIdToken();
+      const prompt = imgMode === 'remove' ? 'Remove this from the picture and fill the space naturally, keep everything else the same: ' + p : p;
+      const r = await fetch('/api/ai/image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, mode: imgMode === 'gen' ? 'gen' : 'edit', prompt, image: imgMode === 'gen' ? '' : imgSrc }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 503) setNote(tr('Picture making is not switched on yet.'));
+      else if (r.status === 429) setNote(tr('That is today\u2019s image limit. Try again tomorrow.'));
+      else if (r.status === 400) setNote(j.answer || tr('That request is not allowed.'));
+      else if (!r.ok || !j.image) setNote(j.answer || tr('Could not make that image. Try again.'));
+      else {
+        setMsgs((cur) => cur.concat([{ id: 'a' + Date.now(), role: 'model', text: j.text || tr('Here is your picture.'), image: j.image, at: Date.now() }]));
+        setImgSheet(false); setImgText(''); setImgSrc(null);
+      }
+    } catch (e) { setNote(tr('No connection to the server.')); }
+    setImgBusy(false);
+  };
+
   const saveReply = (m) => {
     if (WEB) { try { const a = document.createElement('a'); a.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(m.text); a.download = 'safeguard-ai.txt'; a.click(); setNote('Saved as safeguard-ai.txt'); } catch (e) { setNote('Could not save.'); } }
     else { Clipboard.setStringAsync(m.text).then(() => setNote('Copied.')).catch(() => setNote('Could not copy.')); }
@@ -1601,6 +1662,7 @@ function AiRoom({ me, onBack }) {
         renderItem={({ item }) => (
           <Pressable onLongPress={() => item.role === 'model' && saveReply(item)} delayLongPress={300} style={{ alignSelf: item.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '88%', marginBottom: 6 }}>
             <View style={{ backgroundColor: item.role === 'user' ? T.bOutBg : T.bubbleIn, borderRadius: 14, padding: 10 }}>
+              {!!item.image && <Image source={{ uri: item.image }} style={{ width: 220, height: 220, borderRadius: 12, marginBottom: 6, backgroundColor: T.fill }} resizeMode="cover" />}
               <RNText selectable style={{ color: item.role === 'user' ? T.bOutText : T.text, fontSize: 15, lineHeight: 21 }}>{item.text}</RNText>
               <RNText style={{ color: T.sub, fontSize: 11, marginTop: 3, alignSelf: 'flex-end' }}>{clock(item.at)}</RNText>
             </View>
@@ -1611,10 +1673,35 @@ function AiRoom({ me, onBack }) {
       {!!files.length && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 10, paddingBottom: 4 }}>
         {files.map((f, i) => <Pressable key={f.name + i} onPress={() => setFiles((cur) => cur.filter((x, j) => j !== i))} style={{ backgroundColor: T.fill, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 }}><RNText style={{ color: T.text, fontSize: 12 }}>📄 {f.name} ✕</RNText></Pressable>)}
       </View>}
-      {busy && <RNText style={{ color: T.sub, fontSize: 12, paddingHorizontal: 14, paddingBottom: 4 }}>SafeGuard AI is writing…</RNText>}
+      {busy && <RNText style={{ color: T.sub, fontSize: 12, paddingHorizontal: 14, paddingBottom: 4 }}>{tr('SafeGuard AI is writing…')}</RNText>}
+      {imgBusy && <RNText style={{ color: T.sub, fontSize: 12, paddingHorizontal: 14, paddingBottom: 4 }}>{tr('Making the picture…')}</RNText>}
+      {!!imgSheet && (
+        <View style={{ margin: 10, marginBottom: 2, padding: 12, borderRadius: 16, backgroundColor: T.glass, borderWidth: 1, borderColor: T.border2, gap: 8 }}>
+          <Text style={{ color: T.text, fontSize: 15, fontWeight: '700' }}>{tr('Make a picture')}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {[['gen', 'New picture'], ['edit', 'Edit a photo'], ['remove', 'Remove something']].map(([k, label]) => (
+              <Pressable key={k} onPress={() => setImgMode(k)} style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 12, backgroundColor: imgMode === k ? T.accent : T.fill }}>
+                <RNText style={{ color: imgMode === k ? '#fff' : T.text, fontSize: 13, fontWeight: '600' }}>{tr(label)}</RNText>
+              </Pressable>
+            ))}
+          </View>
+          {imgMode !== 'gen' && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Btn small kind="ghost" title={tr('Choose photo')} onPress={pickPhoto} />
+              {!!imgSrc && <Image source={{ uri: imgSrc }} style={{ width: 54, height: 54, borderRadius: 10 }} />}
+            </View>
+          )}
+          <TextInput value={imgText} onChangeText={setImgText} placeholder={tr('Describe it')} placeholderTextColor={T.ph} style={[s.input, WEB && { outlineStyle: 'none' }]} />
+          <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
+            <Btn small kind="ghost" title={tr('Cancel')} onPress={() => { setImgSheet(false); setImgText(''); setImgSrc(null); }} />
+            <Btn small title={tr('Create')} onPress={makeImage} disabled={imgBusy} />
+          </View>
+        </View>
+      )}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6, paddingBottom: 10 }}>
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: T.bubbleIn, borderRadius: WEB ? 22 : 26, paddingHorizontal: 8, minHeight: 46 }}>
           <TextInput style={[s.input, { flex: 1, minWidth: 0 }, WEB && { outlineStyle: 'none', outlineWidth: 0, backgroundColor: 'transparent', borderWidth: 0 }]} value={text} onChangeText={setText} placeholder={tr('Ask ' + AI_NAME)} placeholderTextColor={T.ph} onSubmitEditing={send} />
+          {!!imgOn && <Pressable onPress={() => { setImgSheet((v) => !v); setNote(''); }} style={{ padding: 8 }}><RNText style={{ fontSize: 18 }}>🖼️</RNText></Pressable>}
           <Pressable onPress={addFiles} style={{ padding: 8 }}><Icon name="clip" size={21} color={T.sub} sw={2} /></Pressable>
         </View>
         <Pressable onPress={send} style={{ width: 46, height: 46, borderRadius: WEB ? 16 : 23, backgroundColor: T.fab, ...(WEB ? { backgroundImage: GR() } : null), alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={22} color="#fff" sw={2} /></Pressable>
