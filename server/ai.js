@@ -54,4 +54,44 @@ async function check({ idToken, text }) {
     return { code: 200, body: { risk, answer } };
   } catch (e) { return { code: 502, body: { error: 'upstream' } }; }
 }
-module.exports = { enabled, check, cap: () => ({ used, cap: DAILY_CAP }) };
+// Multi-turn chat for the in-app AI conversation. Text only: the app unpacks zips and sends the files inside as text.
+const MAX_FILES = 10, MAX_FILE_CHARS = 120000, MAX_TOTAL_CHARS = 300000;
+const CHAT_SYSTEM = [
+  'You are SafeGuard AI, the assistant built into a family safety chat app used by an Egyptian parent and child.',
+  'You are strongest at code: you read and write complete files, debug, and explain briefly.',
+  'Reply in the language the user writes in: Egyptian colloquial Arabic for Arabic, otherwise English.',
+  'Keep answers tight unless the user asks for a full file. When you return code, give complete runnable files with their names.',
+  'You are a family-safety assistant too: if a message looks like a scam or a stranger danger, say so plainly and say to tell a parent.',
+].join(' ');
+async function chat({ idToken, messages, files }) {
+  const uid = await uidOf(idToken);
+  if (!uid) return { code: 401, body: { error: 'auth' } };
+  if (!enabled()) return { code: 503, body: { error: 'ai_off' } };
+  const list = Array.isArray(messages) ? messages.slice(-20) : [];
+  if (!list.length) return { code: 400, body: { error: 'empty' } };
+  const fl = (Array.isArray(files) ? files : []).slice(0, MAX_FILES).map((f) => ({ name: String((f && f.name) || 'file').slice(0, 120), text: String((f && f.text) || '').slice(0, MAX_FILE_CHARS) }));
+  let total = 0;
+  const parts = list.map((m) => { const t = String((m && m.text) || '').slice(0, 8000); total += t.length; return { role: m && m.role === 'model' ? 'model' : 'user', parts: [{ text: t }] }; });
+  if (fl.length) {
+    const body = fl.map((f) => '--- FILE: ' + f.name + ' ---\n' + f.text).join('\n\n').slice(0, MAX_TOTAL_CHARS);
+    total += body.length;
+    if (total > MAX_TOTAL_CHARS) return { code: 413, body: { error: 'too_big' } };
+    parts[parts.length - 1].parts.push({ text: 'Attached files from the user:\n' + body });
+  } else if (total > MAX_TOTAL_CHARS) return { code: 413, body: { error: 'too_big' } };
+  if (!underCap()) return { code: 429, body: { error: 'limit' } };
+  used++;
+  try {
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent?key=' + KEY, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: CHAT_SYSTEM }] }, contents: parts, generationConfig: { temperature: 0.3, maxOutputTokens: 2048 } }),
+    });
+    const j = await r.json();
+    if (!r.ok) return { code: 502, body: { error: 'upstream' } };
+    const ps = (((j.candidates || [])[0] || {}).content || {}).parts;
+    const out = ps && ps[0] ? String(ps[0].text || '').trim() : '';
+    if (!out) return { code: 502, body: { error: 'empty_answer' } };
+    return { code: 200, body: { answer: out.slice(0, 12000) } };
+  } catch (e) { return { code: 502, body: { error: 'upstream' } }; }
+}
+module.exports = { enabled, check, chat, cap: () => ({ used, cap: DAILY_CAP }) };
+

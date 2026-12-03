@@ -37,6 +37,12 @@ http.createServer(async (req, res) => {
     catch (e) { res.statusCode = 500; return res.end('{"error":"server"}'); }
   }
   if (pn === '/api/ai/status') { res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store'); return res.end(JSON.stringify({ enabled: ai.enabled(), cap: ai.cap().cap })); }
+  if (pn === '/api/ai/chat') {
+    res.setHeader('Content-Type', 'application/json');
+    if (req.method !== 'POST') { res.statusCode = 405; return res.end('{"error":"method"}'); }
+    try { const body = await readJson(req); const r = await ai.chat(body); res.statusCode = r.code; return res.end(JSON.stringify(r.body)); }
+    catch (e) { res.statusCode = 500; return res.end('{"error":"server"}'); }
+  }
   if (pn === '/api/ai/check') {
     res.setHeader('Content-Type', 'application/json');
     if (req.method !== 'POST') { res.statusCode = 405; return res.end('{"error":"method"}'); }
