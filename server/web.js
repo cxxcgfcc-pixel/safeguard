@@ -135,6 +135,13 @@ http.createServer(async (req, res) => {
     try { const body = await readJson(req); const r = await ai.meme(body); res.statusCode = r.code; return res.end(JSON.stringify(r.body)); }
     catch (e) { res.statusCode = 500; return res.end('{"error":"server"}'); }
   }
+  if (pn === '/api/ai/stickercheck') {
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.method !== 'POST') { res.statusCode = 405; return res.end('{"error":"method"}'); }
+    try { const body = await readJson(req); const r = await ai.stickerCheck(body); res.statusCode = r.code; return res.end(JSON.stringify(r.body)); }
+    catch (e) { res.statusCode = 500; return res.end('{"error":"server"}'); }
+  }
   if (pn === '/api/ai/check') {
     res.setHeader('Content-Type', 'application/json');
     if (req.method !== 'POST') { res.statusCode = 405; return res.end('{"error":"method"}'); }

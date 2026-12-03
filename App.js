@@ -1490,7 +1490,7 @@ const dayLabel = (ts) => {
   const d = ts && ts.toDate ? ts.toDate() : new Date(); const same = (x, y) => x.toDateString() === y.toDateString();
   return same(d, new Date()) ? 'Today' : same(d, new Date(Date.now() - 864e5)) ? 'Yesterday' : d.toLocaleDateString();
 };
-const preview = (m) => (m.kind === 'image' ? '📷 Photo' : m.kind === 'audio' ? '🎤 Voice note' : m.kind === 'file' ? '📄 ' + (m.fileName || 'File') : m.text || '');
+const preview = (m) => (m.kind === 'sticker' ? '🌟 Sticker' : m.kind === 'image' ? '📷 Photo' : m.kind === 'audio' ? '🎤 Voice note' : m.kind === 'file' ? '📄 ' + (m.fileName || 'File') : m.text || '');
 
 function Bubble({ item, me, readOnly, onReply, onMenu, openFile }) {
   const mine = item.from === me.uid && !readOnly;
@@ -1507,7 +1507,7 @@ function Bubble({ item, me, readOnly, onReply, onMenu, openFile }) {
   })).current;
   const rx = item.reactions ? Object.values(item.reactions) : [];
   const col = mine ? (WEB ? T.text : T.bOutText) : T.text;
-  const bad = !item.deleted && item.kind !== 'image' && item.kind !== 'file' && containsProfanity(item.text || '');
+  const bad = !item.deleted && item.kind !== 'image' && item.kind !== 'file' && item.kind !== 'sticker' && containsProfanity(item.text || '');
   return (
     <Animated.View {...(readOnly ? {} : pan.panHandlers)} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '82%', marginBottom: rx.length ? 12 : 0, opacity: a, transform: [{ translateX: x }, { scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) }] }}>
       <Pressable onLongPress={() => !readOnly && !item.deleted && !bad && onMenu(item)} delayLongPress={250} style={[s.bubble, mine ? s.bOut : s.bIn]}>
@@ -1519,11 +1519,12 @@ function Bubble({ item, me, readOnly, onReply, onMenu, openFile }) {
           </View>
         )}
         {item.deleted || bad ? <Text style={{ color: T.sub, fontStyle: 'italic', fontSize: 15 }}>{bad && !item.deleted ? '🚫 Deleted: bad language' : '🚫 This message was deleted'}</Text>
+          : item.kind === 'sticker' ? (STICKERS[item.sticker] ? <Sticker id={item.sticker} size={96} /> : <Image source={{ uri: `data:image/jpeg;base64,${item.data}` }} style={{ width: 130, height: 130, borderRadius: 8 }} resizeMode="contain" />)
           : item.kind === 'image' ? <Image source={{ uri: `data:${item.mime};base64,${item.data}` }} style={{ width: 220, height: 220, borderRadius: 8 }} resizeMode="cover" />
           : item.kind === 'audio' ? (WEB ? React.createElement('audio', { controls: true, src: `data:${item.mime};base64,${item.data}`, style: { width: 210, height: 40 } }) : <RNText style={[s.bubbleText, { color: col }]}>🎤 Voice note</RNText>)
           : item.kind === 'file' ? <Pressable onPress={() => openFile(item)}><RNText style={[s.bubbleText, { color: col }]}>📄 {item.fileName}</RNText></Pressable>
           : <Text style={[s.bubbleText, { color: col }]}>{containsProfanity(item.text || '') ? 'Message hidden: bad language' : item.text}</Text>}
-        {item.kind !== 'image' && item.kind !== 'file' && item.kind !== 'audio' && !item.deleted && <LinkVerdict text={item.text} mine={mine} />}
+        {item.kind !== 'image' && item.kind !== 'file' && item.kind !== 'audio' && item.kind !== 'sticker' && !item.deleted && <LinkVerdict text={item.text} mine={mine} />}
         <View style={{ flexDirection: 'row', alignSelf: 'flex-end', alignItems: 'center', gap: 3, marginTop: 2 }}>
           <RNText style={{ color: T.sub, fontSize: 11 }}>{hhmm(item.createdAt)}</RNText>
           {mine && <RNText style={{ color: T.sub, fontSize: 12, fontWeight: '700' }}>{item.createdAt ? '✓✓' : '✓'}</RNText>}
@@ -1900,12 +1901,19 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
   const [reply, setReply] = useState(null);
   const [sheet, setSheet] = useState(null);
   const [emoji, setEmoji] = useState(false);
+  const [stickerSheet, setStickerSheet] = useState(false);
+  const [myStickers, setMyStickers] = useState([]);
+  const [stickerBusy, setStickerBusy] = useState(false);
   const ref = useRef(null);
   const enter = useRef(new Animated.Value(0)).current;
   const sc = useRef(new Animated.Value(1)).current;
   const has = !!text.trim();
   const [wall, setWall] = useState('');
   const [wallOpen, setWallOpen] = useState(false);
+  // Own stickers: kept on this device only, and every new photo passes the safety check first.
+  const stkey = 'sg_mystickers_' + me.uid;
+  useEffect(() => { AsyncStorage.getItem(stkey).then((v) => { try { setMyStickers(v ? JSON.parse(v) : []); } catch (e) { setMyStickers([]); } }).catch(() => {}); }, [me.uid]);
+  const saveStickers = (list) => { setMyStickers(list); AsyncStorage.setItem(stkey, JSON.stringify(list)).catch(() => {}); };
   const wkey = 'sg_wall_' + chat.id;
   useEffect(() => { AsyncStorage.getItem(wkey).then((v) => v && setWall(v)).catch(() => {}); }, [chat.id]);
   const setWallpaper = (v) => { setWall(v); setWallOpen(false); if (v) AsyncStorage.setItem(wkey, v).catch(() => {}); else AsyncStorage.removeItem(wkey).catch(() => {}); };
@@ -1936,6 +1944,34 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
       recRef.current = mr; mr.start(); setRec(1);
       recRef.tick = setInterval(() => { const sec = Math.round((Date.now() - t0) / 1000); setRec(sec + 1); if (sec >= 90) stopRec(); }, 1000);
     } catch (e) { setWarn('Microphone is blocked. Allow it in the browser.'); }
+  };
+  const addSticker = async () => {
+    if (stickerBusy) return;
+    setStickerBusy(true); setWarn('');
+    try {
+      let b64 = null;
+      if (WEB) {
+        const f = await pickWeb('image/*');
+        if (!f) { setStickerBusy(false); return; }
+        b64 = await shrinkImage(f, 320, 0.72);
+      } else {
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm || !perm.granted) { setWarn('Allow photos to add a sticker.'); setStickerBusy(false); return; }
+        const res = await ImagePicker.launchImageLibraryAsync({ base64: true, quality: 0.7, mediaTypes: ImagePicker.MediaTypeOptions.Images });
+        if (!res || res.canceled || !res.assets || !res.assets[0]) { setStickerBusy(false); return; }
+        b64 = res.assets[0].base64 || null;
+      }
+      if (!b64) { setWarn('Could not read that photo.'); setStickerBusy(false); return; }
+      if (b64.length > 1800000) { setWarn('That photo is too big for a sticker. Pick a smaller one.'); setStickerBusy(false); return; }
+      const idToken = await ChatStore.getIdToken();
+      const r = await fetch('/api/ai/stickercheck', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, image: 'data:image/jpeg;base64,' + b64 }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 429) setWarn('We have reached the sticker check limit for today. Try again tomorrow.');
+      else if (!r.ok) setWarn('Could not check that photo right now. Try again.');
+      else if (!j.ok) setWarn(j.why || 'That photo is not suitable as a sticker.');
+      else { saveStickers([{ id: String(Date.now()), b64, at: Date.now() }].concat(myStickers).slice(0, 12)); }
+    } catch (e) { setWarn('Could not check that photo right now. Try again.'); }
+    setStickerBusy(false);
   };
   const [schedOpen, setSchedOpen] = useState(false);
   const [schedAt, setSchedAt] = useState('');
@@ -2137,10 +2173,32 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
               <Btn small title="Schedule" onPress={addSched} />
               <RNText style={{ color: T.sub, fontSize: 12 }}>{tr('Sent by the server at that time, even if the app is closed.')}</RNText>
             </View>}
+            {stickerSheet && <View style={{ backgroundColor: T.glass, marginHorizontal: 6, marginBottom: 4, padding: 8, borderRadius: 14, gap: 6 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <RNText style={{ color: T.text, fontSize: 13, fontWeight: '700' }}>{L2('ستيكرات', 'Stickers')}</RNText>
+                <Pressable onPress={() => setStickerSheet(false)} style={{ padding: 4 }}><RNText style={{ color: T.sub, fontSize: 16 }}>✕</RNText></Pressable>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                {Object.keys(STICKERS).map((id) => <Pressable key={id} onPress={() => { push({ kind: 'sticker', sticker: id }, STICKERS[id].label); setStickerSheet(false); }} style={{ alignItems: 'center', padding: 4 }}>
+                  <Sticker id={id} size={52} />
+                  <RNText style={{ color: T.sub, fontSize: 10, marginTop: 2 }}>{STICKERS[id].label}</RNText>
+                </Pressable>)}
+              </ScrollView>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                {myStickers.map((st) => <Pressable key={st.id} onPress={() => { push({ kind: 'sticker', data: st.b64 }, '🌟 Sticker'); setStickerSheet(false); }} onLongPress={() => saveStickers(myStickers.filter((x) => x.id !== st.id))} delayLongPress={400} style={{ padding: 2 }}>
+                  <Image source={{ uri: 'data:image/jpeg;base64,' + st.b64 }} style={{ width: 52, height: 52, borderRadius: 10 }} />
+                </Pressable>)}
+                <Pressable onPress={addSticker} disabled={stickerBusy} style={{ width: 52, height: 52, borderRadius: 10, backgroundColor: T.fill, alignItems: 'center', justifyContent: 'center' }}>
+                  <RNText style={{ color: T.text, fontSize: 20 }}>{stickerBusy ? '…' : '＋'}</RNText>
+                </Pressable>
+              </View>
+              <RNText style={{ color: T.sub, fontSize: 11 }}>{L2('كل صورة بتتراجع قبل ما تتحفظ، والستيكرات على الموبايل ده بس. دوس مطول على ستيكر بتاعك عشان تمسحه.', 'Every photo is checked before it is kept, and your stickers stay on this phone. Long-press one of yours to delete it.')}</RNText>
+            </View>}
             {emoji && <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', backgroundColor: T.glass, padding: 6, marginHorizontal: 6, borderRadius: 12 }}>{EMOJIS.map((e) => <Pressable key={e} onPress={() => setText((v) => v + e)} style={{ padding: 7 }}><RNText style={{ fontSize: 26 }}>{e}</RNText></Pressable>)}</View>}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6, paddingBottom: 10 }}>
               <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: T.bubbleIn, borderRadius: WEB ? 22 : 26, paddingHorizontal: 8, minHeight: 46 }}>
-                <Pressable onPress={() => setEmoji((v) => !v)} style={{ padding: 6 }}><RNText style={{ fontSize: 22 }}>{emoji ? '⌨️' : '😊'}</RNText></Pressable>
+                <Pressable onPress={() => { setStickerSheet((v) => !v); setEmoji(false); }} style={{ padding: 6 }}><RNText style={{ fontSize: 20 }}>🧩</RNText></Pressable>
+                <Pressable onPress={() => { setEmoji((v) => !v); setStickerSheet(false); }} style={{ padding: 6 }}><RNText style={{ fontSize: 22 }}>{emoji ? '⌨️' : '😊'}</RNText></Pressable>
                 <TextInput style={[s.input, { flex: 1, minWidth: 0 }, WEB && { outlineStyle: 'none', outlineWidth: 0, backgroundColor: 'transparent', borderWidth: 0 }]} value={text} onChangeText={setText} placeholder={tr('Message')} placeholderTextColor={T.ph} onSubmitEditing={() => send()} />
                 {WEB && rec > 0 && <RNText style={{ color: '#FF5D7A', fontSize: 13, marginRight: 6, fontWeight: '700' }}>● {rec - 1}s</RNText>}
                 <Pressable onPress={attach} style={{ padding: 8 }}><Icon name="clip" size={21} color={T.sub} sw={2} /></Pressable>

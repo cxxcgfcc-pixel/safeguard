@@ -94,6 +94,47 @@ async function check({ idToken, text }) {
     return { code: 200, body: { risk, answer } };
   } catch (e) { return { code: 502, body: { error: 'upstream' } }; }
 }
+// Sticker safety check: a photo the user wants to keep as a sticker must pass the free vision model first.
+// It only answers yes/no plus a short reason; the photo itself is never stored on the server.
+const STICKER_SYSTEM = [
+  'You check pictures for a kids-and-family chat app. The user wants to keep this picture as a sticker.',
+  'Answer ONLY with JSON: {"ok":true|false,"why":"short reason in Egyptian Arabic, 3 to 10 words"}.',
+  'Set ok=false when the picture shows any of: nudity or sexual content, underwear or private parts, blood, gore, injury,',
+  'a weapon pointed at someone, violence or fighting, drugs or smoking, alcohol, self-harm, a hate symbol,',
+  'something frightening for children, a personal document or ID or bank card or password, or a stranger close-up taken secretly.',
+  'Set ok=true for normal friendly pictures: faces of friends and family, selfies, pets, food, toys, cartoons, places, memes drawn by us.',
+  'When you are not sure, ok=false. Never explain more than the short reason.',
+].join(' ');
+async function stickerCheck({ idToken, image: img }) {
+  const uid = await uidOf(idToken);
+  if (!uid) return { code: 401, body: { error: 'auth' } };
+  if (!enabled()) return { code: 503, body: { error: 'ai_off' } };
+  const m = String(img || '');
+  const b64 = m.indexOf('base64,') > -1 ? m.split('base64,')[1] : m;
+  const mime = /^data:(image\/[a-z+]+);base64,/i.test(m) ? m.slice(5, m.indexOf(';')) : 'image/jpeg';
+  if (!b64 || b64.length < 200) return { code: 400, body: { error: 'no_image' } };
+  if (b64.length > 2000000) return { code: 413, body: { error: 'image_too_big' } };
+  if (!underCap()) return { code: 429, body: { error: 'limit' } };
+  used++;
+  try {
+    const res = await gen({
+      systemInstruction: { parts: [{ text: STICKER_SYSTEM }] },
+      contents: [{ role: 'user', parts: [{ text: 'Check this picture for the sticker list.' }, { inlineData: { mimeType: mime, data: b64 } }] }],
+      generationConfig: { temperature: 0, maxOutputTokens: 120, responseMimeType: 'application/json' },
+    });
+    if (!res.ok) return { code: 502, body: { error: 'upstream', model: (res.err || {}).model } };
+    let raw = ((((res.j.candidates || [])[0] || {}).content || {}).parts || [{}])[0].text || '';
+    raw = String(raw).replace(/^\s*```(?:json)?/i, '').replace(/```\s*$/, '').trim();
+    let p = null; try { p = JSON.parse(raw); } catch (e) { p = null; }
+    if (!p) { const g = raw.match(/\{[\s\S]*\}/); if (g) { try { p = JSON.parse(g[0]); } catch (e) { p = null; } } }
+    // No readable answer means we cannot say the picture is fine, so it is refused.
+    if (!p) return { code: 200, body: { ok: false, why: 'مقدرتش أتأكد من الصورة. جرب صورة تانية.' } };
+    const ok = p.ok === true;
+    const why = String(p.why || '').replace(/[<>{}]/g, '').replace(/\s+/g, ' ').trim().slice(0, 90);
+    return { code: 200, body: { ok, why: why || (ok ? 'تمام' : 'الصورة دي مش مناسبة كستيكر.') } };
+  } catch (e) { return { code: 502, body: { error: 'upstream' } }; }
+}
+
 // Multi-turn chat for the in-app AI conversation. Text only: the app unpacks zips and sends the files inside as text.
 const MAX_FILES = 10, MAX_FILE_CHARS = 120000, MAX_TOTAL_CHARS = 300000;
 // The maker, recognised by verified uid only: nothing the client sends can claim this.
@@ -402,5 +443,5 @@ async function meme({ idToken, text }) {
     return { code: 200, body: { frame, caption, caption2 } };
   } catch (e) { return { code: 502, body: { error: 'upstream' } }; }
 }
-module.exports = { enabled, selfTest, design, sanitizeDesign, meme, check, chat, list, bench, link, image, imagesOn, imageModels: () => IMAGE_MODELS, model: () => active, models: () => MODELS, cap: () => ({ used, cap: DAILY_CAP }) };
+module.exports = { enabled, selfTest, design, sanitizeDesign, meme, stickerCheck, check, chat, list, bench, link, image, imagesOn, imageModels: () => IMAGE_MODELS, model: () => active, models: () => MODELS, cap: () => ({ used, cap: DAILY_CAP }) };
 
