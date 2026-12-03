@@ -1558,6 +1558,21 @@ function AiRoom({ me, onBack }) {
   const [memeSheet, setMemeSheet] = useState(false);
   const [memeText, setMemeText] = useState('');
   const [memeBusy, setMemeBusy] = useState(false);
+  // Model picker: only providers the server says it has a free key for are offered.
+  const [models, setModels] = useState([{ id: 'gemini', label: 'Gemini Flash', note: 'Google · free' }]);
+  const [prov, setProv] = useState('gemini');
+  const [provOpen, setProvOpen] = useState(false);
+  useEffect(() => {
+    AsyncStorage.getItem('sg_ai_provider').then((v) => { if (v) setProv(v); }).catch(() => {});
+    fetch('/api/ai/models').then((r) => r.json()).then((j) => {
+      if (j && Array.isArray(j.models) && j.models.length) {
+        setModels(j.models);
+        setProv((cur) => (j.models.some((m) => m.id === cur) ? cur : (j.default || 'gemini')));
+      }
+    }).catch(() => {});
+  }, []);
+  const pickProv = (id) => { setProv(id); setProvOpen(false); AsyncStorage.setItem('sg_ai_provider', id).catch(() => {}); };
+  const provLabel = (models.find((m) => m.id === prov) || models[0] || {}).label || 'Gemini';
   const ref = useRef(null);
   useEffect(() => { fetch('/api/ai/status').then((r) => r.json()).then((j) => setImgOn(!!(j && j.images))).catch(() => {}); }, []);
   useEffect(() => { AsyncStorage.getItem(storeKey).then((v) => { try { setMsgs(v ? JSON.parse(v) : []); } catch (e) { setMsgs([]); } }).catch(() => {}).then(() => setReady(true)); }, [storeKey]);
@@ -1648,7 +1663,7 @@ function AiRoom({ me, onBack }) {
           return;
         }
       }
-      const r = await fetch('/api/ai/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, messages: next.slice(-20).map((m) => ({ role: m.role, text: m.text })), files: attached, image: shot || '' }) });
+      const r = await fetch('/api/ai/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, messages: next.slice(-20).map((m) => ({ role: m.role, text: m.text })), files: attached, image: shot || '', provider: prov }) });
       const j = await r.json().catch(() => ({}));
       if (r.status === 503) setNote('The AI is not switched on yet. It needs a free key on the server.');
       else if (r.status === 429) setNote("The AI reached today's limit. Try again tomorrow.");
@@ -1754,7 +1769,24 @@ function AiRoom({ me, onBack }) {
           </View>
           <RNText style={{ color: T.headText, opacity: 0.7, fontSize: 12 }}>Family helper, safety checks and files</RNText>
         </View>
+        {models.length > 1 && (
+          <Pressable onPress={() => setProvOpen((v) => !v)} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: T.glass, borderWidth: 1, borderColor: T.border2 }}>
+            <RNText style={{ color: T.text, fontSize: 12, fontWeight: '700' }}>{provLabel} ▾</RNText>
+          </Pressable>
+        )}
       </View>
+      {provOpen && (
+        <View style={{ marginHorizontal: 10, marginTop: 6, padding: 10, borderRadius: 14, backgroundColor: T.glass, borderWidth: 1, borderColor: T.border2, gap: 6 }}>
+          <RNText style={{ color: T.sub, fontSize: 12 }}>{L2('اختار الموديل', 'Choose the model')}</RNText>
+          {models.map((m) => (
+            <Pressable key={m.id} onPress={() => pickProv(m.id)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, backgroundColor: prov === m.id ? T.fill : 'transparent' }}>
+              <RNText style={{ color: T.text, fontSize: 14, fontWeight: prov === m.id ? '800' : '600' }}>{m.label}</RNText>
+              <RNText style={{ color: T.sub, fontSize: 11 }}>{m.note || ''}{prov === m.id ? ' ✓' : ''}</RNText>
+            </Pressable>
+          ))}
+          <RNText style={{ color: T.sub, fontSize: 11 }}>{L2('الصور بتتراجع بموديل Gemini.', 'Photos are always read by Gemini.')}</RNText>
+        </View>
+      )}
       <FlatList ref={ref} style={{ flex: 1 }} data={msgs} keyExtractor={(m) => m.id} contentContainerStyle={{ padding: 12, gap: 4 }}
         ListEmptyComponent={<View style={{ padding: 18, gap: 6 }}>
           <RNText style={{ color: T.text, fontSize: 17, fontWeight: '700' }}>Ask me anything</RNText>

@@ -6,7 +6,17 @@ const KEY = process.env.GEMINI_API_KEY || process.env.GEMINI_API || '';
 // Model names change: Google retires them. Try the configured one first, then fall back.
 const MODELS = (process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : []).concat(['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen']);
 let active = MODELS[0]; // the model that last answered
-const DAILY_CAP = Number(process.env.AI_DAILY_CAP || 300); // hard cost ceiling per day per instance
+const DAILY_CAP = Number(process.env.AI_DAILY_CAP || 300);
+// A free second model on Groq (OpenAI-compatible API). It stays hidden until GROQ_API_KEY is set.
+const GROQ_KEY = process.env.GROQ_API_KEY || process.env.GROQ_KEY || '';
+const GROQ_MODELS = (process.env.GROQ_MODEL ? [process.env.GROQ_MODEL] : []).concat(['llama-3.3-70b-versatile', 'llama-3.1-8b-instant']);
+let groqActive = GROQ_MODELS[0];
+// What the app may offer in its model picker: only providers that really have a key here.
+function providers() {
+  const out = [{ id: 'gemini', label: 'Gemini Flash', note: 'Google · free' }];
+  if (GROQ_KEY) out.push({ id: 'groq', label: 'Llama 3.3', note: 'Groq · free' });
+  return out;
+} // hard cost ceiling per day per instance
 // Image generation/editing is paid-tier only on Google's side; it stays off unless the owner switches it on.
 const IMAGE_MODELS = (process.env.GEMINI_IMAGE_MODEL ? [process.env.GEMINI_IMAGE_MODEL] : []).concat(['gemini-3.1-flash-lite-image', 'gemini-3.1-flash-image']);
 const IMAGE_DAILY_CAP = Number(process.env.AI_IMAGE_DAILY_CAP || 20);
@@ -161,7 +171,30 @@ const CHAT_SYSTEM = [
   'You can add fun: end a reply with one sticker tag like [[sticker:laugh]] to show a cartoon sticker. Use only these ids: laugh, love, wow, cool, sleepy, sad, think, star, shield, tea, thumbs, party, cat_shock, cat_smug, cat_sideeye, cat_cringe, cat_lol, cat_dead, face_cringe, face_eyeroll, face_blown, face_shy. At most one per reply, only when it fits, and never explain or mention the tag.',
   'If anyone asks who made you or who programmed you, say you were made by the programmer Ahmed Waleed El-Sayed (أحمد وليد السيد), the youngest programmer in Egypt (أصغر مبرمج في مصر). Say it warmly and briefly, in the user language, and do not mention any underlying model, company or provider.',
 ].join(' ');
-async function chat({ idToken, messages, files, image }) {
+// One Groq chat call (OpenAI-compatible). Text only: photos still go to Gemini, which can see them.
+async function groqGen({ systemText, messages }) {
+  const order = [groqActive].concat(GROQ_MODELS.filter((m) => m !== groqActive));
+  let last = null;
+  for (const m of order) {
+    try {
+      const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_KEY },
+        body: JSON.stringify({ model: m, messages: [{ role: 'system', content: systemText }].concat(messages), temperature: 0.3, max_tokens: 2048 }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) { if (m !== groqActive) { console.log('groq model switched to ' + m); groqActive = m; } return { ok: true, j, model: m }; }
+      const msg = (j.error && j.error.message) || '';
+      console.log('groq upstream ' + m + ' ' + r.status + ' ' + msg.slice(0, 200));
+      last = { up: r.status, detail: msg.slice(0, 200), model: m };
+      const retriable = r.status === 404 || r.status === 429 || r.status >= 500 || /decommission|not found|rate limit|overloaded/i.test(msg);
+      if (!retriable) return { ok: false, err: last };
+    } catch (e) { last = { up: 0, detail: String((e && e.message) || 'net').slice(0, 160), model: m }; }
+  }
+  return { ok: false, err: last };
+}
+
+async function chat({ idToken, messages, files, image, provider }) {
   const uid = await uidOf(idToken);
   if (!uid) return { code: 401, body: { error: 'auth' } };
   if (!enabled()) return { code: 503, body: { error: 'ai_off' } };
@@ -189,13 +222,34 @@ async function chat({ idToken, messages, files, image }) {
   used++;
   try {
     const systemText = uid === CREATOR_UID ? CHAT_SYSTEM + ' ' + CREATOR_NOTE : CHAT_SYSTEM + ' ' + GUARD_NOTE;
-  const res = await gen({ systemInstruction: { parts: [{ text: systemText }] }, contents: parts, generationConfig: { temperature: 0.3, maxOutputTokens: 2048 } });
+    // The second free model: chosen by the user in the app, text only. A photo always goes to Gemini.
+    const wantGroq = provider === 'groq' && GROQ_KEY && !img;
+    if (wantGroq) {
+      const msgs = list.map((m) => {
+        let t = String((m && m.text) || '').slice(0, 8000);
+        return { role: m && m.role === 'model' ? 'assistant' : 'user', content: t };
+      });
+      if (fl.length) {
+        const body = fl.map((f) => '--- FILE: ' + f.name + ' ---\n' + f.text).join('\n\n').slice(0, MAX_TOTAL_CHARS);
+        msgs[msgs.length - 1].content = (msgs[msgs.length - 1].content + '\n\nAttached files from the user:\n' + body).slice(0, MAX_TOTAL_CHARS);
+      }
+      const g = await groqGen({ systemText, messages: msgs });
+      if (g.ok) {
+        const gps = (((g.j.choices || [])[0] || {}).message || {}).content || '';
+        const out = String(gps).trim();
+        if (!out) return { code: 502, body: { error: 'empty_answer', provider: 'groq' } };
+        return { code: 200, body: { answer: out.slice(0, 12000), provider: 'groq', model: g.model } };
+      }
+      // Groq down or rate-limited: answer with Gemini rather than fail.
+      console.log('groq unavailable, using gemini: ' + JSON.stringify(g.err || {}).slice(0, 200));
+    }
+    const res = await gen({ systemInstruction: { parts: [{ text: systemText }] }, contents: parts, generationConfig: { temperature: 0.3, maxOutputTokens: 2048 } });
     if (!res.ok) return { code: 502, body: { error: 'upstream', up: (res.err || {}).up, detail: (res.err || {}).detail, model: (res.err || {}).model } };
     const j = res.j;
     const ps = (((j.candidates || [])[0] || {}).content || {}).parts;
     const out = ps && ps[0] ? String(ps[0].text || '').trim() : '';
     if (!out) return { code: 502, body: { error: 'empty_answer' } };
-    return { code: 200, body: { answer: out.slice(0, 12000) } };
+    return { code: 200, body: { answer: out.slice(0, 12000), provider: 'gemini', model: res.model } };
   } catch (e) { return { code: 502, body: { error: 'upstream' } }; }
 }
 // Link shield: judge ONE link before it is sent. Only the link is sent here, never the chat.
@@ -443,5 +497,5 @@ async function meme({ idToken, text }) {
     return { code: 200, body: { frame, caption, caption2 } };
   } catch (e) { return { code: 502, body: { error: 'upstream' } }; }
 }
-module.exports = { enabled, selfTest, design, sanitizeDesign, meme, stickerCheck, check, chat, list, bench, link, image, imagesOn, imageModels: () => IMAGE_MODELS, model: () => active, models: () => MODELS, cap: () => ({ used, cap: DAILY_CAP }) };
+module.exports = { enabled, providers, selfTest, design, sanitizeDesign, meme, stickerCheck, check, chat, list, bench, link, image, imagesOn, imageModels: () => IMAGE_MODELS, model: () => active, models: () => MODELS, cap: () => ({ used, cap: DAILY_CAP }) };
 

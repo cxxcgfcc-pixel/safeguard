@@ -135,6 +135,11 @@ http.createServer(async (req, res) => {
     try { const body = await readJson(req); const r = await ai.meme(body); res.statusCode = r.code; return res.end(JSON.stringify(r.body)); }
     catch (e) { res.statusCode = 500; return res.end('{"error":"server"}'); }
   }
+  if (pn === '/api/ai/models') {
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.end(JSON.stringify({ models: ai.providers(), default: 'gemini' }));
+  }
   if (pn === '/api/ai/stickercheck') {
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Cache-Control', 'no-store');
