@@ -16,6 +16,17 @@ export const STICKERS = {
   tea: { label: 'تشرب شاي؟', emoji: '🫖' },
   thumbs: { label: 'تحفة', emoji: '👍' },
   party: { label: 'مبروك!', emoji: '🎉' },
+  // reaction batch: our own drawn cat and cartoon faces, the funny-reaction kind of sticker
+  cat_shock: { label: 'إيه ده؟!', emoji: '🙀' },
+  cat_smug: { label: 'أصلي أنا', emoji: '😏' },
+  cat_sideeye: { label: 'بصلي كده؟', emoji: '👀' },
+  cat_cringe: { label: 'يا ساتر', emoji: '😬' },
+  cat_lol: { label: 'مش قادر', emoji: '🤣' },
+  cat_dead: { label: 'خلصت خلاص', emoji: '💀' },
+  face_cringe: { label: 'حاجة تكسف', emoji: '😖' },
+  face_eyeroll: { label: 'فهمت خلاص', emoji: '🙄' },
+  face_blown: { label: 'دماغي باظت', emoji: '🤯' },
+  face_shy: { label: 'بلاش كده', emoji: '😳' },
 };
 export const STICKER_IDS = Object.keys(STICKERS);
 
@@ -135,6 +146,126 @@ const DRAW = {
     </G>
   ),
 };
+
+
+// ---- reaction batch: a cartoon cat (ours) and a few extra faces ----
+const FUR = '#F4A85C';
+const FUR_EDGE = '#C97B2E';
+const CAT_INK = '#3A2410';
+
+function Cat({ children }) {
+  return (
+    <G>
+      <Path d="M30 42 L25 13 L50 31 Z" fill={FUR} stroke={FUR_EDGE} strokeWidth="3.2" strokeLinejoin="round" />
+      <Path d="M90 42 L95 13 L70 31 Z" fill={FUR} stroke={FUR_EDGE} strokeWidth="3.2" strokeLinejoin="round" />
+      <Path d="M31 40 L28 22 L44 33 Z" fill="#F7BFA0" />
+      <Path d="M89 40 L92 22 L76 33 Z" fill="#F7BFA0" />
+      <Ellipse cx="60" cy="64" rx="42" ry="37" fill={FUR} stroke={FUR_EDGE} strokeWidth="3.4" />
+      <Path d="M33 64 L14 60 M33 71 L15 73" stroke={CAT_INK} strokeWidth="2.4" strokeLinecap="round" opacity="0.55" />
+      <Path d="M87 64 L106 60 M87 71 L105 73" stroke={CAT_INK} strokeWidth="2.4" strokeLinecap="round" opacity="0.55" />
+      <Path d="M56 70 q4 5 8 0" stroke={CAT_INK} strokeWidth="2.6" fill="none" strokeLinecap="round" />
+      {children}
+    </G>
+  );
+}
+const catPupils = (dx, dy) => (
+  <G>
+    <Circle cx="46" cy="54" r="10" fill="#FFFFFF" stroke={CAT_INK} strokeWidth="2.4" />
+    <Circle cx="74" cy="54" r="10" fill="#FFFFFF" stroke={CAT_INK} strokeWidth="2.4" />
+    <Circle cx={46 + dx} cy={54 + dy} r="4.2" fill={CAT_INK} />
+    <Circle cx={74 + dx} cy={54 + dy} r="4.2" fill={CAT_INK} />
+  </G>
+);
+const sweat = (
+  <Path d="M100 42 c4 8 7 11 7 14 a7 7 0 0 1 -14 0 c0 -3 3 -6 7 -14z" fill="#4FA8FF" />
+);
+
+Object.assign(DRAW, {
+  cat_shock: (
+    <Cat>
+      {catPupils(0, 0)}
+      <Ellipse cx="60" cy="86" rx="9" ry="11" fill="#7A2B12" />
+      <Path d="M42 30 q6 -8 12 -2" stroke={CAT_INK} strokeWidth="2.6" fill="none" strokeLinecap="round" />
+      <Path d="M78 28 q6 -6 12 2" stroke={CAT_INK} strokeWidth="2.6" fill="none" strokeLinecap="round" />
+    </Cat>
+  ),
+  cat_smug: (
+    <Cat>
+      <Path d="M36 54 q10 -9 20 0" stroke={CAT_INK} strokeWidth="4.2" fill="none" strokeLinecap="round" />
+      <Path d="M66 54 q10 -9 20 0" stroke={CAT_INK} strokeWidth="4.2" fill="none" strokeLinecap="round" />
+      <Path d="M44 84 q18 10 32 -6" stroke={CAT_INK} strokeWidth="4.2" fill="none" strokeLinecap="round" />
+      <Circle cx="92" cy="78" r="5" fill="#F58EA8" opacity="0.6" />
+    </Cat>
+  ),
+  cat_sideeye: (
+    <Cat>
+      {catPupils(6, -1)}
+      <Path d="M46 84 q14 4 26 -2" stroke={CAT_INK} strokeWidth="4" fill="none" strokeLinecap="round" />
+    </Cat>
+  ),
+  cat_cringe: (
+    <Cat>
+      <Path d="M36 56 l20 6 l-20 6" stroke={CAT_INK} strokeWidth="3.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M84 56 l-20 6 l20 6" stroke={CAT_INK} strokeWidth="3.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M44 82 q6 6 12 0 q6 6 12 0 q6 6 10 -1" stroke={CAT_INK} strokeWidth="3.4" fill="none" strokeLinecap="round" />
+      {sweat}
+    </Cat>
+  ),
+  cat_lol: (
+    <Cat>
+      <Path d="M36 56 q10 -10 20 0" stroke={CAT_INK} strokeWidth="4.2" fill="none" strokeLinecap="round" />
+      <Path d="M64 56 q10 -10 20 0" stroke={CAT_INK} strokeWidth="4.2" fill="none" strokeLinecap="round" />
+      <Path d="M40 78 q20 22 40 0 q-20 10 -40 0" fill="#7A2B12" />
+      <Path d="M48 88 q12 8 24 0" fill="#F58EA8" />
+      <Path d="M30 62 c-6 6 -8 12 -4 15 c4 3 8 -4 4 -15z" fill="#4FA8FF" />
+      <Path d="M90 62 c6 6 8 12 4 15 c-4 3 -8 -4 -4 -15z" fill="#4FA8FF" />
+    </Cat>
+  ),
+  cat_dead: (
+    <Cat>
+      <Path d="M38 46 l16 16 M54 46 l-16 16" stroke={CAT_INK} strokeWidth="3.6" strokeLinecap="round" />
+      <Path d="M66 46 l16 16 M82 46 l-16 16" stroke={CAT_INK} strokeWidth="3.6" strokeLinecap="round" />
+      <Path d="M44 86 h32" stroke={CAT_INK} strokeWidth="4" strokeLinecap="round" />
+      {sweat}
+    </Cat>
+  ),
+  face_cringe: (
+    <Face>
+      <Path d="M36 54 l20 6 l-20 6" stroke={INK} strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M84 54 l-20 6 l20 6" stroke={INK} strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <Rect x="44" y="78" width="32" height="12" rx="4" fill="#FFFFFF" stroke={INK} strokeWidth="3" />
+      <Path d="M52 78 v12 M60 78 v12 M68 78 v12" stroke={INK} strokeWidth="2" />
+      <Path d="M98 40 c4 8 7 11 7 14 a7 7 0 0 1 -14 0 c0 -3 3 -6 7 -14z" fill="#4FA8FF" />
+    </Face>
+  ),
+  face_eyeroll: (
+    <Face>
+      <Circle cx="47" cy="54" r="10" fill="#FFFFFF" stroke={INK} strokeWidth="2.4" />
+      <Circle cx="73" cy="54" r="10" fill="#FFFFFF" stroke={INK} strokeWidth="2.4" />
+      <Circle cx="47" cy="49" r="4" fill={INK} />
+      <Circle cx="73" cy="49" r="4" fill={INK} />
+      <Path d="M44 84 h32" stroke={INK} strokeWidth="4" strokeLinecap="round" />
+    </Face>
+  ),
+  face_blown: (
+    <Face>
+      <Circle cx="47" cy="54" r="11" fill="#FFFFFF" stroke={INK} strokeWidth="2.6" />
+      <Circle cx="73" cy="54" r="11" fill="#FFFFFF" stroke={INK} strokeWidth="2.6" />
+      <Circle cx="47" cy="54" r="4.4" fill={INK} />
+      <Circle cx="73" cy="54" r="4.4" fill={INK} />
+      <Ellipse cx="60" cy="82" rx="13" ry="10" fill="#7A2B12" />
+      <Path d="M14 40 l-8 -6 M106 40 l8 -6 M20 62 l-10 2 M100 62 l10 2" stroke="#FFB020" strokeWidth="4" strokeLinecap="round" />
+    </Face>
+  ),
+  face_shy: (
+    <Face>
+      {eyesOpen}
+      <Circle cx="36" cy="74" r="8" fill="#F58EA8" opacity="0.65" />
+      <Circle cx="84" cy="74" r="8" fill="#F58EA8" opacity="0.65" />
+      <Path d="M50 84 q10 6 20 0" stroke={INK} strokeWidth="4" fill="none" strokeLinecap="round" />
+    </Face>
+  ),
+});
 
 export function Sticker({ id, size = 104 }) {
   const art = DRAW[id] || DRAW.laugh;
