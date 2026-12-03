@@ -575,7 +575,7 @@ function Fab({ onPress, icon = 'plus' }) {
   useEffect(() => { Animated.spring(a, { toValue: 1, friction: 5, tension: 90, useNativeDriver: true }).start(); }, []);
   return (
     <Animated.View style={{ position: 'absolute', right: 18, bottom: 84, transform: [{ scale: a }] }}>
-      <Pressable onPress={onPress} style={({ pressed }) => ({ width: WEB ? 58 : 56, height: WEB ? 58 : 56, borderRadius: 20, backgroundColor: T.fab, ...(WEB ? { backgroundImage: GR(), boxShadow: '0 14px 34px rgba(108,123,255,.5)' } : null), alignItems: 'center', justifyContent: 'center', elevation: 6, transform: [{ scale: pressed ? 0.9 : 1 }] })}>
+      <Pressable onPress={onPress} style={({ pressed }) => ({ width: WEB ? 58 : 56, height: WEB ? 58 : 56, borderRadius: 20, backgroundColor: T.fab, ...(WEB ? { animationName: 'sgFloat', animationDuration: '3.2s', animationIterationCount: 'infinite', animationTimingFunction: 'ease-in-out', backgroundImage: GR(), boxShadow: '0 14px 34px rgba(108,123,255,.5)' } : null), alignItems: 'center', justifyContent: 'center', elevation: 6, transform: [{ scale: pressed ? 0.9 : 1 }] })}>
         <Icon name={icon} size={26} color="#fff" sw={2.4} />
       </Pressable>
     </Animated.View>
@@ -1612,6 +1612,7 @@ const GR = () => (WEB && T.tint === 'light' ? NAVY : GRAD);
 if (WEB && typeof document !== 'undefined' && !document.getElementById('sg-skin')) {
   const st = document.createElement('style'); st.id = 'sg-skin';
   st.textContent = '@keyframes sgUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}@keyframes sgPop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}@keyframes sgPulse{0%,100%{transform:scale(1);box-shadow:0 20px 50px rgba(108,123,255,.45)}50%{transform:scale(1.06);box-shadow:0 20px 70px rgba(39,211,181,.55)}}@keyframes sgSlide{0%{transform:translateX(-100%)}100%{transform:translateX(350%)}}@keyframes sgRad{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.15);opacity:0}}@keyframes sgGlow{0%,100%{opacity:.75}50%{opacity:1}}@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}*{-webkit-tap-highlight-color:transparent}body{-webkit-font-smoothing:antialiased;font-family:Inter,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}';
+  st.textContent += '@keyframes sgFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}@keyframes sgRow{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}[role=button]:hover{filter:brightness(1.03)}';
   st.textContent += '[role=button],[tabindex="0"]{transition:transform .15s cubic-bezier(.22,.9,.3,1),opacity .2s,filter .2s}[role=button]:active{transform:scale(.96)}@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}';
   document.head.appendChild(st);
 }
@@ -1631,6 +1632,7 @@ const webSkin = (T, o) => {
   const out = { ...o,
     root: { ...o.root, backgroundImage: dark ? 'radial-gradient(420px 300px at 85% -5%,rgba(108,123,255,.26),transparent 70%),radial-gradient(380px 300px at -10% 105%,rgba(39,211,181,.16),transparent 70%)' : 'radial-gradient(420px 300px at 85% -5%,rgba(108,123,255,.16),transparent 70%),radial-gradient(380px 300px at -10% 105%,rgba(39,211,181,.12),transparent 70%)' },
     glass: { ...o.glass, borderRadius: 22, borderWidth: 1, borderColor: T.border2, animationName: 'sgUp', animationDuration: '.5s', animationFillMode: 'both', animationTimingFunction: 'cubic-bezier(.22,.9,.3,1)' },
+    page: { ...o.page, animationName: 'sgUp', animationDuration: '.4s', animationFillMode: 'both', animationTimingFunction: 'cubic-bezier(.22,.9,.3,1)' },
     h1: { ...o.h1, color: T.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.6 },
     h2: { ...o.h2, fontWeight: '700' },
     btn: { ...o.btn, borderRadius: 16, backgroundImage: GRAD, boxShadow: '0 10px 26px rgba(108,123,255,.35)', transitionDuration: '.15s' },
