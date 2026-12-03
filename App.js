@@ -24,6 +24,7 @@ Object.assign(AR, {"Family": "العيلة", "Sign in from the Chat tab to manag
 Object.assign(AR, {"Today": "اليوم", "Yesterday": "أمس", "Reply": "رد", "Copy": "نسخ", "Delete for everyone": "حذف للجميع", "This message was deleted": "تم حذف هذه الرسالة", "Copied": "تم النسخ"});
 Object.assign(AR, {"No internet connection": "مفيش اتصال بالإنترنت", "No messages yet. Say hi 👋": "مفيش رسائل لسه. ابدأ بالسلام 👋", "No chat matches your search.": "مفيش محادثة مطابقة لبحثك.", "Send later": "ابعت بعدين", "Code, files and safety checks": "كود وملفات وفحص الأمان", "Ask me anything": "اسألني أي حاجة", "Code, files, or a message that looked strange. Send a .txt, .html, .json or a whole .zip and I read what is inside.": "كود، ملفات، أو رسالة شكلها غريب. ابعت ملف .txt أو .html أو .json أو .zip وأنا أقرأ اللي جواه.", "The AI is not switched on yet. It needs a free key on the server.": "الذكاء الاصطناعي لسه مش متشغل. محتاج مفتاح مجاني على السيرفر.", "SafeGuard AI is writing…": "SafeGuard AI بيكتب…"});
 Object.assign(AR, {"Make a picture": "اعمل صورة", "New picture": "صورة جديدة", "Edit a photo": "عدّل صورة", "Remove something": "شيل حاجة من الصورة", "Choose photo": "اختار صورة", "Describe it": "اكتب المطلوب", "Create": "اعملها", "Picture making is not switched on yet.": "صناعة الصور لسه مش متشغلة.", "Pick a photo first.": "اختار صورة الأول.", "Allow photos to use this.": "اسمح بالوصول للصور عشان تستخدمها.", "Photo up to 8 MB.": "الصورة لحد 8 ميجا.", "Here is your picture.": "دي الصورة بتاعتك.", "Making the picture…": "بجهز الصورة…", "Could not make that image. Try again.": "مقدرتش أعمل الصورة. جرب تاني.", "That request is not allowed.": "الطلب ده مش مسموح."});
+Object.assign(AR, {"This link looks unsafe": "اللينك ده شكله خطر", "Don't send": "متبعتوش", "Send anyway": "ابعت على أي حال", "Do not send it if you are not sure.": "لو مش متأكد، متبعتهوش."});
 let LANG = 'en';
 const tr = (x) => { if (LANG !== 'ar' || typeof x !== 'string') return x; const t = x.trim(); const v = AR[t]; return v ? x.replace(t, v) : x; };
 const Text = ({ children, ...p }) => <RNText {...p}>{React.Children.map(children, (e) => (typeof e === 'string' ? tr(e) : e))}</RNText>;
@@ -1700,7 +1701,7 @@ function AiRoom({ me, onBack }) {
       )}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6, paddingBottom: 10 }}>
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: T.bubbleIn, borderRadius: WEB ? 22 : 26, paddingHorizontal: 8, minHeight: 46 }}>
-          <TextInput style={[s.input, { flex: 1, minWidth: 0 }, WEB && { outlineStyle: 'none', outlineWidth: 0, backgroundColor: 'transparent', borderWidth: 0 }]} value={text} onChangeText={setText} placeholder={tr('Ask ' + AI_NAME)} placeholderTextColor={T.ph} onSubmitEditing={send} />
+          <TextInput style={[s.input, { flex: 1, minWidth: 0 }, WEB && { outlineStyle: 'none', outlineWidth: 0, backgroundColor: 'transparent', borderWidth: 0 }]} value={text} onChangeText={setText} placeholder={tr('Ask ' + AI_NAME)} placeholderTextColor={T.ph} onSubmitEditing={() => send()} />
           {!!imgOn && <Pressable onPress={() => { setImgSheet((v) => !v); setNote(''); }} style={{ padding: 8 }}><RNText style={{ fontSize: 18 }}>🖼️</RNText></Pressable>}
           <Pressable onPress={addFiles} style={{ padding: 8 }}><Icon name="clip" size={21} color={T.sub} sw={2} /></Pressable>
         </View>
@@ -1720,6 +1721,8 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
   const [draftReady, setDraftReady] = useState(false);
   const draftKey = 'sg_draft_' + chat.id;
   const [warn, setWarn] = useState('');
+  const [linkWarn, setLinkWarn] = useState(null);
+  const linkCache = useRef({});
   const [profView, setProfView] = useState(null);
   const swipe = useRef(null);
   const [status, setStatus] = useState('active');
@@ -1813,10 +1816,23 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
   const push = async (m, preview) => {
     try { await ChatStore.sendMessage(chat.id, me, m, preview, chat.kind); } catch (e) { setWarn('Not sent. Check the internet.'); }
   };
-  const send = () => {
+  const send = async (force) => {
     const v = text.trim();
     if (!v) return;
     if (containsProfanity(v)) { setWarn('Not sent: bad language is not allowed here.'); return; }
+    // Link shield: only the link itself leaves the phone, never the message.
+    const u = (v.match(/https?:\/\/[^\s]+/i) || [])[0];
+    if (u && force !== true) {
+      let res = linkCache.current[u];
+      if (!res) {
+        try {
+          const idToken = await ChatStore.getIdToken();
+          const r = await fetch('/api/ai/link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, url: u }) });
+          if (r.ok) { res = await r.json(); linkCache.current[u] = res; }
+        } catch (e) { res = null; }
+      }
+      if (res && res.risk && res.risk !== 'safe') { setLinkWarn({ url: u, why: res.why || '', risk: res.risk }); return; }
+    }
     setWarn(''); setText('');
     push({ text: v, ...(reply ? { replyTo: reply } : {}) }, v.slice(0, 60));
     setReply(null); setEmoji(false);
@@ -1881,6 +1897,25 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       {...(WEB ? { onTouchStart: (e) => { const t = e.nativeEvent.touches && e.nativeEvent.touches[0]; swipe.current = t ? { x: t.pageX, y: t.pageY, t: Date.now() } : null; }, onTouchEnd: (e) => { const st = swipe.current; swipe.current = null; const t = e.nativeEvent.changedTouches && e.nativeEvent.changedTouches[0]; if (!st || !t || profView || sheet) return; const dx = t.pageX - st.x; const dy = t.pageY - st.y; if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2 && Date.now() - st.t < 700 && (dx < 0 || st.x < 28)) onBack(); } } : null)}>
       <ProfileView profile={profView} onClose={() => setProfView(null)} />
+      {!!linkWarn && (
+        <Portal>
+          <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,.45)', alignItems: 'center', justifyContent: 'center', padding: 20, zIndex: 60 }}>
+            <View style={{ width: '100%', maxWidth: 420, backgroundColor: T.glass, borderRadius: 18, borderWidth: 1, borderColor: T.border2, padding: 18, gap: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <RNText style={{ fontSize: 20 }}>{linkWarn.risk === 'danger' ? '\u26d4' : '\u26a0\ufe0f'}</RNText>
+                <Text style={{ color: T.text, fontSize: 17, fontWeight: '700' }}>{tr('This link looks unsafe')}</Text>
+              </View>
+              <RNText style={{ color: T.sub, fontSize: 13 }} numberOfLines={2}>{linkWarn.url}</RNText>
+              {!!linkWarn.why && <Text style={{ color: T.text, fontSize: 14 }}>{linkWarn.why}</Text>}
+              <Text style={{ color: T.sub, fontSize: 13 }}>{tr('Do not send it if you are not sure.')}</Text>
+              <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end', marginTop: 4 }}>
+                <Btn small kind="ghost" title={tr("Don't send")} onPress={() => setLinkWarn(null)} />
+                <Btn small title={tr('Send anyway')} onPress={() => { setLinkWarn(null); send(true); }} />
+              </View>
+            </View>
+          </View>
+        </Portal>
+      )}
       <Animated.View style={{ flex: 1, backgroundColor: T.wall, ...(WEB ? wallStyle : null), opacity: enter, transform: [{ translateX: enter.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }] }}>
         <View style={{ backgroundColor: WEB ? 'transparent' : T.head, paddingTop: SAFE_TOP + (WEB ? 14 : 8), paddingBottom: 8, paddingHorizontal: WEB ? 16 : 8, flexDirection: 'row', alignItems: 'center', gap: WEB ? 12 : 8 }}>
           {WEB ? <Pressable onPress={onBack} style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: T.glass, borderWidth: 1, borderColor: T.border2, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={22} color={T.text} /></Pressable> : <Pressable onPress={onBack} style={{ padding: 6 }}><Icon name="back" size={24} color={T.headText} /></Pressable>}
@@ -1935,7 +1970,7 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6, paddingBottom: 10 }}>
               <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: T.bubbleIn, borderRadius: WEB ? 22 : 26, paddingHorizontal: 8, minHeight: 46 }}>
                 <Pressable onPress={() => setEmoji((v) => !v)} style={{ padding: 6 }}><RNText style={{ fontSize: 22 }}>{emoji ? '⌨️' : '😊'}</RNText></Pressable>
-                <TextInput style={[s.input, { flex: 1, minWidth: 0 }, WEB && { outlineStyle: 'none', outlineWidth: 0, backgroundColor: 'transparent', borderWidth: 0 }]} value={text} onChangeText={setText} placeholder={tr('Message')} placeholderTextColor={T.ph} onSubmitEditing={send} />
+                <TextInput style={[s.input, { flex: 1, minWidth: 0 }, WEB && { outlineStyle: 'none', outlineWidth: 0, backgroundColor: 'transparent', borderWidth: 0 }]} value={text} onChangeText={setText} placeholder={tr('Message')} placeholderTextColor={T.ph} onSubmitEditing={() => send()} />
                 {WEB && rec > 0 && <RNText style={{ color: '#FF5D7A', fontSize: 13, marginRight: 6, fontWeight: '700' }}>● {rec - 1}s</RNText>}
                 <Pressable onPress={attach} style={{ padding: 8 }}><Icon name="clip" size={21} color={T.sub} sw={2} /></Pressable>
               </View>

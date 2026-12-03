@@ -133,6 +133,37 @@ async function chat({ idToken, messages, files }) {
     return { code: 200, body: { answer: out.slice(0, 12000) } };
   } catch (e) { return { code: 502, body: { error: 'upstream' } }; }
 }
+// Link shield: judge ONE link before it is sent. Only the link is sent here, never the chat.
+const LINK_SYSTEM = [
+  'You judge one web link for a family safety chat app in Egypt used by a parent and a child.',
+  'You see only the link, never the conversation. Decide whether opening it is safe for a child.',
+  'danger = phishing, fake login page, prize or money scam, adult content, gambling, malware, pretending to be a bank or a big brand, or asking for codes or card details.',
+  'warn = shortened or lookalike link, strange ending, a file download, or a site you cannot judge.',
+  'safe = an ordinary well known site such as a school, wikipedia, google, youtube or a government page.',
+  'Answer ONLY with JSON: {"risk":"safe|warn|danger","why":"at most 12 words, in the language of the link text if it is Arabic, otherwise English"}.',
+].join(' ');
+async function link({ idToken, url }) {
+  const uid = await uidOf(idToken);
+  if (!uid) return { code: 401, body: { error: 'auth' } };
+  if (!enabled()) return { code: 503, body: { error: 'ai_off' } };
+  const raw = String(url || '').trim().slice(0, 600);
+  let host = '';
+  try { const u = new URL(raw); if (!/^https?:$/.test(u.protocol)) throw new Error('scheme'); host = u.hostname; } catch (e) { return { code: 400, body: { error: 'bad_url' } }; }
+  if (!host || host.length < 3) return { code: 400, body: { error: 'bad_url' } };
+  if (!underCap()) return { code: 429, body: { error: 'limit' } };
+  used++;
+  const res = await gen({
+    systemInstruction: { parts: [{ text: LINK_SYSTEM }] },
+    contents: [{ role: 'user', parts: [{ text: raw }] }],
+    generationConfig: { temperature: 0, maxOutputTokens: 120, responseMimeType: 'application/json' },
+  });
+  if (!res.ok) return { code: 502, body: { error: 'upstream', up: (res.err || {}).up, detail: (res.err || {}).detail } };
+  const out = (((res.j.candidates || [])[0] || {}).content || {}).parts;
+  const txt = out && out[0] ? String(out[0].text || '') : '';
+  let risk = 'warn', why = '';
+  try { const p = JSON.parse(txt); if (p && ['safe', 'warn', 'danger'].indexOf(p.risk) > -1) risk = p.risk; why = String((p && p.why) || '').slice(0, 160); } catch (e) { /* keep warn */ }
+  return { code: 200, body: { risk, why, host } };
+}
 // Image generation and editing. Same key, but Google serves image models on the paid tier only.
 const IMG_SYSTEM = [
   'You make and edit pictures for a family safety chat app used by a parent and a child in Egypt.',
@@ -218,5 +249,5 @@ async function bench({ idToken, model, text }) {
     return { code: 200, body: { model: m, ok: r.ok, up: r.status, ms, chars: out.length, text: out, detail: r.ok ? '' : msg.slice(0, 160) } };
   } catch (e) { return { code: 200, body: { model: m, ok: false, up: 0, ms: Date.now() - t0, detail: String((e && e.message) || 'net').slice(0, 120) } }; }
 }
-module.exports = { enabled, check, chat, list, bench, image, imagesOn, imageModels: () => IMAGE_MODELS, model: () => active, models: () => MODELS, cap: () => ({ used, cap: DAILY_CAP }) };
+module.exports = { enabled, check, chat, list, bench, link, image, imagesOn, imageModels: () => IMAGE_MODELS, model: () => active, models: () => MODELS, cap: () => ({ used, cap: DAILY_CAP }) };
 
