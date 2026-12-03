@@ -163,7 +163,7 @@ function ChildSync() {
   useEffect(() => (Platform.OS === 'web' || !SG.available ? undefined : Sync.watchChild()), []);
   return null;
 }
-export default function Root() { return <>{Platform.OS === 'web' ? <MessageNotifier /> : null}<ChildSync /><Toast /><ProfileHost />{Platform.OS === 'web' ? <WebApp /> : <NativeWebApp />}</>; }
+export default function Root() { return <DesignHost>{() => <>{Platform.OS === 'web' ? <MessageNotifier /> : null}<ChildSync /><Toast /><ProfileHost />{Platform.OS === 'web' ? <WebApp /> : <NativeWebApp />}</>}</DesignHost>; }
 
 function WebApp() {
   const [tab, setTab] = useState('home');
@@ -209,7 +209,7 @@ function WebApp() {
     <Shell theme={theme} onToggleTheme={toggleTheme} lang={lang} onToggleLang={toggleLang} hideTools={inRoom && tab === 'chat'}>
       <View style={{ flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
         <View style={{ flex: 1 }}>
-          {tab === 'home' && <ScrollView contentContainerStyle={s.page}><Text style={s.h1}>SafeGuard</Text><HomeStats /><HomeCards onGo={setTab} /></ScrollView>}
+          {tab === 'home' && <ScrollView contentContainerStyle={s.page}><Text style={s.h1}>{brand()}</Text><HomeStats /><HomeCards onGo={setTab} /></ScrollView>}
           {tab === 'settings' && <SettingsScreen theme={theme} onToggleTheme={toggleTheme} lang={lang} onToggleLang={toggleLang} />}
           {tab === 'chat' && <Chat key={chatKey} needParent={needParent} onRoom={setInRoom} sec={csec} onHome={() => setTab('home')} />}
           {tab === 'family' && <Family onGo={setTab} />}
@@ -782,7 +782,7 @@ function Home({ info, parent, needParent, onLock, top }) {
   return (
     <ScrollView contentContainerStyle={s.page}>
       <View style={s.rowBetween}>
-        <Text style={s.h1}>SafeGuard</Text>
+        <Text style={s.h1}>{brand()}</Text>
         <Btn small kind="ghost" title={parent ? 'Lock now' : 'Parent'} onPress={() => (parent ? onLock() : needParent(() => {}))} />
       </View>
       {top}
@@ -1616,6 +1616,32 @@ function AiRoom({ me, onBack }) {
     setMsgs(next); setText(''); setFiles([]); setPhoto(null); setBusy(true);
     try {
       const idToken = await ChatStore.getIdToken();
+      // undo: put the look back the way it was before the last change
+      if (!attached.length && !shot && /^(رجّع|ارجع|undo|revert)$/i.test(v)) {
+        let back = null;
+        try { back = await ChatStore.undoDesign(me.uid); } catch (e) { back = null; }
+        setMsgs((cur) => cur.concat([{ id: 'a' + Date.now(), role: 'model', text: back ? L2('تم، رجّعت الشكل اللي قبله.', 'Done, the look is back to how it was.') : L2('مفيش تغيير أرجع منه.', 'There is no change to undo.'), at: Date.now() }]));
+        setBusy(false);
+        return;
+      }
+      // a design request: the server decides, and only the owner's verified uid may change anything
+      if (!attached.length && !shot && /(خلي|خلّي|غيّر|غير|لون|ألوان|خط|خلفية|شكل|ديزاين|design|theme|colour|color|background|font)/i.test(v)) {
+        const dr = await fetch('/api/ai/design', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, text: v }) });
+        const dj = await dr.json().catch(() => ({}));
+        if (dr.status === 403) {
+          setMsgs((cur) => cur.concat([{ id: 'a' + Date.now(), role: 'model', text: L2('الوصول مرفوض، ده مش مسموح.', 'Access denied, that is not allowed.'), at: Date.now() }]));
+          setBusy(false);
+          return;
+        }
+        if (dj && dj.design && dj.patch) {
+          let saved = false;
+          try { await ChatStore.saveDesign(me.uid, dj.patch); saved = true; } catch (e) { saved = false; }
+          const said = saved ? (dj.said || L2('تم. لو مش عاجبك اكتب «رجّع».', 'Done. Type رجّع to undo.')) : L2('مقدرتش أحفظ التغيير. جرب تاني.', 'Could not save that change. Try again.');
+          setMsgs((cur) => cur.concat([{ id: 'a' + Date.now(), role: 'model', text: said, at: Date.now() }]));
+          setBusy(false);
+          return;
+        }
+      }
       const r = await fetch('/api/ai/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, messages: next.slice(-20).map((m) => ({ role: m.role, text: m.text })), files: attached, image: shot || '' }) });
       const j = await r.json().catch(() => ({}));
       if (r.status === 503) setNote('The AI is not switched on yet. It needs a free key on the server.');
@@ -1682,10 +1708,10 @@ function AiRoom({ me, onBack }) {
       <View style={{ backgroundColor: WEB ? 'transparent' : T.head, paddingTop: SAFE_TOP + (WEB ? 14 : 8), paddingBottom: 8, paddingHorizontal: WEB ? 16 : 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         {WEB ? <Pressable onPress={onBack} style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: T.glass, borderWidth: 1, borderColor: T.border2, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={22} color={T.text} /></Pressable>
           : <Pressable onPress={onBack} style={{ padding: 6 }}><Icon name="back" size={24} color={T.headText} /></Pressable>}
-        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: T.fab, alignItems: 'center', justifyContent: 'center', ...(WEB ? { backgroundImage: GR() } : null) }}><RNText style={{ fontSize: 20 }}>✨</RNText></View>
+        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: T.fab, alignItems: 'center', justifyContent: 'center', ...(WEB ? { backgroundImage: GR() } : null) }}><RNText style={{ fontSize: 20 }}>{aiEmoji()}</RNText></View>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <RNText style={{ color: T.headText, fontSize: 17, fontWeight: '600' }}>{AI_NAME}</RNText>
+            <RNText style={{ color: T.headText, fontSize: 17, fontWeight: '600' }}>{aiName()}</RNText>
             <Verified />
           </View>
           <RNText style={{ color: T.headText, opacity: 0.7, fontSize: 12 }}>Family helper, safety checks and files</RNText>
@@ -2522,3 +2548,60 @@ const PAL = WEB ? WEBPAL : NATPAL;
 const STYLES = { dark: mk(PAL.dark), light: mk(PAL.light) };
 let T = PAL.dark;
 let s = STYLES.dark;
+
+// ---------- owner design config ----------
+// The AI may only change look and words, and the server checks every value first.
+// Anything missing or invalid falls back to the built-in look, so the app cannot break from this.
+const BASE_PAL = { dark: JSON.parse(JSON.stringify(PAL.dark)), light: JSON.parse(JSON.stringify(PAL.light)) };
+let DESIGN = {};
+const WALLS = {
+  sunset: ['#FF9A8B', '#FF6A88', '#FF99AC'],
+  mint: ['#D9F3E4', '#C1EADB', '#E8FBF3'],
+  midnight: ['#0B1020', '#131A38', '#0B1020'],
+  peach: ['#FFE7D6', '#FFD1B3', '#FFF1E6'],
+  sky: ['#DCEBFF', '#C7DFFF', '#EAF3FF'],
+};
+const HEX = (v) => /^#[0-9a-f]{6}$/i.test(String(v || ''));
+function applyDesign(ov) {
+  DESIGN = ov && typeof ov === 'object' ? ov : {};
+  const d = DESIGN;
+  ['dark', 'light'].forEach((mode) => {
+    const base = BASE_PAL[mode];
+    const p = { ...base, grad: base.grad.slice() };
+    if (HEX(d.accent)) { p.accent = d.accent; p.fab = d.accent; p.ringOn = d.accent; p.wa = d.accent; p.waChipText = d.accent; }
+    if (HEX(d.accent2)) p.accent2 = d.accent2;
+    if (HEX(d.bubbleOut)) p.bOutBg = d.bubbleOut;
+    if (HEX(d.bubbleIn)) p.bubbleIn = d.bubbleIn;
+    if (HEX(d.bg)) { p.bg = d.bg; p.wall = d.bg; p.grad = [d.bg, d.bg, d.bg]; }
+    if (d.wallpaper && WALLS[d.wallpaper]) { p.bg = WALLS[d.wallpaper][0]; p.wall = WALLS[d.wallpaper][0]; p.grad = WALLS[d.wallpaper].slice(); }
+    PAL[mode] = p;
+    let built = mk(p);
+    const rf = Number(d.radiusFactor);
+    if (rf > 0 && Math.abs(rf - 1) > 0.001) {
+      const out = {};
+      Object.keys(built).forEach((k) => {
+        const v = built[k];
+        out[k] = v && typeof v === 'object' && typeof v.borderRadius === 'number'
+          ? { ...v, borderRadius: Math.max(0, Math.min(40, Math.round(v.borderRadius * rf))) }
+          : v;
+      });
+      built = out;
+    }
+    STYLES[mode] = built;
+  });
+}
+const brand = () => (DESIGN.title ? String(DESIGN.title) : 'SafeGuard');
+const aiName = () => (DESIGN.aiName ? String(DESIGN.aiName) : 'SafeGuard AI');
+const aiEmoji = () => (DESIGN.aiEmoji ? String(DESIGN.aiEmoji) : '\u2728');
+const L2 = (ar, en) => (LANG === 'ar' ? ar : en);
+
+// Loads the owner design config once, then keeps it in step with Firestore.
+function DesignHost({ children }) {
+  const [, setV] = useState(0);
+  useEffect(() => {
+    let un = null;
+    try { un = ChatStore.listenDesign((d) => { applyDesign(d || {}); if (typeof document !== 'undefined' && DESIGN.title) document.title = DESIGN.title; setV((x) => x + 1); }); } catch (e) { /* keep the built-in look */ }
+    return () => { if (un) un(); };
+  }, []);
+  return children();
+}

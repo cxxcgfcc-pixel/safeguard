@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import { initializeAuth, getAuth, getReactNativePersistence, createUserWithEmailAndPassword, signInWithEmailAndPassword,
   signOut as fbSignOut, onAuthStateChanged, deleteUser, reauthenticateWithCredential, EmailAuthProvider, updatePassword } from 'firebase/auth';
 import { initializeFirestore, collection, doc, getDoc, setDoc, updateDoc, addDoc, query, where, orderBy, limitToLast,
-  onSnapshot, serverTimestamp, writeBatch, limit, deleteField } from 'firebase/firestore';
+  onSnapshot, serverTimestamp, writeBatch, limit, deleteField, getDocs } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import config from './firebaseConfig.json';
 
@@ -198,6 +198,41 @@ export function watchIncoming(uid, onMsg) {
 }
 
 // ---- family controls: parent writes controls/{child}; child device reads them and reports back
+// ---------- Design config (owner only) ----------
+// The server checks the verified uid and validates every value before the app writes here.
+// Rules let only the owner write these two places; everyone signed in may read the look.
+const DESIGN_KEYS = ['accent', 'accent2', 'bubbleOut', 'bubbleIn', 'bg', 'radiusFactor', 'wallpaper', 'mode', 'title', 'aiName', 'aiEmoji'];
+const designValues = (d) => {
+  const o = {};
+  DESIGN_KEYS.forEach((k) => { if (d && d[k] !== undefined && d[k] !== null) o[k] = d[k]; });
+  return o;
+};
+export const listenDesign = (cb) => onSnapshot(doc(db, 'design', 'main'), (sn) => cb(sn.exists() ? sn.data() : null), () => {});
+export async function saveDesign(uid, patch) {
+  const ref = doc(db, 'design', 'main');
+  const cur = await getDoc(ref);
+  const data = cur.exists() ? cur.data() : {};
+  const prev = designValues(data);
+  const history = (Array.isArray(data.history) ? data.history : []).slice(-19).concat([{ at: Date.now(), by: uid, prev }]);
+  await setDoc(ref, { ...patch, history, updatedAt: serverTimestamp(), updatedBy: uid }, { merge: true });
+  try { await addDoc(collection(db, 'design_log'), { at: serverTimestamp(), by: uid, patch, prev }); } catch (e) { /* the look still changed */ }
+  return patch;
+}
+export async function undoDesign(uid) {
+  const ref = doc(db, 'design', 'main');
+  const cur = await getDoc(ref);
+  if (!cur.exists()) return null;
+  const data = cur.data();
+  const history = (Array.isArray(data.history) ? data.history : []).slice();
+  if (!history.length) return null;
+  const last = history.pop();
+  const restored = last && last.prev ? last.prev : {};
+  const clear = {};
+  DESIGN_KEYS.forEach((k) => { clear[k] = deleteField(); });
+  await setDoc(ref, { ...clear, ...restored, history, updatedAt: serverTimestamp(), updatedBy: uid }, { merge: true });
+  try { await addDoc(collection(db, 'design_log'), { at: serverTimestamp(), by: uid, undo: true, patch: restored }); } catch (e) { /* ignore */ }
+  return restored;
+}
 export const saveControls = (childUid, patch) =>
   setDoc(doc(db, 'controls', childUid), { ...patch, updatedAt: serverTimestamp() }, { mergeFields: [...Object.keys(patch), 'updatedAt'] });
 export const listenControls = (uid, cb) => onSnapshot(doc(db, 'controls', uid), (s) => cb(s.exists() ? s.data() : null), () => {});

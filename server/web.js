@@ -120,6 +120,13 @@ http.createServer(async (req, res) => {
     try { const body = await readJson(req, BIG_BODY); if (body.__too_big) { res.statusCode = 413; return res.end('{"error":"too_big"}'); } const r = await ai.chat(body); res.statusCode = r.code; return res.end(JSON.stringify(r.body)); }
     catch (e) { res.statusCode = 500; return res.end('{"error":"server"}'); }
   }
+  if (pn === '/api/ai/design') {
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.method !== 'POST') { res.statusCode = 405; return res.end('{"error":"method"}'); }
+    try { const body = await readJson(req); const r = await ai.design(body); res.statusCode = r.code; return res.end(JSON.stringify(r.body)); }
+    catch (e) { res.statusCode = 500; return res.end('{"error":"server"}'); }
+  }
   if (pn === '/api/ai/check') {
     res.setHeader('Content-Type', 'application/json');
     if (req.method !== 'POST') { res.statusCode = 405; return res.end('{"error":"method"}'); }

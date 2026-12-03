@@ -282,5 +282,70 @@ async function selfTest() {
   const ok = !!(out && out[0]);
   return { ok, model: res.model, err: ok ? null : { detail: 'empty' } };
 }
-module.exports = { enabled, selfTest, check, chat, list, bench, link, image, imagesOn, imageModels: () => IMAGE_MODELS, model: () => active, models: () => MODELS, cap: () => ({ used, cap: DAILY_CAP }) };
+// ---------- Design config: look and words only, owner only ----------
+// The AI never edits code, rules, accounts or data. It may only ask for these values,
+// every one of them checked here before the app is allowed to store it.
+const DESIGN_TEXT = (v, max) => {
+  const t = String(v == null ? '' : v).replace(/[<>{}\\\/]/g, '').replace(/\s+/g, ' ').trim();
+  return t && t.length <= max ? t : null;
+};
+const DESIGN_FIELDS = {
+  accent: (v) => (/^#[0-9a-f]{6}$/i.test(String(v)) ? String(v).toLowerCase() : null),
+  accent2: (v) => (/^#[0-9a-f]{6}$/i.test(String(v)) ? String(v).toLowerCase() : null),
+  bubbleOut: (v) => (/^#[0-9a-f]{6}$/i.test(String(v)) ? String(v).toLowerCase() : null),
+  bubbleIn: (v) => (/^#[0-9a-f]{6}$/i.test(String(v)) ? String(v).toLowerCase() : null),
+  bg: (v) => (/^#[0-9a-f]{6}$/i.test(String(v)) ? String(v).toLowerCase() : null),
+  radiusFactor: (v) => { const n = Number(v); return isFinite(n) && n >= 0.4 && n <= 1.8 ? Math.round(n * 100) / 100 : null; },
+  wallpaper: (v) => (['default', 'sunset', 'mint', 'midnight', 'peach', 'sky'].indexOf(String(v)) > -1 ? String(v) : null),
+  mode: (v) => (v === 'light' || v === 'dark' ? v : null),
+  title: (v) => DESIGN_TEXT(v, 24),
+  aiName: (v) => DESIGN_TEXT(v, 20),
+  aiEmoji: (v) => (['\u{1F6E1}\u{FE0F}', '\u{1F916}', '\u{1F423}', '\u{1F31F}', '\u{1F989}', '\u{1F431}', '\u{1F680}', '\u{1F499}', '\u2728'].indexOf(String(v)) > -1 ? String(v) : null),
+};
+function sanitizeDesign(raw) {
+  const patch = {}, dropped = [];
+  const src = raw && typeof raw === 'object' ? raw : {};
+  Object.keys(src).forEach((k) => {
+    const f = DESIGN_FIELDS[k];
+    if (!f) { dropped.push(k); return; }
+    const v = f(src[k]);
+    if (v === null) { dropped.push(k); return; }
+    patch[k] = v;
+  });
+  return { patch, dropped };
+}
+const DESIGN_SYSTEM = [
+  'You turn one short request from the app owner into a design change for his family chat app.',
+  'You may change ONLY these keys: accent and accent2 and bubbleOut and bubbleIn and bg (hex colours like "#1b2b4a"), radiusFactor (a number 0.4 to 1.8, how round corners are), wallpaper (one of default, sunset, mint, midnight, peach, sky), mode ("light" or "dark"), title (the app name, max 24 letters), aiName (the assistant name, max 20 letters), aiEmoji (one of the emoji already listed in the prompt).',
+  'You cannot change code, settings, rules, accounts, data, safety features or anything else, and you never say you did.',
+  'If the request is not a design change, answer {"design":false}.',
+  'Otherwise answer ONLY JSON: {"design":true,"patch":{...},"said":"one short warm line in Egyptian Arabic saying what changed and that he can type رجّع to undo"}.',
+].join(' ');
+async function design({ idToken, text }) {
+  const uid = await uidOf(idToken);
+  if (!uid) return { code: 401, body: { error: 'auth' } };
+  // Owner only, keyed on the verified uid from the token. Nobody can claim this by typing a name.
+  if (uid !== CREATOR_UID) return { code: 403, body: { error: 'denied', say: '\u0627\u0644\u0648\u0635\u0648\u0644 \u0645\u0631\u0641\u0648\u0636\u060c \u062f\u0647 \u0645\u0634 \u0645\u0633\u0645\u0648\u062d' } };
+  if (!enabled()) return { code: 503, body: { error: 'ai_off' } };
+  const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 400);
+  if (t.length < 2) return { code: 400, body: { error: 'empty' } };
+  if (!underCap()) return { code: 429, body: { error: 'limit' } };
+  used++;
+  try {
+    const res = await gen({
+      systemInstruction: { parts: [{ text: DESIGN_SYSTEM }] },
+      contents: [{ role: 'user', parts: [{ text: t }] }],
+      generationConfig: { temperature: 0, maxOutputTokens: 300, responseMimeType: 'application/json' },
+    });
+    if (!res.ok) return { code: 502, body: { error: 'upstream', model: (res.err || {}).model } };
+    const parts = (((res.j.candidates || [])[0] || {}).content || {}).parts;
+    const raw = parts && parts[0] ? String(parts[0].text || '') : '';
+    let parsed = null; try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
+    if (!parsed || parsed.design === false) return { code: 200, body: { design: false } };
+    const v = sanitizeDesign(parsed.patch || parsed);
+    if (!Object.keys(v.patch).length) return { code: 200, body: { design: false } };
+    return { code: 200, body: { design: true, patch: v.patch, dropped: v.dropped, said: String(parsed.said || '').slice(0, 160) } };
+  } catch (e) { return { code: 502, body: { error: 'upstream' } }; }
+}
+module.exports = { enabled, selfTest, design, sanitizeDesign, check, chat, list, bench, link, image, imagesOn, imageModels: () => IMAGE_MODELS, model: () => active, models: () => MODELS, cap: () => ({ used, cap: DAILY_CAP }) };
 
