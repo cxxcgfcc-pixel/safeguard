@@ -359,7 +359,8 @@ async function design({ idToken, text }) {
 const MEME_FRAMES = ['top', 'bubble', 'split', 'sheet'];
 const MEME_TEXT = (v, max) => {
   const t = String(v == null ? '' : v).replace(/[<>{}\\\\]/g, '').replace(/\s+/g, ' ').trim();
-  return t && t.length <= max ? t : '';
+  // A slightly long caption is trimmed rather than dropped: better a meme than a failed one.
+  return t ? (t.length > max ? t.slice(0, max).trim() : t) : '';
 };
 const MEME_SYSTEM = [
   'You write ONE short, kind, funny caption in Egyptian colloquial Arabic for a family safety app used by a parent and a child in Egypt.',
