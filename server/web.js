@@ -23,6 +23,7 @@ const MOBILECONFIG = `<?xml version="1.0" encoding="UTF-8"?>
 <key>PayloadUUID</key><string>C4D2E9A8-1F37-4A55-8B6E-93D0A7B21C40</string>
 <key>PayloadVersion</key><integer>1</integer>
 </dict></plist>`;
+const cfg = require('../src/firebaseConfig.json');
 const sched = require('./scheduler');
 const ai = require('./ai');
 const files = require('./files');
@@ -37,6 +38,7 @@ const readJson = (req, limit) => new Promise((ok) => {
   req.on('end', () => { if (big) return ok({ __too_big: true }); try { ok(JSON.parse(b)); } catch (e) { ok({}); } });
 });
 const BIG_BODY = 6000000;
+let healthCache = null;
 http.createServer(async (req, res) => {
   const pn = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (pn === '/health') { res.setHeader('Content-Type', 'text/plain'); res.setHeader('Cache-Control', 'no-store'); return res.end('ok'); }
@@ -55,6 +57,33 @@ http.createServer(async (req, res) => {
     const id = pn.slice('/api/file/d/'.length);
     const u = new URL(req.url, 'http://x');
     return files.download(req, res, id, u.searchParams.get('t') || '');
+  }
+  // Deep health: one small real AI call plus a Firestore reachability check, so a dead key,
+  // a retired model or a Firestore outage shows up here instead of on a child's screen.
+  // Public on purpose (no secrets in the reply) and cached for 60 s so it cannot be hammered.
+  if (pn === '/api/health/deep') {
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Cache-Control', 'no-store');
+    const now = Date.now();
+    if (healthCache && now - healthCache.at < 60000) { res.statusCode = healthCache.code; return res.end(healthCache.text); }
+    const body = { ok: false, at: new Date(now).toISOString(), commit: String(process.env.RENDER_GIT_COMMIT || '').slice(0, 7), up: Math.round(process.uptime()) };
+    const t0 = Date.now();
+    try {
+      const r = await ai.selfTest();
+      body.ai = { ok: !!r.ok, model: r.model || null, ms: Date.now() - t0, detail: r.ok ? '' : String((r.err && (r.err.detail || r.err.up)) || 'fail').slice(0, 160) };
+    } catch (e) { body.ai = { ok: false, ms: Date.now() - t0, detail: 'threw' }; }
+    const t1 = Date.now();
+    try {
+      const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 8000);
+      const r = await fetch('https://firestore.googleapis.com/v1/projects/' + cfg.projectId + '/databases/(default)/documents?pageSize=1&key=' + cfg.apiKey, { signal: ctl.signal });
+      clearTimeout(to);
+      body.firestore = { ok: r.status < 500, status: r.status, ms: Date.now() - t1 };
+    } catch (e) { body.firestore = { ok: false, ms: Date.now() - t1, detail: 'net' }; }
+    body.ok = !!(body.ai && body.ai.ok && body.firestore && body.firestore.ok);
+    const text = JSON.stringify(body);
+    healthCache = { at: now, code: body.ok ? 200 : 503, text };
+    res.statusCode = healthCache.code;
+    return res.end(text);
   }
   if (pn === '/api/ai/status') { res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store'); return res.end(JSON.stringify({ enabled: ai.enabled(), cap: ai.cap().cap, model: ai.model(), models: ai.models(), images: ai.imagesOn() })); }
   if (pn === '/api/ai/link') {

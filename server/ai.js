@@ -266,5 +266,15 @@ async function bench({ idToken, model, text }) {
     return { code: 200, body: { model: m, ok: r.ok, up: r.status, ms, chars: out.length, text: out, detail: r.ok ? '' : msg.slice(0, 160) } };
   } catch (e) { return { code: 200, body: { model: m, ok: false, up: 0, ms: Date.now() - t0, detail: String((e && e.message) || 'net').slice(0, 120) } }; }
 }
-module.exports = { enabled, check, chat, list, bench, link, image, imagesOn, imageModels: () => IMAGE_MODELS, model: () => active, models: () => MODELS, cap: () => ({ used, cap: DAILY_CAP }) };
+// A tiny real call, for the health watch: proves the key and the model still answer.
+// It does not count against the daily chat cap (it is one 8-token call per health check at most).
+async function selfTest() {
+  if (!KEY) return { ok: false, err: { detail: 'no_key' } };
+  const res = await gen({ contents: [{ role: 'user', parts: [{ text: 'ping' }] }], generationConfig: { maxOutputTokens: 8, temperature: 0 } });
+  if (!res.ok) return { ok: false, err: res.err || { detail: 'fail' } };
+  const out = (((res.j.candidates || [])[0] || {}).content || {}).parts;
+  const ok = !!(out && out[0]);
+  return { ok, model: res.model, err: ok ? null : { detail: 'empty' } };
+}
+module.exports = { enabled, selfTest, check, chat, list, bench, link, image, imagesOn, imageModels: () => IMAGE_MODELS, model: () => active, models: () => MODELS, cap: () => ({ used, cap: DAILY_CAP }) };
 
