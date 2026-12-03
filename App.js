@@ -170,6 +170,7 @@ function WebApp() {
   const toggleTheme = () => { const n = theme === 'dark' ? 'light' : 'dark'; setTheme(n); AsyncStorage.setItem(TK, n); };
   const needParent = (fn) => { if (typeof window === 'undefined' || window.confirm(tr('Log out') + '?')) fn(); };
   const [authUser, setAuthUser] = useState(undefined);
+  const unseenN = useUnseenCount(authUser ? authUser.uid : null);
   const [splash, setSplash] = useState(true);
   useEffect(() => { const t = setTimeout(() => setSplash(false), 1700); const u = ChatStore.onAuth((x) => setAuthUser(x || null)); return () => { clearTimeout(t); u && u(); }; }, []);
   useEffect(() => {
@@ -204,7 +205,7 @@ function WebApp() {
           {tab === 'family' && <Family onGo={setTab} />}
           {tab === 'dns' && <WebDns />}
         </View>
-        {!(inRoom && tab === 'chat') && <CrystalNav key="w" tabs={[['home', 'home', 'Home'], ['chats', 'chat', 'Chats'], ['status', 'status', 'Status'], ['family', 'groups', 'Family'], ['dns', 'globe', 'DNS'], ['settings', 'gear', 'Settings']]} tab={tab === 'chat' ? csec : tab} onTab={(k) => { if (k === 'chats' || k === 'status' || k === 'groups') { if (inRoom) { setInRoom(false); setChatKey((n) => n + 1); } setCsec(k); setTab('chat'); } else setTab(k); }} />}
+        {!(inRoom && tab === 'chat') && <CrystalNav key="w" badges={{ status: unseenN }} tabs={[['home', 'home', 'Home'], ['chats', 'chat', 'Chats'], ['status', 'status', 'Status'], ['family', 'groups', 'Family'], ['dns', 'globe', 'DNS'], ['settings', 'gear', 'Settings']]} tab={tab === 'chat' ? csec : tab} onTab={(k) => { if (k === 'chats' || k === 'status' || k === 'groups') { if (inRoom) { setInRoom(false); setChatKey((n) => n + 1); } setCsec(k); setTab('chat'); } else setTab(k); }} />}
       </View>
     </Shell>
   );
@@ -547,7 +548,7 @@ function Shell({ children, theme, onToggleTheme, lang, onToggleLang, hideTools }
   );
 }
 
-function CrystalNav({ tabs, tab, onTab }) {
+function CrystalNav({ tabs, tab, onTab, badges }) {
   const [W, setW] = useState(0);
   const idx = Math.max(0, tabs.findIndex((x) => x[0] === tab));
   const tw = W / tabs.length;
@@ -555,15 +556,15 @@ function CrystalNav({ tabs, tab, onTab }) {
   const pop = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     if (!tw) return;
-    Animated.spring(x, { toValue: idx * tw + tw / 2 - (WEB ? 30 : 32), useNativeDriver: true, friction: 8, tension: 90 }).start();
+    Animated.spring(x, { toValue: WEB ? idx * tw + 4 : idx * tw + tw / 2 - 32, useNativeDriver: true, friction: 8, tension: 90 }).start();
     pop.setValue(0.7); Animated.spring(pop, { toValue: 1, friction: 4, useNativeDriver: true }).start();
   }, [idx, tw]);
   return (
     <View style={s.nav} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-      {tw > 0 && <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 8, width: 64, height: 32, borderRadius: 16, backgroundColor: T.navOn, ...(WEB ? { backgroundImage: GR(), top: 7, height: 34, width: 60, borderRadius: 17 } : null), transform: [{ translateX: x }, { scaleX: pop }] }} />}
+      {tw > 0 && <Animated.View pointerEvents="none" style={WEB ? { position: 'absolute', top: 6, left: 0, width: tw - 8, height: 52, borderRadius: 22, backgroundColor: T.tint === 'light' ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: T.tint === 'light' ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.22)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', boxShadow: T.tint === 'light' ? '0 6px 18px -8px rgba(27,43,74,.45), inset 0 1px 0 rgba(255,255,255,.9)' : '0 6px 18px -8px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.18)', transform: [{ translateX: x }, { scaleX: pop }] } : { position: 'absolute', top: 8, width: 64, height: 32, borderRadius: 16, backgroundColor: T.navOn, transform: [{ translateX: x }, { scaleX: pop }] }} />}
       {tabs.map(([k, i, l]) => (
         <Pressable key={k} style={s.navBtn} onPress={() => onTab(k)}>
-          <Icon name={i} size={24} color={tab === k ? T.text : T.sub} />
+          <View><Icon name={i} size={24} color={tab === k ? T.text : T.sub} />{!!(badges && badges[k]) && <View style={{ position: 'absolute', top: -6, right: -10, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: '#E5365A', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><RNText style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{badges[k] > 9 ? '9+' : badges[k]}</RNText></View>}</View>
           <Text style={[s.navLabel, tab === k && { color: T.text, fontWeight: '700' }]}>{l}</Text>
         </Pressable>
       ))}
@@ -1030,17 +1031,121 @@ function GroupsSection({ me, chats, onOpen }) {
   );
 }
 
+// ---- stories: seen state (per device) shared by the Status tab, its badge and the viewer
+const SEEN = { ids: new Set(), subs: new Set(), uid: null,
+  load(uid) { if (this.uid === uid) return; this.uid = uid; this.ids = new Set(); AsyncStorage.getItem('sg_seen_' + uid).then((v) => { try { (JSON.parse(v || '[]') || []).forEach((x) => this.ids.add(x)); } catch (e) { /* none */ } this.emit(); }); },
+  add(id) { if (!this.uid || this.ids.has(id)) return; this.ids.add(id); AsyncStorage.setItem('sg_seen_' + this.uid, JSON.stringify([...this.ids].slice(-300))); this.emit(); },
+  emit() { this.subs.forEach((f) => f()); } };
+function useSeen(uid) {
+  const [, force] = useState(0);
+  useEffect(() => { SEEN.load(uid); const f = () => force((n) => n + 1); SEEN.subs.add(f); return () => SEEN.subs.delete(f); }, [uid]);
+  return SEEN.ids;
+}
+function useUnseenCount(uid) {
+  const [list, setList] = useState([]);
+  const seen = useSeen(uid);
+  useEffect(() => (uid ? ChatStore.listStatuses(uid, setList, () => {}) : undefined), [uid]);
+  return list.filter((x) => x.uid !== uid && !seen.has(x.id) && !containsProfanity(x.text || '')).length;
+}
+const agoText = (ts) => { const m = Math.max(0, Math.round((Date.now() - (ts && ts.toMillis ? ts.toMillis() : Date.now())) / 60000)); return m < 1 ? 'Just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };
+const STORY_REACTS = ['❤️', '😂', '😮', '😢', '👍', '🔥'];
+
+function StoryViewer({ me, items, startAt = 0, onClose }) {
+  const [i, setI] = useState(startAt);
+  const [showReact, setShowReact] = useState(false);
+  const [showViews, setShowViews] = useState(false);
+  const [views, setViews] = useState([]);
+  const [note, setNote] = useState('');
+  const it = items[i];
+  const mine = it && it.uid === me.uid;
+  const next = () => { if (i + 1 < items.length) { setI(i + 1); setShowReact(false); setShowViews(false); } else onClose(); };
+  const prev = () => { if (i > 0) { setI(i - 1); setShowReact(false); setShowViews(false); } };
+  useEffect(() => {
+    if (!it) return undefined;
+    if (!mine) { SEEN.add(it.id); ChatStore.markViewed(it.id, me).catch(() => {}); }
+    const t = setTimeout(next, it.media && it.media.data ? 6000 : 5000);
+    return () => clearTimeout(t);
+  }, [i, it && it.id]);
+  useEffect(() => (it && mine ? ChatStore.listViews(it.id, setViews, () => {}) : undefined), [it && it.id]);
+  if (!it) return null;
+  const react = async (e) => {
+    setShowReact(false);
+    try { await ChatStore.reactStatus(it.id, me, e); setNote('Sent ' + e); }
+    catch (err) { setNote('Could not send the reaction yet.'); }
+    setTimeout(() => setNote(''), 1800);
+  };
+  const hasImg = it.media && it.media.data;
+  return (
+    <View style={{ position: 'fixed', left: 0, right: 0, top: 0, bottom: 0, zIndex: 100, backgroundColor: '#0d1424', alignItems: 'center' }}>
+      <View style={{ flex: 1, width: '100%', maxWidth: 560, backgroundImage: hasImg ? 'none' : NAVY, justifyContent: 'center' }}>
+        {hasImg && <Image source={{ uri: `data:${it.media.mime};base64,${it.media.data}` }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} resizeMode="contain" />}
+        {!hasImg && <RNText style={{ color: '#fff', fontSize: 26, fontWeight: '700', textAlign: 'center', padding: 28 }}>{containsProfanity(it.text) ? 'Message hidden: bad language' : it.text}</RNText>}
+        <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '35%' }}><Pressable style={{ flex: 1 }} onPress={prev} /></View>
+        <View style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '65%' }}><Pressable style={{ flex: 1 }} onPress={next} /></View>
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: 0, padding: 12, paddingTop: 16 }}>
+          <View style={{ flexDirection: 'row', gap: 4 }}>
+            {items.map((x, k) => (
+              <View key={x.id} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)', overflow: 'hidden' }}>
+                <View key={k === i ? 'a' + i : 'b' + k} style={[{ height: 3, backgroundColor: '#fff', width: k < i ? '100%' : '0%' }, k === i && { animationName: 'sgBar', animationDuration: (hasImg ? 6 : 5) + 's', animationTimingFunction: 'linear', animationFillMode: 'forwards' }]} />
+              </View>
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
+            <Avatar uid={it.uid} name={it.name} size={38} />
+            <View style={{ flex: 1 }}>
+              <RNText style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>{mine ? 'My status' : it.name}</RNText>
+              <RNText style={{ color: 'rgba(255,255,255,0.75)', fontSize: 12 }}>{agoText(it.createdAt)}</RNText>
+            </View>
+            <Pressable onPress={onClose} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}><RNText style={{ color: '#fff', fontSize: 20 }}>✕</RNText></Pressable>
+          </View>
+        </View>
+        {hasImg && !!it.text && it.text !== '📷' && <RNText style={{ position: 'absolute', left: 16, right: 16, bottom: 110, color: '#fff', fontSize: 17, textAlign: 'center', textShadow: '0 1px 6px rgba(0,0,0,.7)' }}>{containsProfanity(it.text) ? 'Message hidden: bad language' : it.text}</RNText>}
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, paddingBottom: 26, alignItems: 'center', gap: 10 }}>
+          {!!note && <RNText style={{ color: '#fff', backgroundColor: 'rgba(0,0,0,0.5)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, overflow: 'hidden' }}>{note}</RNText>}
+          {showReact && <View style={{ flexDirection: 'row', gap: 6, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 26, padding: 8 }}>
+            {STORY_REACTS.map((e) => <Pressable key={e} onPress={() => react(e)} style={{ padding: 6 }}><RNText style={{ fontSize: 26 }}>{e}</RNText></Pressable>)}
+          </View>}
+          {showViews && mine && <View style={{ width: '100%', maxHeight: 260, backgroundColor: 'rgba(255,255,255,0.95)', borderRadius: 22, padding: 14 }}>
+            <RNText style={{ color: '#14213D', fontWeight: '800', fontSize: 16, marginBottom: 6 }}>Viewed by {views.length}</RNText>
+            <ScrollView>{views.length === 0 ? <RNText style={{ color: '#6B778C' }}>No views yet.</RNText> : views.map((v) => (
+              <View key={v.uid} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
+                <Avatar uid={v.uid} name={v.name} size={34} />
+                <RNText style={{ color: '#14213D', flex: 1, fontSize: 15 }}>{v.name}</RNText>
+                {!!v.reaction && <RNText style={{ fontSize: 22 }}>{v.reaction}</RNText>}
+              </View>))}</ScrollView>
+          </View>}
+          {mine
+            ? <Pressable onPress={() => setShowViews((v) => !v)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 22, paddingVertical: 10, paddingHorizontal: 18 }}><RNText style={{ color: '#fff', fontWeight: '700' }}>👁 {views.length} {views.length === 1 ? 'view' : 'views'}</RNText></Pressable>
+            : <Pressable onPress={() => setShowReact((v) => !v)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 22, paddingVertical: 10, paddingHorizontal: 18 }}><RNText style={{ color: '#fff', fontWeight: '700' }}>❤️ React</RNText></Pressable>}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function RingAvatar({ name, uid, unseen, size = 56, plus }) {
+  return (
+    <View style={{ width: size + 12, height: size + 12, borderRadius: (size + 12) * 0.36, alignItems: 'center', justifyContent: 'center', ...(WEB ? { backgroundImage: unseen ? GR() : 'none', backgroundColor: unseen ? undefined : T.ring } : null) }}>
+      <View style={{ padding: 3, borderRadius: (size + 6) * 0.36, backgroundColor: T.bg }}><Avatar uid={uid} name={name} size={size} /></View>
+      {plus && <View style={{ position: 'absolute', right: 0, bottom: 0, width: 24, height: 24, borderRadius: 12, backgroundColor: T.accent, borderWidth: 2, borderColor: T.bg, alignItems: 'center', justifyContent: 'center' }}><RNText style={{ color: '#fff', fontWeight: '800', lineHeight: 18 }}>+</RNText></View>}
+    </View>
+  );
+}
+
 function StatusSection({ me, chats }) {
   const [list, setList] = useState([]);
   const [text, setText] = useState('');
   const [msg, setMsg] = useState('');
+  const [compose, setCompose] = useState(false);
+  const [view, setView] = useState(null);
+  const seen = useSeen(me.uid);
   useEffect(() => ChatStore.listStatuses(me.uid, setList, () => setMsg('No connection to the chat server.')), [me.uid]);
   const post = async () => {
     setMsg('');
     const t = text.trim();
     if (!t) return;
     if (containsProfanity(t)) { setMsg('Not posted: bad language is not allowed here.'); return; }
-    try { await ChatStore.postStatus(me, t, friendsOf(me, chats).map((f) => f.uid)); setText(''); }
+    try { await ChatStore.postStatus(me, t, friendsOf(me, chats).map((f) => f.uid)); setText(''); setCompose(false); }
     catch (e) { setMsg('Not posted. Check the internet.'); }
   };
   const postPhoto = async () => {
@@ -1052,29 +1157,51 @@ function StatusSection({ me, chats }) {
       const b = await shrinkImage(f, 720, 0.5);
       if (b.length > 300000) { setMsg('Photo is too big. Pick a smaller one.'); return; }
       await ChatStore.postStatus(me, cap || '📷', friendsOf(me, chats).map((x) => x.uid), { kind: 'image', mime: 'image/jpeg', data: b });
-      setText('');
-    } catch (e) { setMsg('Not posted. The server rules may not allow photo status yet.'); }
+      setText(''); setCompose(false);
+    } catch (e) { setMsg('Not posted. Try again.'); }
   };
+  const asc = (a, b) => a.createdAt.toMillis() - b.createdAt.toMillis();
+  const mineItems = list.filter((x) => x.uid === me.uid).sort(asc);
+  const groups = {};
+  list.filter((x) => x.uid !== me.uid).forEach((x) => { (groups[x.uid] = groups[x.uid] || []).push(x); });
+  const people = Object.keys(groups).map((u) => { const arr = groups[u].sort(asc); return { uid: u, name: arr[0].name, items: arr, unseen: arr.some((x) => !seen.has(x.id)), last: arr[arr.length - 1].createdAt }; })
+    .sort((a, b) => (b.unseen - a.unseen) || (b.last.toMillis() - a.last.toMillis()));
   return (
-    <FlatList data={list} keyExtractor={(x) => x.id} contentContainerStyle={{ gap: 0, paddingBottom: 110 }}
-      ListHeaderComponent={
-        <Glass><View style={{ gap: 8 }}>
-          <Field value={text} onChangeText={setText} placeholder="Write a status (text only)" maxLength={300} />
-          {!!msg && <Text style={s.err}>{msg}</Text>}
+    <ScrollView contentContainerStyle={{ gap: 6, paddingBottom: 110 }}>
+      {!!view && <StoryViewer me={me} items={view.items} startAt={view.start || 0} onClose={() => setView(null)} />}
+      <Pressable onPress={() => (mineItems.length ? setView({ items: mineItems, start: mineItems.length - 1 }) : setCompose(true))} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 8 }}>
+        <RingAvatar uid={me.uid} name={me.name} unseen={mineItems.length > 0} plus />
+        <View style={{ flex: 1 }}>
+          <RNText style={{ color: T.text, fontSize: 17, fontWeight: '800' }}>My status</RNText>
+          <RNText style={{ color: T.sub, fontSize: 14 }}>{mineItems.length ? 'Tap to view. ' + mineItems.length + ' active' : 'Tap to add. Disappears in 24h'}</RNText>
+        </View>
+        <Btn small kind="ghost" title={compose ? 'Close' : 'Add'} onPress={() => setCompose((v) => !v)} />
+      </Pressable>
+      {compose && <Glass><View style={{ gap: 8 }}>
+        <Field value={text} onChangeText={setText} placeholder="Write a status or a caption" maxLength={300} />
+        {!!msg && <Text style={s.err}>{msg}</Text>}
+        <View style={{ flexDirection: 'row', gap: 8 }}>
           <Btn small title="Post status" onPress={post} />
           {WEB && <Btn small kind="ghost" title="Post a photo" onPress={postPhoto} />}
-          <Text style={s.sub}>Text only. Disappears after 24 hours. Your accepted friends and your parent can see it.</Text>
-        </View></Glass>}
-      ListEmptyComponent={<Text style={s.sub}>No status from friends in the last 24 hours.</Text>}
-      renderItem={({ item }) => (item.media && item.media.data ? (
-        <Glass><View style={{ gap: 8 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><RNText style={{ color: T.text, fontWeight: '700', fontSize: 15 }}>{item.uid === me.uid ? tr('You') : item.name}</RNText><RNText style={{ color: T.sub, fontSize: 13 }}>{hhmm(item.createdAt)}</RNText></View>
-          <Image source={{ uri: `data:${item.media.mime};base64,${item.media.data}` }} style={{ width: '100%', height: 320, borderRadius: 18 }} resizeMode="cover" />
-          {!!item.text && item.text !== '📷' && <RNText style={{ color: T.text, fontSize: 15 }}>{containsProfanity(item.text) ? 'Message hidden: bad language' : item.text}</RNText>}
-        </View></Glass>
-      ) : (
-        <ChatRow uid={item.uid} name={item.uid === me.uid ? 'You' : item.name} time={hhmm(item.createdAt)} last={containsProfanity(item.text) ? 'Message hidden: bad language' : item.text} />
-      ))} />
+        </View>
+        <Text style={s.sub}>Disappears after 24 hours. Your accepted friends and your parent can see it.</Text>
+      </View></Glass>}
+      {!compose && !!msg && <Text style={s.err}>{msg}</Text>}
+      <RNText style={{ color: T.sub, fontSize: 13, fontWeight: '700', letterSpacing: 1, marginTop: 10, marginLeft: 8 }}>RECENT UPDATES</RNText>
+      {people.length === 0 && <Text style={s.sub}>No status from friends in the last 24 hours.</Text>}
+      {people.map((p) => {
+        const firstUnseen = Math.max(0, p.items.findIndex((x) => !seen.has(x.id)));
+        return (
+          <Pressable key={p.uid} onPress={() => setView({ items: p.items, start: p.unseen ? firstUnseen : 0 })} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 8 }}>
+            <RingAvatar uid={p.uid} name={p.name} unseen={p.unseen} />
+            <View style={{ flex: 1 }}>
+              <RNText style={{ color: T.text, fontSize: 17, fontWeight: '800' }}>{p.name}</RNText>
+              <RNText style={{ color: T.sub, fontSize: 14 }}>{agoText(p.last)}</RNText>
+            </View>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
   );
 }
 
@@ -1651,7 +1778,7 @@ const GR = () => (WEB && T.tint === 'light' ? NAVY : GRAD);
 if (WEB && typeof document !== 'undefined' && !document.getElementById('sg-skin')) {
   const st = document.createElement('style'); st.id = 'sg-skin';
   st.textContent = '@keyframes sgUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}@keyframes sgPop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}@keyframes sgPulse{0%,100%{transform:scale(1);box-shadow:0 20px 50px rgba(108,123,255,.45)}50%{transform:scale(1.06);box-shadow:0 20px 70px rgba(39,211,181,.55)}}@keyframes sgSlide{0%{transform:translateX(-100%)}100%{transform:translateX(350%)}}@keyframes sgRad{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.15);opacity:0}}@keyframes sgGlow{0%,100%{opacity:.75}50%{opacity:1}}@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}*{-webkit-tap-highlight-color:transparent}body{-webkit-font-smoothing:antialiased;font-family:Inter,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}';
-  st.textContent += '@keyframes sgFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}@keyframes sgRow{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}[role=button]:hover{filter:brightness(1.03)}';
+  st.textContent += '@keyframes sgBar{from{width:0%}to{width:100%}}@keyframes sgFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}@keyframes sgRow{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}[role=button]:hover{filter:brightness(1.03)}';
   st.textContent += '[role=button],[tabindex="0"]{transition:transform .15s cubic-bezier(.22,.9,.3,1),opacity .2s,filter .2s}[role=button]:active{transform:scale(.96)}@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}';
   document.head.appendChild(st);
 }

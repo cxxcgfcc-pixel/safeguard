@@ -221,3 +221,14 @@ export async function changePassword(username, oldPw, newPw) {
 }
 
 export const getIdToken = () => (auth.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(null));
+
+// ---- story views and reactions (needs the statuses/{id}/views rule; fails quietly without it)
+export async function markViewed(statusId, mine) {
+  await setDoc(doc(db, 'statuses', statusId, 'views', mine.uid), { uid: mine.uid, name: mine.name || mine.username || '', at: serverTimestamp() }, { merge: true });
+}
+export async function reactStatus(statusId, mine, emoji) {
+  await setDoc(doc(db, 'statuses', statusId, 'views', mine.uid), { uid: mine.uid, name: mine.name || mine.username || '', reaction: emoji, at: serverTimestamp() }, { merge: true });
+}
+export function listViews(statusId, cb, onErr) {
+  return onSnapshot(collection(db, 'statuses', statusId, 'views'), (s) => cb(s.docs.map((x) => x.data())), onErr || (() => {}));
+}
