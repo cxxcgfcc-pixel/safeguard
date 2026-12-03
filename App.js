@@ -21,6 +21,7 @@ const AR = {"Home": "الرئيسية", "Chat and groups": "الشات والم�
 Object.assign(AR, {"Filter every device (router)": "فلترة كل الأجهزة (الراوتر)", "Set this once on the Wi-Fi router and every phone, TV, console and laptop on the network is filtered.": "اضبطها مرة واحدة على راوتر الواي فاي وكل موبايل وتلفزيون وجهاز ألعاب ولابتوب على الشبكة يتفلتر.", "Open the router page": "افتح صفحة الراوتر", "Connect to the home Wi-Fi, open http://192.168.1.1 or http://192.168.0.1 in a browser and log in. The password is often on the router sticker.": "اتصل بواي فاي البيت وافتح http://192.168.1.1 أو http://192.168.0.1 في المتصفح وسجل دخول. الباسورد غالبًا مكتوب على ملصق الراوتر.", "Find the DNS settings": "ادخل على إعدادات DNS", "Look under DNS, WAN, Internet or DHCP. Change Automatic to Manual.": "دور في DNS أو WAN أو Internet أو DHCP وغير Automatic إلى Manual.", "Enter the IPv4 addresses": "اكتب عناوين IPv4", "Enter the IPv6 addresses": "اكتب عناوين IPv6", "If your router has no IPv6 DNS field, turn IPv6 off on the router. Otherwise devices can skip the filter.": "لو الراوتر ما فيه خانة IPv6 DNS، اقفل IPv6 من الراوتر، وإلا الأجهزة تتجاوز الفلتر.", "Lock it": "أقفلها", "Change the router admin password. If the router can, block other DNS servers (ports 53 and 853) so devices cannot use their own.": "غير باسورد دخول الراوتر. ولو الراوتر يسمح، امنع أي DNS تاني (المنفذين 53 و853) عشان الأجهزة ما تستخدم DNS خاص بيها.", "Restart the router and check": "أعد تشغيل الراوتر وجرب", "Phones on mobile data are not covered by the router. Keep the Private DNS step on the phone too.": "الموبايل على بيانات الإنترنت ما يمر على الراوتر. خلي خطوة Private DNS على الموبايل كمان.", "Copy": "نسخ", "Copied": "تم النسخ"});
 Object.assign(AR, {"Family": "العيلة", "Sign in from the Chat tab to manage your family.": "سجل دخول من تبويب الشات عشان تدير العيلة.", "Open Chat": "افتح الشات", "Your parent manages the limits, bedtime and blocked sites for this phone.": "ولي أمرك هو اللي يدير الحدود ووقت النوم والمواقع المحجوبة على الموبايل ده.", "No children linked yet. A child signs up with your username as parent.": "مفيش أطفال مرتبطين لسه. الطفل يسجل حساب ويكتب اسم مستخدمك كولي أمر.", "Child's phone": "موبايل الطفل", "Protection": "الحماية", "Uninstall lock": "قفل الحذف", "Used today": "المستخدم اليوم", "Blocked today": "المحجوب اليوم", "Not reported yet": "لسه ما بعت تقرير", "Daily limit": "الحد اليومي", "Off": "إيقاف", "Bedtime": "وقت النوم", "Start": "البداية", "End": "النهاية", "Phone locks during these hours. A parent PIN gives 30 more minutes.": "الموبايل يتقفل في الساعات دي. PIN ولي الأمر يدي 30 دقيقة زيادة.", "App limits": "حدود التطبيقات", "Search apps": "دور على تطبيق", "Pick an app to set its daily limit.": "اختار تطبيق عشان تحدد وقته اليومي.", "Blocked sites": "مواقع محجوبة", "Allowed sites": "مواقع مسموحة", "Add a site or word": "أضف موقع أو كلمة", "Add": "إضافة", "Allowed sites are never blocked even if a blocked word shows up.": "المواقع المسموحة ما تتحجب حتى لو ظهرت كلمة ممنوعة.", "Child PIN": "PIN الطفل", "New 4-digit PIN": "PIN جديد من 4 أرقام", "Set PIN on child's phone": "غيّر PIN موبايل الطفل", "PIN must be 4 digits.": "الـ PIN لازم يكون 4 أرقام.", "PIN sent to the child phone.": "تم إرسال الـ PIN لموبايل الطفل.", "Weekly report": "التقرير الأسبوعي", "Screen time": "وقت الشاشة", "Daily average": "المتوسط اليومي", "Pages blocked": "صفحات محجوبة", "Most used apps": "أكثر التطبيقات استخدامًا", "No data yet. The child phone reports while SafeGuard is running.": "لسه مفيش بيانات. موبايل الطفل يبعت وSafeGuard شغال.", "Not saved. Check the internet.": "ما اتحفظش. تأكد من الإنترنت.", "Phone not heard from for": "الموبايل ساكت من", "h": "س", "Ask a parent to enter the PIN for 30 more minutes.": "اطلب من ولي الأمر يكتب الـ PIN عشان 30 دقيقة زيادة."});
 Object.assign(AR, {"Today": "اليوم", "Yesterday": "أمس", "Reply": "رد", "Copy": "نسخ", "Delete for everyone": "حذف للجميع", "This message was deleted": "تم حذف هذه الرسالة", "Copied": "تم النسخ"});
+Object.assign(AR, {"No internet connection": "مفيش اتصال بالإنترنت", "No messages yet. Say hi 👋": "مفيش رسائل لسه. ابدأ بالسلام 👋", "No chat matches your search.": "مفيش محادثة مطابقة لبحثك."});
 let LANG = 'en';
 const tr = (x) => { if (LANG !== 'ar' || typeof x !== 'string') return x; const t = x.trim(); const v = AR[t]; return v ? x.replace(t, v) : x; };
 const Text = ({ children, ...p }) => <RNText {...p}>{React.Children.map(children, (e) => (typeof e === 'string' ? tr(e) : e))}</RNText>;
@@ -645,11 +646,28 @@ function NativeApp() {
   );
 }
 
+function OfflineBar() {
+  const [off, setOff] = useState(WEB && typeof navigator !== 'undefined' ? !navigator.onLine : false);
+  useEffect(() => {
+    if (!WEB || typeof window === 'undefined') return;
+    const on = () => setOff(false); const of = () => setOff(true);
+    window.addEventListener('online', on); window.addEventListener('offline', of);
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', of); };
+  }, []);
+  if (!off) return null;
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 999, backgroundColor: '#B3261E', paddingVertical: 6, alignItems: 'center' }}>
+      <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>No internet connection</Text>
+    </View>
+  );
+}
+
 function Shell({ children, theme, onToggleTheme, lang, onToggleLang, hideTools }) {
   const tb = { position: 'absolute', top: TOOL_TOP, width: 36, height: 36, borderRadius: 18, backgroundColor: T.fill, alignItems: 'center', justifyContent: 'center' };
   return (
     <View style={s.root}>
       <StatusBar style={T.status} />
+      <OfflineBar />
       <SafeAreaView style={{ flex: 1 }}>{children}</SafeAreaView>
       {!hideTools && onToggleLang && (
         <Pressable onPress={onToggleLang} style={[tb, { right: 60 }]}>
@@ -1037,15 +1055,42 @@ const RoundBtn = ({ icon, onPress, accent }) => (
   </Pressable>
 );
 
+function Skeleton({ w, h = 13, r = 8, style }) {
+  const a = useRef(new Animated.Value(0.35)).current;
+  useEffect(() => {
+    const l = Animated.loop(Animated.sequence([
+      Animated.timing(a, { toValue: 0.8, duration: 720, useNativeDriver: true }),
+      Animated.timing(a, { toValue: 0.35, duration: 720, useNativeDriver: true }),
+    ]));
+    l.start();
+    return () => l.stop();
+  }, []);
+  return <Animated.View style={[{ width: w, height: h, borderRadius: r, backgroundColor: T.fill, opacity: a }, style]} />;
+}
+
+function ChatRowSkeleton() {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
+      <Skeleton w={46} h={46} r={23} />
+      <View style={{ flex: 1, gap: 8 }}>
+        <Skeleton w="45%" h={13} />
+        <Skeleton w="70%" h={11} />
+      </View>
+      <Skeleton w={34} h={11} />
+    </View>
+  );
+}
+
 function ChatList({ me, sec, onHome, onOpen, onMonitor, onLogout }) {
   const [chats, setChats] = useState([]);
+  const [loaded, setLoaded] = useState(false);
   const [adding, setAdding] = useState(false);
   const [menu, setMenu] = useState(false);
   const [uname, setUname] = useState('');
   const [found, setFound] = useState(null);
   const [msg, setMsg] = useState('');
   const [q, setQ] = useState('');
-  useEffect(() => ChatStore.listMyChats(me.uid, setChats, () => setMsg('No connection to the chat server.')), [me.uid]);
+  useEffect(() => ChatStore.listMyChats(me.uid, (l) => { setChats(l); setLoaded(true); }, () => { setLoaded(true); setMsg('No connection to the chat server.'); }), [me.uid]);
   const start = async () => {
     setMsg('');
     const u = ChatStore.cleanUsername(uname);
@@ -1096,7 +1141,9 @@ function ChatList({ me, sec, onHome, onOpen, onMonitor, onLogout }) {
       </View>}
       {!!msg && <Text style={s.err}>{msg}</Text>}
       <FlatList data={q.trim() ? chats.filter((c) => { const o = c.participants.find((p) => p !== me.uid); return (((c.names && c.names[o]) || '').toLowerCase().indexOf(q.trim().toLowerCase()) > -1); }) : chats} keyExtractor={(c) => c.id} contentContainerStyle={{ gap: 0, paddingBottom: 110 }}
-        ListEmptyComponent={<Text style={s.sub}>No chats yet. Type a friend's username above to send a request.</Text>}
+        ListEmptyComponent={!loaded
+          ? <View style={{ paddingTop: 4 }}><ChatRowSkeleton /><ChatRowSkeleton /><ChatRowSkeleton /></View>
+          : <Text style={s.sub}>{q.trim() ? 'No chat matches your search.' : "No chats yet. Type a friend's username above to send a request."}</Text>}
         renderItem={({ item }) => {
           const otherId = item.participants.find((p) => p !== me.uid);
           const nm = (item.names && item.names[otherId]) || 'Chat';
@@ -1430,6 +1477,8 @@ function Bubble({ item, me, readOnly, onReply, onMenu, openFile }) {
 
 function ChatRoom({ me, chat, readOnly, onBack }) {
   const [msgs, setMsgs] = useState([]);
+  const [msgsLoaded, setMsgsLoaded] = useState(false);
+  const [attachSheet, setAttachSheet] = useState(false);
   const [text, setText] = useState('');
   const [warn, setWarn] = useState('');
   const [profView, setProfView] = useState(null);
@@ -1513,7 +1562,7 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
   useEffect(() => ChatStore.listenMessages(chat.id, (l) => {
     // profanity auto-delete: the sender's own device soft-deletes its bad-language messages (rules allow sender only); everyone sees them as deleted
     if (!readOnly) l.forEach((m) => { if (m.from === me.uid && !m.deleted && m.kind !== 'image' && m.kind !== 'file' && containsProfanity(m.text || '')) ChatStore.deleteMessage(chat.id, chat.kind, m.id).catch(() => {}); });
-    setMsgs(l); setTimeout(() => ref.current && ref.current.scrollToEnd({ animated: true }), 80); },
+    setMsgs(l); setMsgsLoaded(true); setTimeout(() => ref.current && ref.current.scrollToEnd({ animated: true }), 80); },
     () => setWarn('No connection to the chat server.'), chat.kind), [chat.id]);
   const push = async (m, preview) => {
     try { await ChatStore.sendMessage(chat.id, me, m, preview, chat.kind); } catch (e) { setWarn('Not sent. Check the internet.'); }
@@ -1544,7 +1593,7 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
     } catch (e) { setWarn('Not sent. Check the internet.'); }
   };
   const attach = () => {
-    if (Platform.OS === 'web') { attachWeb(window.confirm(tr('Photo') + ' = OK, ' + tr('File') + ' = ' + tr('Cancel')) ? 'image' : 'file'); return; }
+    if (Platform.OS === 'web') { setAttachSheet(true); return; }
     Alert.alert(tr('Send'), tr('Choose what to send'), [
       { text: tr('Photo'), onPress: async () => {
         const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.2, base64: true });
@@ -1605,6 +1654,14 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
           <Btn small kind="ghost" title="Pick a photo" onPress={pickWall} />
         </View>}
         <FlatList ref={ref} style={{ flex: 1 }} data={rows} keyExtractor={(m) => m.id} contentContainerStyle={{ gap: 4, padding: 10 }}
+          ListEmptyComponent={!msgsLoaded
+            ? <View style={{ padding: 8, gap: 10 }}>
+              <Skeleton w="55%" h={34} r={12} />
+              <Skeleton w="42%" h={30} r={12} style={{ alignSelf: 'flex-end' }} />
+              <Skeleton w="62%" h={30} r={12} />
+              <Skeleton w="38%" h={34} r={12} style={{ alignSelf: 'flex-end' }} />
+            </View>
+            : <Text style={[s.sub, { textAlign: 'center', marginTop: 26 }]}>No messages yet. Say hi 👋</Text>}
           renderItem={({ item }) => item.sep
             ? <View style={{ alignSelf: 'center', backgroundColor: T.glass, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 3, marginVertical: 6 }}><Text style={{ color: T.sub, fontSize: 12 }}>{item.sep}</Text></View>
             : <Bubble item={item} me={me} readOnly={readOnly} onReply={(m) => setReply({ id: m.id, name: m.name, text: preview(m).slice(0, 80) })} onMenu={setSheet} openFile={openFile} />} />
@@ -1644,6 +1701,21 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
           </View>
         )}
       </Animated.View>
+      {attachSheet && (
+        <Modal transparent animationType="fade" onRequestClose={() => setAttachSheet(false)}>
+          <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }} onPress={() => setAttachSheet(false)}>
+            <View style={{ backgroundColor: T.glass, borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: 'hidden', paddingBottom: 10 }}>
+              <View style={{ alignItems: 'center', paddingTop: 10, paddingBottom: 4 }}><View style={{ width: 42, height: 4, borderRadius: 2, backgroundColor: T.sep }} /></View>
+              {[['🖼️', 'Photo', () => attachWeb('image')], ['📄', 'File', () => attachWeb('file')]].map(([ic, lb, fn]) => (
+                <Pressable key={lb} onPress={() => { setAttachSheet(false); setTimeout(fn, 140); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: T.sep }}>
+                  <RNText style={{ fontSize: 20 }}>{ic}</RNText><Text style={{ color: T.text, fontSize: 16 }}>{lb}</Text>
+                </Pressable>
+              ))}
+              <Pressable onPress={() => setAttachSheet(false)} style={{ padding: 16, alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: T.sep }}><Text style={{ color: T.sub, fontSize: 16 }}>Cancel</Text></Pressable>
+            </View>
+          </Pressable>
+        </Modal>
+      )}
       {!!sheet && (
         <Modal transparent animationType="fade" onRequestClose={() => setSheet(null)}>
           <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 28 }} onPress={() => setSheet(null)}>
