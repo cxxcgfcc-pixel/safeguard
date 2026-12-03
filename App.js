@@ -247,7 +247,7 @@ function HomeStats() {
   const score = f.has ? Math.max(0, 100 - Math.min(100, f.blk * 5)) : 0;
   return (
     <View style={{ gap: 10 }}>
-      <View style={{ borderRadius: 26, padding: 20, backgroundImage: 'linear-gradient(135deg,#4a56d8,#1fb59d)', animationName: 'sgUp', animationDuration: '.5s', animationFillMode: 'both' }}>
+      <View style={{ borderRadius: 26, padding: 20, backgroundImage: T.tint === 'light' ? NAVY : 'linear-gradient(135deg,#4a56d8,#1fb59d)', animationName: 'sgUp', animationDuration: '.5s', animationFillMode: 'both' }}>
         <RNText style={{ color: 'rgba(255,255,255,.8)', fontSize: 13 }}>{tr('Safety score')}</RNText>
         <RNText style={{ color: '#fff', fontSize: 44, fontWeight: '800', letterSpacing: -1 }}>{score}</RNText>
         <RNText style={{ color: 'rgba(255,255,255,.85)', fontSize: 13 }}>{f.has ? 'Based on blocked attempts reported by your children' : 'Starts counting when a child phone reports'}</RNText>
@@ -598,8 +598,8 @@ function SetupPin({ onSet }) {
 // ---------- Home / time ----------
 function HomeCards({ onGo }) {
   const items = [
-    ['chat', WEB ? '#6C7BFF' : '#30D158', 'Chat and groups', 'Chats, groups and status with your friends', () => onGo('chat'), null],
-    ['globe', WEB ? '#27D3B5' : '#0A84FF', 'DNS filter', 'Block adult sites on this device', () => onGo('dns'), null],
+    ['chat', WEB ? (T.tint === 'light' ? '#1B2B4A' : '#6C7BFF') : '#30D158', 'Chat and groups', 'Chats, groups and status with your friends', () => onGo('chat'), null],
+    ['globe', WEB ? (T.tint === 'light' ? '#3D5A80' : '#27D3B5') : '#0A84FF', 'DNS filter', 'Block adult sites on this device', () => onGo('dns'), null],
     ['shield', WEB ? '#FFB547' : '#FF9F0A', 'Profanity protection', "Bad words are blocked in chat. Parents can read their children's chats.", null, 'Always on'],
   ];
   return (
@@ -1399,7 +1399,7 @@ function Family({ onGo }) {
   if (!user || !me) return <ScrollView contentContainerStyle={s.page}>{head}<Glass><Text style={s.p}>Sign in from the Chat tab to manage your family.</Text><Btn title="Open Chat" onPress={() => onGo('chat')} /></Glass></ScrollView>;
   if (me.role !== 'parent') return <ScrollView contentContainerStyle={s.page}>{head}<Glass><Text style={s.p}>Your parent manages the limits, bedtime and blocked sites for this phone.</Text></Glass></ScrollView>;
   if (!kids.length) return <ScrollView contentContainerStyle={s.page}>{head}{WEB && (<>
-    <View style={{ borderRadius: 26, padding: 20, backgroundImage: 'linear-gradient(135deg,#4a56d8,#1fb59d)', animationName: 'sgUp', animationDuration: '.5s', animationFillMode: 'both' }}>
+    <View style={{ borderRadius: 26, padding: 20, backgroundImage: T.tint === 'light' ? NAVY : 'linear-gradient(135deg,#4a56d8,#1fb59d)', animationName: 'sgUp', animationDuration: '.5s', animationFillMode: 'both' }}>
       <RNText style={{ color: 'rgba(255,255,255,.8)', fontSize: 13 }}>{tr('Family')}</RNText>
       <RNText style={{ color: '#fff', fontSize: 26, fontWeight: '800', marginVertical: 4 }}>0 children linked</RNText>
     </View>
@@ -1441,7 +1441,7 @@ function Family({ onGo }) {
     <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
       {head}
       {WEB && (<>
-        <View style={{ borderRadius: 26, padding: 20, overflow: 'hidden', backgroundImage: 'linear-gradient(135deg,#4a56d8,#1fb59d)', animationName: 'sgUp', animationDuration: '.5s', animationFillMode: 'both' }}>
+        <View style={{ borderRadius: 26, padding: 20, overflow: 'hidden', backgroundImage: T.tint === 'light' ? NAVY : 'linear-gradient(135deg,#4a56d8,#1fb59d)', animationName: 'sgUp', animationDuration: '.5s', animationFillMode: 'both' }}>
           <RNText style={{ color: 'rgba(255,255,255,.8)', fontSize: 13 }}>{tr('Family')}</RNText>
           <RNText style={{ color: '#fff', fontSize: 26, fontWeight: '800', letterSpacing: -0.5, marginVertical: 4 }}>{kids.length} {kids.length === 1 ? 'child' : 'children'} linked</RNText>
           <RNText style={{ color: 'rgba(255,255,255,.85)', fontSize: 13.5 }}>{(kids.find((k) => k.uid === kid) || kids[0] || {}).name || ''}{ageH !== null ? (ageH < 0.25 ? ' · online' : ' · last seen ' + Math.round(ageH) + 'h ago') : ''}</RNText>
