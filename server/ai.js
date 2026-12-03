@@ -44,8 +44,8 @@ async function check({ idToken, text }) {
         generationConfig: { temperature: 0.2, maxOutputTokens: 300, responseMimeType: 'application/json' },
       }),
     });
-    const j = await r.json();
-    if (!r.ok) return { code: 502, body: { error: 'upstream' } };
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const msg = (j.error && j.error.message) || ''; console.log('ai upstream ' + r.status + ' ' + msg.slice(0, 300)); return { code: 502, body: { error: 'upstream', up: r.status, detail: msg.slice(0, 300) } }; }
     const raw = (((j.candidates || [])[0] || {}).content || {}).parts;
     const out = raw && raw[0] ? String(raw[0].text || '') : '';
     let risk = 'warn', answer = out.trim();
@@ -85,13 +85,13 @@ async function chat({ idToken, messages, files }) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: CHAT_SYSTEM }] }, contents: parts, generationConfig: { temperature: 0.3, maxOutputTokens: 2048 } }),
     });
-    const j = await r.json();
-    if (!r.ok) return { code: 502, body: { error: 'upstream' } };
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const msg = (j.error && j.error.message) || ''; console.log('ai upstream ' + r.status + ' ' + msg.slice(0, 300)); return { code: 502, body: { error: 'upstream', up: r.status, detail: msg.slice(0, 300) } }; }
     const ps = (((j.candidates || [])[0] || {}).content || {}).parts;
     const out = ps && ps[0] ? String(ps[0].text || '').trim() : '';
     if (!out) return { code: 502, body: { error: 'empty_answer' } };
     return { code: 200, body: { answer: out.slice(0, 12000) } };
   } catch (e) { return { code: 502, body: { error: 'upstream' } }; }
 }
-module.exports = { enabled, check, chat, cap: () => ({ used, cap: DAILY_CAP }) };
+module.exports = { enabled, check, chat, model: () => MODEL, cap: () => ({ used, cap: DAILY_CAP }) };
 

@@ -25,6 +25,7 @@ const MOBILECONFIG = `<?xml version="1.0" encoding="UTF-8"?>
 </dict></plist>`;
 const sched = require('./scheduler');
 const ai = require('./ai');
+const files = require('./files');
 const push = require('./push'); push.start();
 const readJson = (req) => new Promise((ok) => { let b = ''; req.on('data', (c) => { b += c; if (b.length > 20000) req.destroy(); }); req.on('end', () => { try { ok(JSON.parse(b)); } catch (e) { ok({}); } }); });
 http.createServer(async (req, res) => {
@@ -36,7 +37,17 @@ http.createServer(async (req, res) => {
     try { const body = await readJson(req); const r = await push.register(body); res.statusCode = r.code; return res.end(JSON.stringify(r)); }
     catch (e) { res.statusCode = 500; return res.end('{"error":"server"}'); }
   }
-  if (pn === '/api/ai/status') { res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store'); return res.end(JSON.stringify({ enabled: ai.enabled(), cap: ai.cap().cap })); }
+  if (pn === '/api/file/status') { res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store'); return res.end(JSON.stringify(files.status())); }
+  if (pn === '/api/file/up') {
+    if (req.method !== 'POST') { res.statusCode = 405; return res.end('{"error":"method"}'); }
+    return files.upload(req, res).catch(() => { res.statusCode = 500; res.end('{"error":"server"}'); });
+  }
+  if (pn.indexOf('/api/file/d/') === 0) {
+    const id = pn.slice('/api/file/d/'.length);
+    const u = new URL(req.url, 'http://x');
+    return files.download(req, res, id, u.searchParams.get('t') || '');
+  }
+  if (pn === '/api/ai/status') { res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store'); return res.end(JSON.stringify({ enabled: ai.enabled(), cap: ai.cap().cap, model: ai.model() })); }
   if (pn === '/api/ai/chat') {
     res.setHeader('Content-Type', 'application/json');
     if (req.method !== 'POST') { res.statusCode = 405; return res.end('{"error":"method"}'); }
