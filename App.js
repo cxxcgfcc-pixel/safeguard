@@ -154,7 +154,7 @@ function ChildSync() {
   useEffect(() => (Platform.OS === 'web' || !SG.available ? undefined : Sync.watchChild()), []);
   return null;
 }
-export default function Root() { return <><MessageNotifier /><ChildSync /><Toast />{Platform.OS === 'web' ? <WebApp /> : <NativeApp />}</>; }
+export default function Root() { return <><MessageNotifier /><ChildSync /><Toast /><ProfileHost />{Platform.OS === 'web' ? <WebApp /> : <NativeApp />}</>; }
 
 function WebApp() {
   const [tab, setTab] = useState('home');
@@ -845,7 +845,19 @@ function useBackLayer(active, close, key) {
   }, [active, key]);
 }
 const PHOTO_CACHE = {};
-function Avatar({ name, size = WEB ? 46 : 52, group, uid, photo }) {
+let PROFILE_OPEN = null;
+function openProfileByUid(uid) { if (PROFILE_OPEN && uid) ChatStore.getProfile(uid).then((q) => q && PROFILE_OPEN(q)).catch(() => {}); }
+function ProfileHost() {
+  const [p, setP] = useState(null);
+  useEffect(() => { PROFILE_OPEN = setP; return () => { if (PROFILE_OPEN === setP) PROFILE_OPEN = null; }; }, []);
+  return <ProfileView profile={p} onClose={() => setP(null)} />;
+}
+function Avatar(props) {
+  const el = <AvatarBase {...props} />;
+  if (!props.uid || props.group || props.noPress || props.photo) return el;
+  return <Pressable onPress={() => openProfileByUid(props.uid)} hitSlop={4}>{el}</Pressable>;
+}
+function AvatarBase({ name, size = WEB ? 46 : 52, group, uid, photo }) {
   const n = String(name || '?');
   const c = AV[(n.charCodeAt(0) + n.length) % AV.length];
   const [ph, setPh] = useState(uid && PHOTO_CACHE[uid] ? PHOTO_CACHE[uid] : '');
@@ -869,7 +881,7 @@ function ProfileView({ profile, onClose, actionTitle, onAction }) {
   useBackLayer(!!profile, onClose);
   if (!profile) return null;
   return (
-    <Portal><Pressable onPress={onClose} style={{ position: WEB ? 'fixed' : 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(20,33,61,0.35)', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: 24 }}>
+    <Portal><Pressable onPress={onClose} style={{ position: WEB ? 'fixed' : 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(20,33,61,0.35)', alignItems: 'center', justifyContent: 'center', zIndex: 300, padding: 24 }}>
       <Pressable onPress={() => {}} style={[{ width: '100%', maxWidth: 360, borderRadius: 26, padding: 24, alignItems: 'center', gap: 6, backgroundColor: T.tint === 'light' ? 'rgba(255,255,255,0.92)' : T.navBg, borderWidth: 1, borderColor: T.border2 }, WEB && { animationName: 'sgPop', animationDuration: '.25s', animationFillMode: 'both' }]}>
         <Avatar name={profile.name} size={110} photo={profile.photo} />
         <RNText style={{ color: T.text, fontSize: 22, fontWeight: '800', marginTop: 8 }}>{profile.name || profile.username}</RNText>
@@ -1143,7 +1155,7 @@ function StoryViewer({ me, items, startAt = 0, onClose }) {
 function RingAvatar({ name, uid, unseen, size = 56, plus }) {
   return (
     <View style={{ width: size + 12, height: size + 12, borderRadius: (size + 12) * 0.36, alignItems: 'center', justifyContent: 'center', ...(WEB ? { backgroundImage: unseen ? GR() : 'none', backgroundColor: unseen ? undefined : T.ring } : null) }}>
-      <View style={{ padding: 3, borderRadius: (size + 6) * 0.36, backgroundColor: T.bg }}><Avatar uid={uid} name={name} size={size} /></View>
+      <View style={{ padding: 3, borderRadius: (size + 6) * 0.36, backgroundColor: T.bg }}><Avatar uid={uid} name={name} size={size} noPress /></View>
       {plus && <View style={{ position: 'absolute', right: 0, bottom: 0, width: 24, height: 24, borderRadius: 12, backgroundColor: T.accent, borderWidth: 2, borderColor: T.bg, alignItems: 'center', justifyContent: 'center' }}><RNText style={{ color: '#fff', fontWeight: '800', lineHeight: 18 }}>+</RNText></View>}
     </View>
   );
@@ -1461,7 +1473,7 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
       <Animated.View style={{ flex: 1, backgroundColor: T.wall, ...(WEB ? wallStyle : null), opacity: enter, transform: [{ translateX: enter.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }] }}>
         <View style={{ backgroundColor: WEB ? 'transparent' : T.head, paddingTop: SAFE_TOP + (WEB ? 14 : 8), paddingBottom: 8, paddingHorizontal: WEB ? 16 : 8, flexDirection: 'row', alignItems: 'center', gap: WEB ? 12 : 8 }}>
           {WEB ? <Pressable onPress={onBack} style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: T.glass, borderWidth: 1, borderColor: T.border2, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={22} color={T.text} /></Pressable> : <Pressable onPress={onBack} style={{ padding: 6 }}><Icon name="back" size={24} color={T.headText} /></Pressable>}
-          <Pressable onPress={() => { const u = (chat.participants || []).find((x) => x !== me.uid) || (chat.participants || [])[0]; if (u && chat.kind !== 'group') ChatStore.getProfile(u).then((q) => q && setProfView(q)).catch(() => {}); }}><Avatar uid={(chat.participants || []).find((u) => u !== me.uid) || (chat.participants || [])[0]} name={chat.title} size={WEB ? 44 : 38} group={chat.kind === 'group'} /></Pressable>
+          <Avatar uid={(chat.participants || []).find((u) => u !== me.uid) || (chat.participants || [])[0]} name={chat.title} size={WEB ? 44 : 38} group={chat.kind === 'group'} />
           <View style={{ flex: 1 }}>
             <RNText numberOfLines={1} style={{ color: T.headText, fontSize: 17, fontWeight: '600' }}>{chat.title}</RNText>
             <Text style={{ color: T.headText, opacity: 0.7, fontSize: 12 }}>{readOnly ? 'Read only. You are viewing as a parent.' : me.role === 'child' ? 'Your parent can see your chats.' : ' '}</Text>
