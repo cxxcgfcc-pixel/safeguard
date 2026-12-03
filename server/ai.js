@@ -7,6 +7,17 @@ const KEY = process.env.GEMINI_API_KEY || process.env.GEMINI_API || '';
 const MODELS = (process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : []).concat(['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen']);
 let active = MODELS[0]; // the model that last answered
 const DAILY_CAP = Number(process.env.AI_DAILY_CAP || 300); // hard cost ceiling per day per instance
+// Image generation/editing is paid-tier only on Google's side; it stays off unless the owner switches it on.
+const IMAGE_MODELS = (process.env.GEMINI_IMAGE_MODEL ? [process.env.GEMINI_IMAGE_MODEL] : []).concat(['gemini-3.1-flash-lite-image', 'gemini-3.1-flash-image']);
+const IMAGE_DAILY_CAP = Number(process.env.AI_IMAGE_DAILY_CAP || 20);
+let imgDay = '', imgUsed = 0;
+// Off by default: turn on with AI_IMAGES=on once billing is enabled on the Google project.
+const imagesOn = () => !!KEY && process.env.AI_IMAGES === 'on';
+function imagesUnderCap() {
+  const d = new Date().toISOString().slice(0, 10);
+  if (d !== imgDay) { imgDay = d; imgUsed = 0; }
+  return imgUsed < IMAGE_DAILY_CAP;
+}
 let day = '', used = 0;
 const enabled = () => !!KEY;
 function underCap() {
@@ -122,6 +133,69 @@ async function chat({ idToken, messages, files }) {
     return { code: 200, body: { answer: out.slice(0, 12000) } };
   } catch (e) { return { code: 502, body: { error: 'upstream' } }; }
 }
+// Image generation and editing. Same key, but Google serves image models on the paid tier only.
+const IMG_SYSTEM = [
+  'You make and edit pictures for a family safety chat app used by a parent and a child in Egypt.',
+  'Keep everything child-safe: no nudity or sexual content, no violence or gore, no hate, no drugs, no scary imagery, no real people likeness, no text that insults anyone.',
+  'If the request asks for any of that, refuse in one short sentence and offer a harmless alternative.',
+  'For an edit, change only what the user asked for and keep the rest of the picture as it is.',
+].join(' ');
+const UNSAFE = /(nude|naked|porn|sex|sexual|nsfw|gore|bloody|behead|corpse|kill (him|her|them)|terrorist|\bnazi\b|عريان|عريانة|عارية|بورن|جنس|سكس|عورة|دماء|جثة|اقتل|ارهابي|إرهابي)/i;
+async function image({ idToken, prompt, image: img, mode }) {
+  const uid = await uidOf(idToken);
+  if (!uid) return { code: 401, body: { error: 'auth' } };
+  if (!enabled()) return { code: 503, body: { error: 'ai_off' } };
+  if (!imagesOn()) return { code: 503, body: { error: 'images_off' } };
+  const p = String(prompt || '').replace(/\s+/g, ' ').trim().slice(0, 800);
+  if (p.length < 2) return { code: 400, body: { error: 'empty' } };
+  if (UNSAFE.test(p)) return { code: 400, body: { error: 'unsafe', answer: 'مش هقدر أعمل الصورة دي. جرّب حاجة تانية لطيفة.' } };
+  const isEdit = mode === 'edit' || (!!img && mode !== 'gen');
+  let parts = [{ text: (isEdit ? 'Edit this picture. Change only: ' : 'Make a picture of: ') + p }];
+  if (isEdit) {
+    const m = String(img || '');
+    const b64 = m.indexOf('base64,') > -1 ? m.split('base64,')[1] : m;
+    const mime = /^data:(image\/[a-z+]+);base64,/i.test(m) ? m.slice(5, m.indexOf(';')) : 'image/jpeg';
+    if (!b64 || b64.length < 100) return { code: 400, body: { error: 'no_image' } };
+    if (b64.length > 6000000) return { code: 413, body: { error: 'image_too_big' } };
+    parts.push({ inlineData: { mimeType: mime, data: b64 } });
+  }
+  if (!imagesUnderCap()) return { code: 429, body: { error: 'limit' } };
+  imgUsed++;
+  const payload = {
+    systemInstruction: { parts: [{ text: IMG_SYSTEM }] },
+    contents: [{ role: 'user', parts }],
+    generationConfig: { responseModalities: ['TEXT', 'IMAGE'] },
+    safetySettings: [
+      { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_LOW_AND_ABOVE' },
+      { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_LOW_AND_ABOVE' },
+      { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_LOW_AND_ABOVE' },
+      { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_LOW_AND_ABOVE' },
+    ],
+  };
+  let last = null;
+  for (const m of IMAGE_MODELS) {
+    try {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent?key=' + KEY, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) {
+        const ps = (((j.candidates || [])[0] || {}).content || {}).parts || [];
+        const im = ps.find((x) => x.inlineData && x.inlineData.data);
+        const txt = ps.filter((x) => x.text).map((x) => x.text).join(' ').trim();
+        if (im) return { code: 200, body: { image: 'data:' + (im.inlineData.mimeType || 'image/png') + ';base64,' + im.inlineData.data, text: txt.slice(0, 300), model: m } };
+        const why = ((j.candidates || [])[0] || {}).finishReason || '';
+        return { code: 502, body: { error: 'no_image', answer: txt.slice(0, 300), finish: why, model: m } };
+      }
+      const msg = (j.error && j.error.message) || '';
+      console.log('ai image upstream ' + m + ' ' + r.status + ' ' + msg.slice(0, 300));
+      last = { up: r.status, detail: msg.slice(0, 300), model: m };
+      const retriable = r.status === 404 || r.status === 429 || r.status >= 500 || /no longer available|not found|high demand|not available|billing/i.test(msg);
+      if (!retriable) return { code: 502, body: { error: 'upstream', up: r.status, detail: msg.slice(0, 300), model: m } };
+    } catch (e) { last = { up: 0, detail: String((e && e.message) || 'net').slice(0, 160), model: m }; }
+  }
+  return { code: 502, body: { error: 'upstream', up: (last || {}).up, detail: (last || {}).detail, model: (last || {}).model } };
+}
 // Latency probe: time one plain call against a named model. Auth required; no key ever leaves the server.
 async function bench({ idToken, model, text }) {
   const uid = await uidOf(idToken);
@@ -144,5 +218,5 @@ async function bench({ idToken, model, text }) {
     return { code: 200, body: { model: m, ok: r.ok, up: r.status, ms, chars: out.length, text: out, detail: r.ok ? '' : msg.slice(0, 160) } };
   } catch (e) { return { code: 200, body: { model: m, ok: false, up: 0, ms: Date.now() - t0, detail: String((e && e.message) || 'net').slice(0, 120) } }; }
 }
-module.exports = { enabled, check, chat, list, bench, model: () => active, models: () => MODELS, cap: () => ({ used, cap: DAILY_CAP }) };
+module.exports = { enabled, check, chat, list, bench, image, imagesOn, imageModels: () => IMAGE_MODELS, model: () => active, models: () => MODELS, cap: () => ({ used, cap: DAILY_CAP }) };
 
