@@ -497,6 +497,16 @@ async function shrinkImage(file, maxDim = 900, q = 0.5) {
   return c.toDataURL('image/jpeg', q).split(',')[1];
 }
 
+// A photo for the AI chat: shrunk until the whole request stays small (about 900 KB of base64).
+async function photoForAI(file) {
+  let b64 = '';
+  for (const [d, q] of [[1024, 0.8], [800, 0.6], [640, 0.45]]) {
+    b64 = await shrinkImage(file, d, q);
+    if (b64.length <= 900000) break;
+  }
+  return 'data:image/jpeg;base64,' + b64;
+}
+
 const SITE_URL = 'https://safeguard-p9uk.onrender.com/?app=1';
 const SG_FNS = ['openAccessibilitySettings', 'openAppInfo', 'setLimitMinutes', 'setExtraKeywords', 'addBonusMinutes', 'resetUsage', 'requestAdmin', 'setBedtime', 'setAppLimits', 'setAllowedWords'];
 function NativeWebApp() {
@@ -1582,7 +1592,7 @@ function AiRoom({ me, onBack }) {
         const f = await pickWeb('image/*');
         if (!f) return;
         if ((f.size || 0) > 8 * 1024 * 1024) { setNote(tr('Photo up to 8 MB.')); return; }
-        dataUrl = 'data:image/jpeg;base64,' + await shrinkImage(f, 1024, 0.8);
+        dataUrl = await photoForAI(f);
       } else {
         const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (!perm || !perm.granted) { setNote(tr('Allow photos to use this.')); return; }

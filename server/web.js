@@ -27,7 +27,16 @@ const sched = require('./scheduler');
 const ai = require('./ai');
 const files = require('./files');
 const push = require('./push'); push.start();
-const readJson = (req) => new Promise((ok) => { let b = ''; req.on('data', (c) => { b += c; if (b.length > 20000) req.destroy(); }); req.on('end', () => { try { ok(JSON.parse(b)); } catch (e) { ok({}); } }); });
+// Reads a JSON body. `limit` is in characters; over the limit we stop buffering and
+// answer 413 instead of killing the socket (a killed socket shows up as an empty 502).
+const readJson = (req, limit) => new Promise((ok) => {
+  const max = limit || 20000;
+  let b = '', big = false;
+  req.on('data', (c) => { if (big) return; b += c; if (b.length > max) { big = true; b = ''; } });
+  req.on('error', () => ok({ __too_big: big }));
+  req.on('end', () => { if (big) return ok({ __too_big: true }); try { ok(JSON.parse(b)); } catch (e) { ok({}); } });
+});
+const BIG_BODY = 6000000;
 http.createServer(async (req, res) => {
   const pn = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (pn === '/health') { res.setHeader('Content-Type', 'text/plain'); res.setHeader('Cache-Control', 'no-store'); return res.end('ok'); }
@@ -57,7 +66,7 @@ http.createServer(async (req, res) => {
   if (pn === '/api/ai/image') {
     res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store');
     if (req.method !== 'POST') { res.statusCode = 405; return res.end('{"error":"method"}'); }
-    try { const body = await readJson(req); const r = await ai.image(body); res.statusCode = r.code; return res.end(JSON.stringify(r.body)); }
+    try { const body = await readJson(req, BIG_BODY); if (body.__too_big) { res.statusCode = 413; return res.end('{"error":"too_big"}'); } const r = await ai.image(body); res.statusCode = r.code; return res.end(JSON.stringify(r.body)); }
     catch (e) { res.statusCode = 500; return res.end('{"error":"server"}'); }
   }
   if (pn === '/api/ai/bench') {
@@ -74,7 +83,7 @@ http.createServer(async (req, res) => {
   if (pn === '/api/ai/chat') {
     res.setHeader('Content-Type', 'application/json');
     if (req.method !== 'POST') { res.statusCode = 405; return res.end('{"error":"method"}'); }
-    try { const body = await readJson(req); const r = await ai.chat(body); res.statusCode = r.code; return res.end(JSON.stringify(r.body)); }
+    try { const body = await readJson(req, BIG_BODY); if (body.__too_big) { res.statusCode = 413; return res.end('{"error":"too_big"}'); } const r = await ai.chat(body); res.statusCode = r.code; return res.end(JSON.stringify(r.body)); }
     catch (e) { res.statusCode = 500; return res.end('{"error":"server"}'); }
   }
   if (pn === '/api/ai/check') {
