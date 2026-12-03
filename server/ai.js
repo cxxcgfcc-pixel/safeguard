@@ -127,12 +127,15 @@ async function stickerCheck({ idToken, image: img }) {
   if (!underCap()) return { code: 429, body: { error: 'limit' } };
   used++;
   try {
-    const res = await gen({
+    const ask = () => gen({
       systemInstruction: { parts: [{ text: STICKER_SYSTEM }] },
       contents: [{ role: 'user', parts: [{ text: 'Check this picture for the sticker list.' }, { inlineData: { mimeType: mime, data: b64 } }] }],
       generationConfig: { temperature: 0, maxOutputTokens: 120, responseMimeType: 'application/json' },
     });
-    if (!res.ok) return { code: 502, body: { error: 'upstream', model: (res.err || {}).model } };
+    let res = await ask();
+    // The free tier goes through busy spells where every model answers 503; one short retry usually clears it.
+    if (!res.ok) { await new Promise((r) => setTimeout(r, 900)); res = await ask(); }
+    if (!res.ok) return { code: 502, body: { error: 'upstream', model: (res.err || {}).model, busy: (res.err || {}).up === 503 || (res.err || {}).up === 429 } };
     let raw = ((((res.j.candidates || [])[0] || {}).content || {}).parts || [{}])[0].text || '';
     raw = String(raw).replace(/^\s*```(?:json)?/i, '').replace(/```\s*$/, '').trim();
     let p = null; try { p = JSON.parse(raw); } catch (e) { p = null; }

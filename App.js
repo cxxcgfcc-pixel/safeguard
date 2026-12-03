@@ -2008,6 +2008,7 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
       if (r.status === 429) setWarn('We have reached the sticker check limit for today. Try again tomorrow.');
       else if (r.status === 401) setWarn('Sign in again to add your own stickers.');
       else if (r.status === 413) setWarn('That photo is too big for a sticker. Pick a smaller one.');
+      else if (r.status === 502 && j && j.busy) setWarn(L2('الموديل مشغول دلوقتي، جرّب تاني بعد دقيقة.', 'The checker is busy right now. Try again in a minute.'));
       else if (!r.ok) setWarn('Could not check that photo right now. Try again.');
       else if (!j.ok) setWarn(j.why || 'That photo is not suitable as a sticker.');
       else { saveStickers([{ id: String(Date.now()), b64, at: Date.now() }].concat(myStickers).slice(0, 12)); }
