@@ -62,7 +62,8 @@ http.createServer(async (req, res) => {
   // a retired model or a Firestore outage shows up here instead of on a child's screen.
   // Public on purpose (no secrets in the reply) and cached for 60 s so it cannot be hammered.
   if (pn === '/api/health/deep') {
-    res.setHeader('Content-Type', 'application/json');
+    // Plain text on purpose: easy for a person, a curl or a crawler to read.
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
     const now = Date.now();
     if (healthCache && now - healthCache.at < 60000) { res.statusCode = healthCache.code; return res.end(healthCache.text); }
@@ -80,7 +81,11 @@ http.createServer(async (req, res) => {
       body.firestore = { ok: r.status < 500, status: r.status, ms: Date.now() - t1 };
     } catch (e) { body.firestore = { ok: false, ms: Date.now() - t1, detail: 'net' }; }
     body.ok = !!(body.ai && body.ai.ok && body.firestore && body.firestore.ok);
-    const text = JSON.stringify(body);
+    const text = [
+      (body.ok ? 'ok' : 'BROKEN') + ' at ' + body.at + ' commit ' + (body.commit || '?') + ' up ' + body.up + 's',
+      'ai ' + (body.ai.ok ? 'ok' : 'FAIL') + ' model=' + (body.ai.model || '?') + ' ' + body.ai.ms + 'ms ' + (body.ai.detail || ''),
+      'firestore ' + (body.firestore.ok ? 'ok' : 'FAIL') + ' status=' + (body.firestore.status || '?') + ' ' + body.firestore.ms + 'ms ' + (body.firestore.detail || ''),
+    ].join('\n') + '\n';
     healthCache = { at: now, code: body.ok ? 200 : 503, text };
     res.statusCode = healthCache.code;
     return res.end(text);
