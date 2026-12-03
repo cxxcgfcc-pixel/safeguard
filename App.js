@@ -850,10 +850,11 @@ function Avatar({ name, size = WEB ? 46 : 52, group, uid, photo }) {
     </View>
   );
 }
+const Portal = ({ children }) => (WEB && typeof document !== 'undefined' ? require('react-dom').createPortal(children, document.body) : children);
 function ProfileView({ profile, onClose, actionTitle, onAction }) {
   if (!profile) return null;
   return (
-    <Pressable onPress={onClose} style={{ position: WEB ? 'fixed' : 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(20,33,61,0.35)', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: 24 }}>
+    <Portal><Pressable onPress={onClose} style={{ position: WEB ? 'fixed' : 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(20,33,61,0.35)', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: 24 }}>
       <Pressable onPress={() => {}} style={[{ width: '100%', maxWidth: 360, borderRadius: 26, padding: 24, alignItems: 'center', gap: 6, backgroundColor: T.tint === 'light' ? 'rgba(255,255,255,0.92)' : T.navBg, borderWidth: 1, borderColor: T.border2 }, WEB && { animationName: 'sgPop', animationDuration: '.25s', animationFillMode: 'both' }]}>
         <Avatar name={profile.name} size={110} photo={profile.photo} />
         <RNText style={{ color: T.text, fontSize: 22, fontWeight: '800', marginTop: 8 }}>{profile.name || profile.username}</RNText>
@@ -865,7 +866,7 @@ function ProfileView({ profile, onClose, actionTitle, onAction }) {
           <Btn kind="ghost" title="Close" onPress={onClose} />
         </View>
       </Pressable>
-    </Pressable>
+    </Pressable></Portal>
   );
 }
 function ChatRow({ name, last, time, group, uid, onPress, children }) {
@@ -1076,7 +1077,7 @@ function StoryViewer({ me, items, startAt = 0, onClose }) {
   };
   const hasImg = it.media && it.media.data;
   return (
-    <View style={{ position: 'fixed', left: 0, right: 0, top: 0, bottom: 0, zIndex: 100, backgroundColor: '#0d1424', alignItems: 'center' }}>
+    <Portal><View style={{ position: 'fixed', left: 0, right: 0, top: 0, bottom: 0, zIndex: 100, backgroundColor: '#0d1424', alignItems: 'center' }}>
       <View style={{ flex: 1, width: '100%', maxWidth: 560, backgroundImage: hasImg ? 'none' : NAVY, justifyContent: 'center' }}>
         {hasImg && <Image source={{ uri: `data:${it.media.mime};base64,${it.media.data}` }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} resizeMode="contain" />}
         {!hasImg && <RNText style={{ color: '#fff', fontSize: 26, fontWeight: '700', textAlign: 'center', padding: 28 }}>{containsProfanity(it.text) ? 'Message hidden: bad language' : it.text}</RNText>}
@@ -1119,7 +1120,7 @@ function StoryViewer({ me, items, startAt = 0, onClose }) {
             : <Pressable onPress={() => setShowReact((v) => !v)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 22, paddingVertical: 10, paddingHorizontal: 18 }}><RNText style={{ color: '#fff', fontWeight: '700' }}>❤️ React</RNText></Pressable>}
         </View>
       </View>
-    </View>
+    </View></Portal>
   );
 }
 
