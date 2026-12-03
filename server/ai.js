@@ -355,5 +355,43 @@ async function design({ idToken, text }) {
     return { code: 200, body: { design: true, patch: v.patch, dropped: v.dropped, said: String(parsed.said || '').slice(0, 160) } };
   } catch (e) { return { code: 502, body: { error: 'upstream' } }; }
 }
-module.exports = { enabled, selfTest, design, sanitizeDesign, check, chat, list, bench, link, image, imagesOn, imageModels: () => IMAGE_MODELS, model: () => active, models: () => MODELS, cap: () => ({ used, cap: DAILY_CAP }) };
+// ---------- Memes: our own frames, AI-written Egyptian caption, drawn locally ----------
+const MEME_FRAMES = ['top', 'bubble', 'split', 'sheet'];
+const MEME_TEXT = (v, max) => {
+  const t = String(v == null ? '' : v).replace(/[<>{}\\\\]/g, '').replace(/\s+/g, ' ').trim();
+  return t && t.length <= max ? t : '';
+};
+const MEME_SYSTEM = [
+  'You write ONE short, kind, funny caption in Egyptian colloquial Arabic for a family safety app used by a parent and a child in Egypt.',
+  'Keep it gentle: no rudeness, no insults, no politics, no religion, nothing about how anyone looks, nothing scary or adult.',
+  'Pick a frame: "top" (one line at the top of a cartoon scene), "bubble" (one line said by a cartoon character), "split" (two short lines, setup then punchline), "sheet" (one short celebratory line).',
+  'Answer ONLY with JSON: {"frame":"top","caption":"...","caption2":"..."} . caption at most 60 characters, caption2 at most 40 and only used with the split frame.',
+].join(' ');
+async function meme({ idToken, text }) {
+  const uid = await uidOf(idToken);
+  if (!uid) return { code: 401, body: { error: 'auth' } };
+  if (!enabled()) return { code: 503, body: { error: 'ai_off' } };
+  const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  if (t.length < 2) return { code: 400, body: { error: 'empty' } };
+  if (!underCap()) return { code: 429, body: { error: 'limit' } };
+  used++;
+  try {
+    const res = await gen({
+      systemInstruction: { parts: [{ text: MEME_SYSTEM }] },
+      contents: [{ role: 'user', parts: [{ text: t }] }],
+      generationConfig: { temperature: 0.9, maxOutputTokens: 200, responseMimeType: 'application/json' },
+    });
+    if (!res.ok) return { code: 502, body: { error: 'upstream', model: (res.err || {}).model } };
+    const parts = (((res.j.candidates || [])[0] || {}).content || {}).parts;
+    const raw = parts && parts[0] ? String(parts[0].text || '') : '';
+    let p = null; try { p = JSON.parse(raw); } catch (e) { p = null; }
+    if (!p) return { code: 502, body: { error: 'bad_answer' } };
+    const frame = MEME_FRAMES.indexOf(String(p.frame)) > -1 ? String(p.frame) : 'top';
+    const caption = MEME_TEXT(p.caption, 60);
+    const caption2 = MEME_TEXT(p.caption2, 40);
+    if (!caption) return { code: 502, body: { error: 'bad_answer' } };
+    return { code: 200, body: { frame, caption, caption2 } };
+  } catch (e) { return { code: 502, body: { error: 'upstream' } }; }
+}
+module.exports = { enabled, selfTest, design, sanitizeDesign, meme, check, chat, list, bench, link, image, imagesOn, imageModels: () => IMAGE_MODELS, model: () => active, models: () => MODELS, cap: () => ({ used, cap: DAILY_CAP }) };
 

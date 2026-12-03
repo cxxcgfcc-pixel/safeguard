@@ -8,6 +8,7 @@ import * as Clipboard from 'expo-clipboard';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { containsProfanity } from './src/filters';
 import { Sticker, STICKERS } from './src/stickers';
+import { Meme } from './src/memes';
 import * as SG from './modules/safeguard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
@@ -1553,6 +1554,9 @@ function AiRoom({ me, onBack }) {
   const [imgText, setImgText] = useState('');
   const [imgBusy, setImgBusy] = useState(false);
   const [photo, setPhoto] = useState(null);
+  const [memeSheet, setMemeSheet] = useState(false);
+  const [memeText, setMemeText] = useState('');
+  const [memeBusy, setMemeBusy] = useState(false);
   const ref = useRef(null);
   useEffect(() => { fetch('/api/ai/status').then((r) => r.json()).then((j) => setImgOn(!!(j && j.images))).catch(() => {}); }, []);
   useEffect(() => { AsyncStorage.getItem(storeKey).then((v) => { try { setMsgs(v ? JSON.parse(v) : []); } catch (e) { setMsgs([]); } }).catch(() => {}).then(() => setReady(true)); }, [storeKey]);
@@ -1662,6 +1666,25 @@ function AiRoom({ me, onBack }) {
     setBusy(false);
   };
 
+  const makeMeme = async () => {
+    const topic = memeText.trim();
+    if (memeBusy || !topic) return;
+    setMemeBusy(true); setNote('');
+    try {
+      const idToken = await ChatStore.getIdToken();
+      const r = await fetch('/api/ai/meme', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, text: topic }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 429) setNote(L2('وصلنا حد الميمات النهاردة. جرب بكرة.', "That is today's meme limit. Try again tomorrow."));
+      else if (!r.ok || !j.caption) setNote(L2('مقدرتش أعمل الميم. جرب تاني.', 'Could not make that meme. Try again.'));
+      else if (containsProfanity(j.caption) || containsProfanity(j.caption2 || '')) setNote(L2('الكلام ده مش مسموح هنا.', 'That wording is not allowed here.'));
+      else {
+        setMsgs((cur) => cur.concat([{ id: 'a' + Date.now(), role: 'model', text: '', meme: { frame: j.frame, caption: j.caption, caption2: j.caption2 || '' }, at: Date.now() }]));
+        setMemeSheet(false); setMemeText('');
+      }
+    } catch (e) { setNote(L2('مفيش اتصال بالسيرفر.', 'No connection to the server.')); }
+    setMemeBusy(false);
+  };
+
   const pickPhoto = async () => {
     setNote('');
     try {
@@ -1734,6 +1757,7 @@ function AiRoom({ me, onBack }) {
           <Pressable onLongPress={() => item.role === 'model' && saveReply(item)} delayLongPress={300} style={{ alignSelf: item.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '88%', marginBottom: 6 }}>
             <View style={{ backgroundColor: item.role === 'user' ? T.bOutBg : T.bubbleIn, borderRadius: 14, padding: 10 }}>
               {!!item.image && <Image source={{ uri: item.image }} style={{ width: 220, height: 220, borderRadius: 12, marginBottom: 6, backgroundColor: T.fill }} resizeMode="cover" />}
+              {!!item.meme && <View style={{ marginBottom: 6 }}><Meme frame={item.meme.frame} caption={item.meme.caption} caption2={item.meme.caption2} width={260} /></View>}
               {!!item.sticker && STICKERS[item.sticker] && <View style={{ alignItems: 'center', marginBottom: 6 }}>
                 <Sticker id={item.sticker} size={104} />
                 <RNText style={{ color: T.sub, fontSize: 12, marginTop: 2 }}>{STICKERS[item.sticker].label}</RNText>
@@ -1777,9 +1801,20 @@ function AiRoom({ me, onBack }) {
           </View>
         </View>
       )}
+      {!!memeSheet && (
+        <View style={{ margin: 10, marginBottom: 2, padding: 12, borderRadius: 16, backgroundColor: T.glass, borderWidth: 1, borderColor: T.border2, gap: 8 }}>
+          <Text style={{ color: T.text, fontSize: 15, fontWeight: '700' }}>{L2('اعمل ميم', 'Make a meme')}</Text>
+          <TextInput value={memeText} onChangeText={setMemeText} placeholder={L2('اكتب الموضوع، مثلاً: الواجب', 'Say the topic, e.g. homework')} placeholderTextColor={T.ph} style={[s.input, WEB && { outlineStyle: 'none' }]} />
+          <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
+            <Btn small kind="ghost" title={L2('إلغاء', 'Cancel')} onPress={() => { setMemeSheet(false); setMemeText(''); }} />
+            <Btn small title={L2('اعملها', 'Make it')} onPress={makeMeme} disabled={memeBusy} />
+          </View>
+        </View>
+      )}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6, paddingBottom: 10 }}>
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: T.bubbleIn, borderRadius: WEB ? 22 : 26, paddingHorizontal: 8, minHeight: 46 }}>
-          <TextInput style={[s.input, { flex: 1, minWidth: 0 }, WEB && { outlineStyle: 'none', outlineWidth: 0, backgroundColor: 'transparent', borderWidth: 0 }]} value={text} onChangeText={setText} placeholder={tr('Ask ' + AI_NAME)} placeholderTextColor={T.ph} onSubmitEditing={() => send()} />
+          <TextInput style={[s.input, { flex: 1, minWidth: 0 }, WEB && { outlineStyle: 'none', outlineWidth: 0, backgroundColor: 'transparent', borderWidth: 0 }]} value={text} onChangeText={setText} placeholder={tr('Ask ' + aiName())} placeholderTextColor={T.ph} onSubmitEditing={() => send()} />
+          <Pressable onPress={() => { setMemeSheet((v) => !v); setNote(''); }} style={{ padding: 8 }}><RNText style={{ fontSize: 17 }}>😄</RNText></Pressable>
           <Pressable onPress={addPhoto} style={{ padding: 8 }}><RNText style={{ fontSize: 17 }}>📷</RNText></Pressable>
           {!!imgOn && <Pressable onPress={() => { setImgSheet((v) => !v); setNote(''); }} style={{ padding: 8 }}><RNText style={{ fontSize: 18 }}>🖼️</RNText></Pressable>}
           <Pressable onPress={addFiles} style={{ padding: 8 }}><Icon name="clip" size={21} color={T.sub} sw={2} /></Pressable>
