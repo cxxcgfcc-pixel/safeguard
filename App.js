@@ -830,7 +830,7 @@ function Chat({ needParent, onRoom, sec, onHome }) {
 
 const AV = Platform.OS === 'web' ? ['#6C7BFF', '#27D3B5', '#FF7A9C', '#FFB547', '#9B6CFF', '#2FB4FF', '#FF5D7A'] : ['#5E5CE6', '#FF6B5B', '#30B27A', '#BF5AF2', '#FF9F0A', '#32ADE6', '#FF375F'];
 const PHOTO_CACHE = {};
-function Avatar({ name, size = WEB ? 46 : 52, group, uid }) {
+function Avatar({ name, size = WEB ? 46 : 52, group, uid, photo }) {
   const n = String(name || '?');
   const c = AV[(n.charCodeAt(0) + n.length) % AV.length];
   const [ph, setPh] = useState(uid && PHOTO_CACHE[uid] ? PHOTO_CACHE[uid] : '');
@@ -842,11 +842,29 @@ function Avatar({ name, size = WEB ? 46 : 52, group, uid }) {
     return () => { on = false; };
   }, [uid]);
   const br = WEB ? size * 0.34 : size / 2;
-  if (ph) return <Image source={{ uri: ph }} style={{ width: size, height: size, borderRadius: br }} />;
+  if (photo || ph) return <Image source={{ uri: photo || ph }} style={{ width: size, height: size, borderRadius: br }} />;
   return (
     <View style={{ width: size, height: size, borderRadius: br, backgroundColor: c, alignItems: 'center', justifyContent: 'center' }}>
       {group ? <Icon name="groups" size={size * 0.5} color="#fff" /> : <RNText style={{ color: '#fff', fontSize: size * 0.42, fontWeight: '600' }}>{n.trim().charAt(0).toUpperCase()}</RNText>}
     </View>
+  );
+}
+function ProfileView({ profile, onClose, actionTitle, onAction }) {
+  if (!profile) return null;
+  return (
+    <Pressable onPress={onClose} style={{ position: WEB ? 'fixed' : 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(20,33,61,0.35)', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: 24 }}>
+      <Pressable onPress={() => {}} style={[{ width: '100%', maxWidth: 360, borderRadius: 26, padding: 24, alignItems: 'center', gap: 6, backgroundColor: T.tint === 'light' ? 'rgba(255,255,255,0.92)' : T.navBg, borderWidth: 1, borderColor: T.border2 }, WEB && { animationName: 'sgPop', animationDuration: '.25s', animationFillMode: 'both' }]}>
+        <Avatar name={profile.name} size={110} photo={profile.photo} />
+        <RNText style={{ color: T.text, fontSize: 22, fontWeight: '800', marginTop: 8 }}>{profile.name || profile.username}</RNText>
+        {!!profile.username && <RNText style={{ color: T.sub, fontSize: 14 }}>@{profile.username}</RNText>}
+        {!!profile.bio && <RNText style={{ color: T.p, fontSize: 15, textAlign: 'center', marginTop: 6 }}>{profile.bio}</RNText>}
+        {!profile.bio && <RNText style={{ color: T.sub, fontSize: 13, marginTop: 6 }}>No bio yet</RNText>}
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+          {!!onAction && <Btn title={actionTitle || 'Message'} onPress={onAction} />}
+          <Btn kind="ghost" title="Close" onPress={onClose} />
+        </View>
+      </Pressable>
+    </Pressable>
   );
 }
 function ChatRow({ name, last, time, group, uid, onPress, children }) {
@@ -879,6 +897,7 @@ function ChatList({ me, sec, onHome, onOpen, onMonitor, onLogout }) {
   const [adding, setAdding] = useState(false);
   const [menu, setMenu] = useState(false);
   const [uname, setUname] = useState('');
+  const [found, setFound] = useState(null);
   const [msg, setMsg] = useState('');
   const [q, setQ] = useState('');
   useEffect(() => ChatStore.listMyChats(me.uid, setChats, () => setMsg('No connection to the chat server.')), [me.uid]);
@@ -890,14 +909,21 @@ function ChatList({ me, sec, onHome, onOpen, onMonitor, onLogout }) {
     try {
       const other = await ChatStore.findUser(u);
       if (!other) { setMsg('No user with exactly this username.'); return; }
+      setFound(other);
+    } catch (e) { setMsg('Could not open the chat.'); }
+  };
+  const confirmFound = async () => {
+    const other = found; if (!other) return;
+    try {
       setMsg('Friend request sent.');
       const id = await ChatStore.openChat(me, other);
-      setUname('');
+      setUname(''); setFound(null);
       onOpen({ id, title: other.name, other });
-    } catch (e) { setMsg('Could not open the chat.'); }
+    } catch (e) { setFound(null); setMsg('Could not open the chat.'); }
   };
   return (
     <View style={[s.page, { flex: 1 }]}>
+      <ProfileView profile={found} onClose={() => setFound(null)} actionTitle="Message / send request" onAction={confirmFound} />
       {!WEB && <View style={[s.row, { justifyContent: 'space-between' }]}>
         <View style={s.row}>{onHome && <RoundBtn icon="back" onPress={onHome} />}</View>
         <RoundBtn icon="dots" onPress={() => setMenu((v) => !v)} />
@@ -1134,6 +1160,7 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
   const [msgs, setMsgs] = useState([]);
   const [text, setText] = useState('');
   const [warn, setWarn] = useState('');
+  const [profView, setProfView] = useState(null);
   const [status, setStatus] = useState('active');
   const [reply, setReply] = useState(null);
   const [sheet, setSheet] = useState(null);
@@ -1284,10 +1311,11 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
   ].filter(Boolean) : [];
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ProfileView profile={profView} onClose={() => setProfView(null)} />
       <Animated.View style={{ flex: 1, backgroundColor: T.wall, ...(WEB ? wallStyle : null), opacity: enter, transform: [{ translateX: enter.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }] }}>
         <View style={{ backgroundColor: WEB ? 'transparent' : T.head, paddingTop: SAFE_TOP + (WEB ? 14 : 8), paddingBottom: 8, paddingHorizontal: WEB ? 16 : 8, flexDirection: 'row', alignItems: 'center', gap: WEB ? 12 : 8 }}>
           {WEB ? <Pressable onPress={onBack} style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: T.glass, borderWidth: 1, borderColor: T.border2, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={22} color={T.text} /></Pressable> : <Pressable onPress={onBack} style={{ padding: 6 }}><Icon name="back" size={24} color={T.headText} /></Pressable>}
-          <Avatar uid={(chat.participants || []).find((u) => u !== me.uid) || (chat.participants || [])[0]} name={chat.title} size={WEB ? 44 : 38} group={chat.kind === 'group'} />
+          <Pressable onPress={() => { const u = (chat.participants || []).find((x) => x !== me.uid) || (chat.participants || [])[0]; if (u && chat.kind !== 'group') ChatStore.getProfile(u).then((q) => q && setProfView(q)).catch(() => {}); }}><Avatar uid={(chat.participants || []).find((u) => u !== me.uid) || (chat.participants || [])[0]} name={chat.title} size={WEB ? 44 : 38} group={chat.kind === 'group'} /></Pressable>
           <View style={{ flex: 1 }}>
             <RNText numberOfLines={1} style={{ color: T.headText, fontSize: 17, fontWeight: '600' }}>{chat.title}</RNText>
             <Text style={{ color: T.headText, opacity: 0.7, fontSize: 12 }}>{readOnly ? 'Read only. You are viewing as a parent.' : me.role === 'child' ? 'Your parent can see your chats.' : ' '}</Text>
