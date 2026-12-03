@@ -1982,11 +1982,13 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
     setStickerBusy(true); setWarn('');
     try {
       let b64 = null;
+      let mime = 'image/jpeg';
       if (WEB) {
         const f = await pickWeb('image/*');
         if (!f) { setStickerBusy(false); return; }
-        // Shrink it for a small sticker; if the canvas path fails on this browser, send the file as it is.
-        try { b64 = await shrinkImage(f, 320, 0.72); } catch (e) { b64 = await readB64(f); }
+        // Shrink it for a small sticker; if the canvas path fails on this browser, send the file as it is
+        // (with its real type, or the checker rejects it).
+        try { b64 = await shrinkImage(f, 320, 0.72); } catch (e) { b64 = await readB64(f); mime = (f && f.type) || 'image/png'; }
       } else {
         const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (!perm || !perm.granted) { setWarn('Allow photos to add a sticker.'); setStickerBusy(false); return; }
@@ -2000,7 +2002,7 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
       // the free model is sometimes busy; try once more before saying we could not check it
       let r = null, j = {};
       for (let attempt = 0; attempt < 2; attempt++) {
-        r = await fetch('/api/ai/stickercheck', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, image: 'data:image/jpeg;base64,' + b64 }) });
+        r = await fetch('/api/ai/stickercheck', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, image: 'data:' + mime + ';base64,' + b64 }) });
         j = await r.json().catch(() => ({}));
         if (typeof window !== 'undefined') window.__lastSticker = { status: r.status, body: j };
         if (r.ok || r.status === 401 || r.status === 413 || r.status === 429) break;
