@@ -25,6 +25,7 @@ Object.assign(AR, {"Today": "اليوم", "Yesterday": "أمس", "Reply": "رد"
 Object.assign(AR, {"No internet connection": "مفيش اتصال بالإنترنت", "No messages yet. Say hi 👋": "مفيش رسائل لسه. ابدأ بالسلام 👋", "No chat matches your search.": "مفيش محادثة مطابقة لبحثك.", "Send later": "ابعت بعدين", "Code, files and safety checks": "كود وملفات وفحص الأمان", "Ask me anything": "اسألني أي حاجة", "Code, files, or a message that looked strange. Send a .txt, .html, .json or a whole .zip and I read what is inside.": "كود، ملفات، أو رسالة شكلها غريب. ابعت ملف .txt أو .html أو .json أو .zip وأنا أقرأ اللي جواه.", "The AI is not switched on yet. It needs a free key on the server.": "الذكاء الاصطناعي لسه مش متشغل. محتاج مفتاح مجاني على السيرفر.", "SafeGuard AI is writing…": "SafeGuard AI بيكتب…"});
 Object.assign(AR, {"Make a picture": "اعمل صورة", "New picture": "صورة جديدة", "Edit a photo": "عدّل صورة", "Remove something": "شيل حاجة من الصورة", "Choose photo": "اختار صورة", "Describe it": "اكتب المطلوب", "Create": "اعملها", "Picture making is not switched on yet.": "صناعة الصور لسه مش متشغلة.", "Pick a photo first.": "اختار صورة الأول.", "Allow photos to use this.": "اسمح بالوصول للصور عشان تستخدمها.", "Photo up to 8 MB.": "الصورة لحد 8 ميجا.", "Here is your picture.": "دي الصورة بتاعتك.", "Making the picture…": "بجهز الصورة…", "Could not make that image. Try again.": "مقدرتش أعمل الصورة. جرب تاني.", "That request is not allowed.": "الطلب ده مش مسموح."});
 Object.assign(AR, {"This link looks unsafe": "اللينك ده شكله خطر", "Don't send": "متبعتوش", "Send anyway": "ابعت على أي حال", "Do not send it if you are not sure.": "لو مش متأكد، متبعتهوش."});
+Object.assign(AR, {"This link is safe": "اللينك ده آمن", "This link is harmful": "اللينك ده خطر", "Not sure about this link": "مش متأكد من اللينك ده", "Checking…": "بفحص…"});
 let LANG = 'en';
 const tr = (x) => { if (LANG !== 'ar' || typeof x !== 'string') return x; const t = x.trim(); const v = AR[t]; return v ? x.replace(t, v) : x; };
 const Text = ({ children, ...p }) => <RNText {...p}>{React.Children.map(children, (e) => (typeof e === 'string' ? tr(e) : e))}</RNText>;
@@ -1509,6 +1510,7 @@ function Bubble({ item, me, readOnly, onReply, onMenu, openFile }) {
           : item.kind === 'audio' ? (WEB ? React.createElement('audio', { controls: true, src: `data:${item.mime};base64,${item.data}`, style: { width: 210, height: 40 } }) : <RNText style={[s.bubbleText, { color: col }]}>🎤 Voice note</RNText>)
           : item.kind === 'file' ? <Pressable onPress={() => openFile(item)}><RNText style={[s.bubbleText, { color: col }]}>📄 {item.fileName}</RNText></Pressable>
           : <Text style={[s.bubbleText, { color: col }]}>{containsProfanity(item.text || '') ? 'Message hidden: bad language' : item.text}</Text>}
+        {item.kind !== 'image' && item.kind !== 'file' && item.kind !== 'audio' && !item.deleted && <LinkVerdict text={item.text} mine={mine} />}
         <View style={{ flexDirection: 'row', alignSelf: 'flex-end', alignItems: 'center', gap: 3, marginTop: 2 }}>
           <RNText style={{ color: T.sub, fontSize: 11 }}>{hhmm(item.createdAt)}</RNText>
           {mine && <RNText style={{ color: T.sub, fontSize: 12, fontWeight: '700' }}>{item.createdAt ? '✓✓' : '✓'}</RNText>}
@@ -1711,6 +1713,57 @@ function AiRoom({ me, onBack }) {
   );
 }
 
+// ---- Link shield verdicts: the AI looks at the link inside a message and says whether it is safe.
+// Only the link is sent to the server; nothing else from the chat leaves the phone. Cached per device.
+const LINK_VCACHE_KEY = 'sg_link_verdicts';
+let LINK_VCACHE = null;
+async function linkVerdict(url, idToken) {
+  if (!LINK_VCACHE) { try { LINK_VCACHE = JSON.parse(await AsyncStorage.getItem(LINK_VCACHE_KEY)) || {}; } catch (e) { LINK_VCACHE = {}; } }
+  if (LINK_VCACHE[url]) return LINK_VCACHE[url];
+  try {
+    const r = await fetch('/api/ai/link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, url }) });
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (!j || !j.risk) return null;
+    const keys = Object.keys(LINK_VCACHE);
+    if (keys.length > 200) keys.slice(0, 50).forEach((k) => delete LINK_VCACHE[k]);
+    LINK_VCACHE[url] = { risk: j.risk, why: j.why || '' };
+    AsyncStorage.setItem(LINK_VCACHE_KEY, JSON.stringify(LINK_VCACHE)).catch(() => {});
+    return LINK_VCACHE[url];
+  } catch (e) { return null; }
+}
+const urlIn = (t) => (String(t || '').match(/https?:\/\/[^\s]+/i) || [])[0] || '';
+function LinkVerdict({ text, mine }) {
+  const u = urlIn(text);
+  const [v, setV] = useState(null);
+  useEffect(() => {
+    if (!u) return;
+    let dead = false;
+    (async () => {
+      let cached = null;
+      if (!LINK_VCACHE) { try { LINK_VCACHE = JSON.parse(await AsyncStorage.getItem(LINK_VCACHE_KEY)) || {}; } catch (e) { LINK_VCACHE = {}; } }
+      cached = LINK_VCACHE[u] || null;
+      if (cached) { if (!dead) setV(cached); return; }
+      const idToken = await ChatStore.getIdToken().catch(() => null);
+      if (!idToken) return;
+      const res = await linkVerdict(u, idToken);
+      if (!dead && res) setV(res);
+    })();
+    return () => { dead = true; };
+  }, [u]);
+  if (!u) return null;
+  const risk = v && v.risk;
+  const col = risk === 'danger' ? '#D9433F' : risk === 'warn' ? '#C98A16' : '#1B8F5B';
+  const icon = risk === 'danger' ? '⛔' : risk === 'warn' ? '⚠️' : '✓';
+  const label = risk === 'danger' ? tr('This link is harmful') : risk === 'warn' ? tr('Not sure about this link') : risk === 'safe' ? tr('This link is safe') : tr('Checking…');
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 5, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 9, backgroundColor: risk ? col + '22' : T.fill, alignSelf: 'flex-start' }}>
+      <RNText style={{ color: col, fontSize: 11, fontWeight: '800' }}>{icon}</RNText>
+      <RNText style={{ color: col, fontSize: 11.5, fontWeight: '700' }}>{label}</RNText>
+      {!!(v && v.why) && <RNText numberOfLines={1} style={{ color: col, fontSize: 11, opacity: 0.85, maxWidth: 170 }}>{'· ' + v.why}</RNText>}
+    </View>
+  );
+}
 function ChatRoom({ me, chat, readOnly, onBack }) {
   const badges = useBadges();
   const peerId = (chat.participants || []).find((u) => u !== me.uid) || (chat.participants || [])[0];
