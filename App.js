@@ -7,6 +7,7 @@ import { BlurView } from 'expo-blur';
 import * as Clipboard from 'expo-clipboard';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { containsProfanity } from './src/filters';
+import { Sticker, STICKERS } from './src/stickers';
 import * as SG from './modules/safeguard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
@@ -1649,7 +1650,14 @@ function AiRoom({ me, onBack }) {
       else if (r.status === 401) setNote('Sign in again to use the AI.');
       else if (r.status === 413) setNote('That is too much for one message. Send a smaller photo, less text, or a smaller zip.');
       else if (!r.ok || !j.answer) setNote('The AI did not answer. Try again.');
-      else setMsgs((cur) => cur.concat([{ id: 'a' + Date.now(), role: 'model', text: j.answer, at: Date.now() }]));
+      else {
+        // the AI may end its reply with [[sticker:id]]; the app draws our own sticker for it
+        const raw = String(j.answer || '');
+        const m = raw.match(/\[\[sticker:([a-z]+)\]\]/i);
+        const sid = m && STICKERS[m[1].toLowerCase()] ? m[1].toLowerCase() : null;
+        const clean = raw.replace(/\[\[sticker:[a-z]+\]\]/ig, '').trim();
+        setMsgs((cur) => cur.concat([{ id: 'a' + Date.now(), role: 'model', text: clean, sticker: sid, at: Date.now() }]));
+      }
     } catch (e) { setNote('No connection to the server.'); }
     setBusy(false);
   };
@@ -1726,6 +1734,10 @@ function AiRoom({ me, onBack }) {
           <Pressable onLongPress={() => item.role === 'model' && saveReply(item)} delayLongPress={300} style={{ alignSelf: item.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '88%', marginBottom: 6 }}>
             <View style={{ backgroundColor: item.role === 'user' ? T.bOutBg : T.bubbleIn, borderRadius: 14, padding: 10 }}>
               {!!item.image && <Image source={{ uri: item.image }} style={{ width: 220, height: 220, borderRadius: 12, marginBottom: 6, backgroundColor: T.fill }} resizeMode="cover" />}
+              {!!item.sticker && STICKERS[item.sticker] && <View style={{ alignItems: 'center', marginBottom: 6 }}>
+                <Sticker id={item.sticker} size={104} />
+                <RNText style={{ color: T.sub, fontSize: 12, marginTop: 2 }}>{STICKERS[item.sticker].label}</RNText>
+              </View>}
               <RNText selectable style={{ color: item.role === 'user' ? T.bOutText : T.text, fontSize: 15, lineHeight: 21 }}>{item.text}</RNText>
               <RNText style={{ color: T.sub, fontSize: 11, marginTop: 3, alignSelf: 'flex-end' }}>{clock(item.at)}</RNText>
             </View>
