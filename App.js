@@ -284,7 +284,7 @@ function SettingsScreen({ theme, onToggleTheme, lang, onToggleLang }) {
       URL.revokeObjectURL(url);
       const d = c.toDataURL('image/jpeg', 0.7);
       setPhoto(d);
-      try { await ChatStore.updateProfile(p.uid, { photo: d }); setMsg('Photo saved.'); }
+      try { await ChatStore.updateProfile(p.uid, { photo: d }); PHOTO_CACHE[p.uid] = d; setMsg('Photo saved.'); }
       catch (e2) { setMsg('Could not save the photo: ' + ((e2 && (e2.code || e2.message)) || 'error')); }
     } catch (e) { setMsg('Could not read the photo.'); }
   };
@@ -829,22 +829,33 @@ function Chat({ needParent, onRoom, sec, onHome }) {
 }
 
 const AV = Platform.OS === 'web' ? ['#6C7BFF', '#27D3B5', '#FF7A9C', '#FFB547', '#9B6CFF', '#2FB4FF', '#FF5D7A'] : ['#5E5CE6', '#FF6B5B', '#30B27A', '#BF5AF2', '#FF9F0A', '#32ADE6', '#FF375F'];
-function Avatar({ name, size = WEB ? 46 : 52, group }) {
+const PHOTO_CACHE = {};
+function Avatar({ name, size = WEB ? 46 : 52, group, uid }) {
   const n = String(name || '?');
   const c = AV[(n.charCodeAt(0) + n.length) % AV.length];
+  const [ph, setPh] = useState(uid && PHOTO_CACHE[uid] ? PHOTO_CACHE[uid] : '');
+  useEffect(() => {
+    if (!uid || group) return;
+    if (PHOTO_CACHE[uid] !== undefined) { setPh(PHOTO_CACHE[uid]); return; }
+    let on = true;
+    ChatStore.getProfile(uid).then((q) => { PHOTO_CACHE[uid] = (q && q.photo) || ''; if (on) setPh(PHOTO_CACHE[uid]); }).catch(() => {});
+    return () => { on = false; };
+  }, [uid]);
+  const br = WEB ? size * 0.34 : size / 2;
+  if (ph) return <Image source={{ uri: ph }} style={{ width: size, height: size, borderRadius: br }} />;
   return (
-    <View style={{ width: size, height: size, borderRadius: WEB ? size * 0.34 : size / 2, backgroundColor: c, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: size, height: size, borderRadius: br, backgroundColor: c, alignItems: 'center', justifyContent: 'center' }}>
       {group ? <Icon name="groups" size={size * 0.5} color="#fff" /> : <RNText style={{ color: '#fff', fontSize: size * 0.42, fontWeight: '600' }}>{n.trim().charAt(0).toUpperCase()}</RNText>}
     </View>
   );
 }
-function ChatRow({ name, last, time, group, onPress, children }) {
+function ChatRow({ name, last, time, group, uid, onPress, children }) {
   const a = useRef(new Animated.Value(0)).current;
   useEffect(() => { Animated.timing(a, { toValue: 1, duration: 280, useNativeDriver: true }).start(); }, []);
   return (
     <Animated.View style={{ opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>
     <Pressable onPress={onPress} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 13 }, WEB && { padding: 12, borderRadius: 18 }, pressed && onPress && { backgroundColor: T.fill }]}>
-      <Avatar name={name} group={group} />
+      <Avatar name={name} group={group} uid={uid} />
       <View style={{ flex: 1, paddingVertical: WEB ? 0 : 11, borderBottomWidth: WEB ? 0 : StyleSheet.hairlineWidth, borderBottomColor: T.sep }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
           <RNText style={{ color: T.text, fontSize: WEB ? 15.5 : 17, fontWeight: WEB ? '700' : '600', flexShrink: 1 }} numberOfLines={1}>{name}</RNText>
@@ -932,7 +943,7 @@ function ChatList({ me, sec, onHome, onOpen, onMonitor, onLogout }) {
             );
           }
           return (
-            <ChatRow name={nm} time={item.updatedAt && item.last ? hhmm(item.updatedAt) : ''} last={item.status === 'pending' ? 'Friend request sent, waiting for a reply' : item.last}
+            <ChatRow uid={(item.participants || []).find((u) => u !== me.uid) || (item.participants || [])[0]} name={nm} time={item.updatedAt && item.last ? hhmm(item.updatedAt) : ''} last={item.status === 'pending' ? 'Friend request sent, waiting for a reply' : item.last}
               onPress={() => onOpen({ id: item.id, title: nm })} />
           );
         }} />
@@ -1036,7 +1047,7 @@ function StatusSection({ me, chats }) {
           {!!item.text && item.text !== '📷' && <RNText style={{ color: T.text, fontSize: 15 }}>{containsProfanity(item.text) ? 'Message hidden: bad language' : item.text}</RNText>}
         </View></Glass>
       ) : (
-        <ChatRow name={item.uid === me.uid ? 'You' : item.name} time={hhmm(item.createdAt)} last={containsProfanity(item.text) ? 'Message hidden: bad language' : item.text} />
+        <ChatRow uid={item.uid} name={item.uid === me.uid ? 'You' : item.name} time={hhmm(item.createdAt)} last={containsProfanity(item.text) ? 'Message hidden: bad language' : item.text} />
       ))} />
   );
 }
@@ -1276,7 +1287,7 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
       <Animated.View style={{ flex: 1, backgroundColor: T.wall, ...(WEB ? wallStyle : null), opacity: enter, transform: [{ translateX: enter.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }] }}>
         <View style={{ backgroundColor: WEB ? 'transparent' : T.head, paddingTop: SAFE_TOP + (WEB ? 14 : 8), paddingBottom: 8, paddingHorizontal: WEB ? 16 : 8, flexDirection: 'row', alignItems: 'center', gap: WEB ? 12 : 8 }}>
           {WEB ? <Pressable onPress={onBack} style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: T.glass, borderWidth: 1, borderColor: T.border2, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={22} color={T.text} /></Pressable> : <Pressable onPress={onBack} style={{ padding: 6 }}><Icon name="back" size={24} color={T.headText} /></Pressable>}
-          <Avatar name={chat.title} size={WEB ? 44 : 38} group={chat.kind === 'group'} />
+          <Avatar uid={(chat.participants || []).find((u) => u !== me.uid) || (chat.participants || [])[0]} name={chat.title} size={WEB ? 44 : 38} group={chat.kind === 'group'} />
           <View style={{ flex: 1 }}>
             <RNText numberOfLines={1} style={{ color: T.headText, fontSize: 17, fontWeight: '600' }}>{chat.title}</RNText>
             <Text style={{ color: T.headText, opacity: 0.7, fontSize: 12 }}>{readOnly ? 'Read only. You are viewing as a parent.' : me.role === 'child' ? 'Your parent can see your chats.' : ' '}</Text>
