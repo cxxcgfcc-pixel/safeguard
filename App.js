@@ -154,7 +154,7 @@ function ChildSync() {
   useEffect(() => (Platform.OS === 'web' || !SG.available ? undefined : Sync.watchChild()), []);
   return null;
 }
-export default function Root() { return <><MessageNotifier /><ChildSync /><Toast /><ProfileHost />{Platform.OS === 'web' ? <WebApp /> : <NativeApp />}</>; }
+export default function Root() { return <>{Platform.OS === 'web' ? <MessageNotifier /> : null}<ChildSync /><Toast /><ProfileHost />{Platform.OS === 'web' ? <WebApp /> : <NativeWebApp />}</>; }
 
 function WebApp() {
   const [tab, setTab] = useState('home');
@@ -265,6 +265,48 @@ function HomeStats() {
     </View>
   );
 }
+const inApp = () => typeof window !== 'undefined' && !!window.__SGAPP;
+const sgCall = (fn, ...args) => { try { window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify({ fn, args })); } catch (e) { /* ignore */ } };
+function AndroidProtect() {
+  const [st, setSt] = useState(window.__SGSTATE || {});
+  useEffect(() => { const h = () => setSt({ ...(window.__SGSTATE || {}) }); window.addEventListener('sgstate', h); return () => window.removeEventListener('sgstate', h); }, []);
+  const fm = (sec) => Math.floor((sec || 0) / 3600) + 'h ' + Math.floor(((sec || 0) % 3600) / 60) + 'm';
+  return (
+    <>
+      <Text style={s.h1}>Phone protection</Text>
+      {!st.native && <Glass><Text style={s.p}>This build has no Android protection part.</Text></Glass>}
+      <Glass>
+        <Text style={s.h2}>Screen time today: {fm(st.used)}</Text>
+        <Text style={s.sub}>Daily limit</Text>
+        <View style={s.seg}>
+          {[15, 30, 60, 120, 180].map((m) => (
+            <Pressable key={m} style={[s.segItem, st.limit === m && s.segOn]} onPress={() => sgCall('setLimitMinutes', m)}>
+              <Text style={[s.segText, st.limit === m && { fontWeight: '700' }]}>{m < 60 ? m + 'm' : m / 60 + 'h'}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Text style={s.sub}>When time is up the phone shows a PIN screen. Only the parent PIN adds time.</Text>
+        <View style={{ height: 8 }} />
+        <Btn small kind="ghost" title="Reset today's usage" onPress={() => sgCall('resetUsage')} />
+      </Glass>
+      <Glass>
+        <Text style={s.h2}>1. Screen monitor</Text>
+        <Text style={s.sub}>Reads on-screen text in all apps and goes back when adult words show up. Harmful pages blocked: {st.blocked || 0}</Text>
+        <View style={[s.badge, !st.svc && s.badgeRed, { alignSelf: 'flex-start', marginVertical: 8 }]}><Text style={s.badgeText}>{st.svc ? '● On' : '● Off'}</Text></View>
+        {!st.svc && (<>
+          <Text style={s.p}>Android 13 and newer hides this switch for apps installed from a file. First tap App info, the three dots, then Allow restricted settings. After that tap Open Accessibility and turn on SafeGuard.</Text>
+          <View style={s.row}><Btn small kind="ghost" title="App info" onPress={() => sgCall('openAppInfo')} /><Btn small title="Open Accessibility" onPress={() => sgCall('openAccessibilitySettings')} /></View>
+        </>)}
+      </Glass>
+      <Glass>
+        <Text style={s.h2}>2. Stop uninstall</Text>
+        <View style={[s.badge, !st.admin && s.badgeRed, { alignSelf: 'flex-start', marginVertical: 8 }]}><Text style={s.badgeText}>{st.admin ? '● On' : '● Off'}</Text></View>
+        {!st.admin && <Btn small title="Turn on" onPress={() => sgCall('requestAdmin')} />}
+      </Glass>
+    </>
+  );
+}
+
 function SettingsScreen({ theme, onToggleTheme, lang, onToggleLang }) {
   const [p, setP] = useState(null);
   const [name, setName] = useState('');
@@ -312,6 +354,7 @@ function SettingsScreen({ theme, onToggleTheme, lang, onToggleLang }) {
   return (
     <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
       <Text style={s.h1}>Settings</Text>
+      {inApp() && <AndroidProtect />}
       <Glass><View style={{ alignItems: 'center', gap: 10 }}>
         <Pressable onPress={pick}>
           {photo ? <Image source={{ uri: photo }} style={{ width: 96, height: 96, borderRadius: 32 }} /> : <Avatar name={name || '?'} size={96} />}
@@ -443,6 +486,63 @@ async function shrinkImage(file, maxDim = 900, q = 0.5) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   URL.revokeObjectURL(url);
   return c.toDataURL('image/jpeg', q).split(',')[1];
+}
+
+const SITE_URL = 'https://safeguard-p9uk.onrender.com/?app=1';
+const SG_FNS = ['openAccessibilitySettings', 'openAppInfo', 'setLimitMinutes', 'setExtraKeywords', 'addBonusMinutes', 'resetUsage', 'requestAdmin', 'setBedtime', 'setAppLimits', 'setAllowedWords'];
+function NativeWebApp() {
+  const WV = require('react-native-webview').WebView;
+  const ref = useRef(null);
+  const [ready, setReady] = useState(false);
+  const [hasPin, setHasPin] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [key, setKey] = useState(0);
+  const [info, setInfo] = useState({ used: 0, allowed: 3600, limit: 60, svc: false, admin: false, blocked: 0, lock: '' });
+  const [pinErr, setPinErr] = useState('');
+  useEffect(() => { setHasPin(SG.hasPin()); setReady(true); }, []);
+  useEffect(() => {
+    const read = () => ({ used: SG.getUsedSeconds(), allowed: SG.getAllowedSeconds(), limit: SG.getLimitMinutes(), svc: SG.isServiceEnabled(), admin: SG.isAdminActive(), blocked: SG.getBlockedCount(), lock: SG.getLockReason(), native: SG.available });
+    const push = () => { const st = read(); setInfo(st); if (ref.current) ref.current.injectJavaScript('window.__SGSTATE=' + JSON.stringify(st) + ';window.dispatchEvent(new Event("sgstate"));true;'); };
+    push(); const id = setInterval(push, 2000); return () => clearInterval(id);
+  }, [loaded]);
+  useEffect(() => { if (loaded) return; const t = setTimeout(() => { if (!loaded) setFailed(true); }, 90000); return () => clearTimeout(t); }, [loaded, key]);
+  useEffect(() => {
+    const BackHandler = require('react-native').BackHandler;
+    const h = BackHandler.addEventListener('hardwareBackPress', () => { if (ref.current) { ref.current.injectJavaScript('history.back();true;'); return true; } return false; });
+    return () => h.remove();
+  }, []);
+  if (!ready) return <View style={{ flex: 1, backgroundColor: '#F5F8FD' }} />;
+  const locked = !!info.lock || (info.limit > 0 && info.used >= info.allowed && SG.available);
+  const bed = info.lock === 'bedtime';
+  if (!hasPin && SG.available) { LANG = 'en'; T = PAL.light; s = STYLES.light; return <Shell><SetupPin onSet={(p) => { SG.setPin(p); setHasPin(true); }} /></Shell>; }
+  if (locked) {
+    LANG = 'en'; T = PAL.light; s = STYLES.light;
+    return <Shell><PinPad title={bed ? 'Bedtime' : 'Time is up'} subtitle={bed ? 'Ask a parent to enter the PIN for 30 more minutes.' : 'Ask a parent to enter the PIN for 15 more minutes.'} error={pinErr}
+      onDone={(p) => { if (SG.checkPin(p)) { if (bed) SG.addBedtimePass(30); else SG.addBonusMinutes(15); setPinErr(''); } else setPinErr('Wrong PIN'); }} /></Shell>;
+  }
+  const pre = 'window.__SGAPP=true;window.__SGSTATE=' + JSON.stringify({ native: SG.available }) + ';true;';
+  return (
+    <View style={{ flex: 1, backgroundColor: '#F5F8FD' }}>
+      <RNStatusBar barStyle="dark-content" backgroundColor="#F5F8FD" />
+      <SafeAreaView style={{ flex: 1 }}>
+        <WV key={key} ref={ref} source={{ uri: SITE_URL }} style={{ flex: 1, backgroundColor: '#F5F8FD' }}
+          injectedJavaScriptBeforeContentLoaded={pre}
+          javaScriptEnabled domStorageEnabled originWhitelist={['*']} setSupportMultipleWindows={false} allowsBackForwardNavigationGestures
+          onLoadEnd={() => { setLoaded(true); setFailed(false); }}
+          onError={() => setFailed(true)} onHttpError={() => setFailed(true)}
+          onMessage={(e) => { try { const m = JSON.parse(e.nativeEvent.data); if (m && SG_FNS.includes(m.fn)) SG[m.fn](...(m.args || [])); } catch (err) { /* ignore */ } }} />
+      </SafeAreaView>
+      {!loaded && (
+        <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#F5F8FD', alignItems: 'center', justifyContent: 'center' }}>
+          <Image source={require('./assets/icon.png')} style={{ width: 120, height: 120, borderRadius: 34 }} />
+          <RNText style={{ color: '#14213d', fontSize: 28, fontWeight: '800', marginTop: 18 }}>SafeGuard</RNText>
+          <RNText style={{ color: '#6b778c', fontSize: 15, marginTop: 6 }}>{failed ? 'No connection, or the server is waking up.' : 'Starting up, this can take up to a minute the first time.'}</RNText>
+          {failed && <Pressable onPress={() => { setFailed(false); setKey((k) => k + 1); }} style={{ marginTop: 18, paddingHorizontal: 22, paddingVertical: 12, borderRadius: 16, backgroundColor: '#26385f' }}><RNText style={{ color: '#fff', fontWeight: '700' }}>Try again</RNText></Pressable>}
+        </View>
+      )}
+    </View>
+  );
 }
 
 function NativeApp() {
