@@ -2,7 +2,9 @@
 // Needs env GEMINI_API_KEY (free key from Google AI Studio). Without it the feature reports itself off.
 const cfg = require('../src/firebaseConfig.json');
 const KEY = process.env.GEMINI_API_KEY || '';
-const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+// Model names change: Google retires them. Try the configured one first, then fall back.
+const MODELS = (process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : []).concat(['gemini-4-hydrogen', 'gemini-3.8-flash']);
+let active = MODELS[0]; // the model that last answered
 const DAILY_CAP = Number(process.env.AI_DAILY_CAP || 300); // hard cost ceiling per day per instance
 let day = '', used = 0;
 const enabled = () => !!KEY;
@@ -10,6 +12,35 @@ function underCap() {
   const d = new Date().toISOString().slice(0, 10);
   if (d !== day) { day = d; used = 0; }
   return used < DAILY_CAP;
+}
+// One generateContent call with model fallback. Retired/unknown model -> try the next name.
+async function gen(payload) {
+  const order = [active].concat(MODELS.filter((m) => m !== active));
+  let last = null;
+  for (const m of order) {
+    try {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent?key=' + KEY, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) { if (m !== active) console.log('ai model switched to ' + m); active = m; return { ok: true, j, model: m }; }
+      const msg = (j.error && j.error.message) || '';
+      console.log('ai upstream ' + m + ' ' + r.status + ' ' + msg.slice(0, 300));
+      last = { up: r.status, detail: msg.slice(0, 300), model: m };
+      const retired = r.status === 404 || /no longer available|is not found|not supported/i.test(msg);
+      if (!retired) return { ok: false, err: last };
+    } catch (e) { last = { up: 0, detail: String((e && e.message) || 'net').slice(0, 200), model: m }; }
+  }
+  return { ok: false, err: last };
+}
+// Which models this key can actually see (diagnostics; names only, never the key).
+async function list() {
+  try {
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=' + KEY);
+    const j = await r.json();
+    const names = ((j.models) || []).map((m) => String(m.name || '').replace('models/', '')).filter((n) => n.indexOf('gemini') === 0);
+    return { code: 200, body: { active, configured: MODELS, count: names.length, models: names.slice(0, 120) } };
+  } catch (e) { return { code: 502, body: { error: 'upstream' } }; }
 }
 async function uidOf(idToken) {
   if (!idToken) return null;
@@ -35,17 +66,13 @@ async function check({ idToken, text }) {
   if (!underCap()) return { code: 429, body: { error: 'limit' } };
   used++;
   try {
-    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent?key=' + KEY, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM }] },
-        contents: [{ role: 'user', parts: [{ text: t }] }],
-        generationConfig: { temperature: 0.2, maxOutputTokens: 300, responseMimeType: 'application/json' },
-      }),
+    const res = await gen({
+      systemInstruction: { parts: [{ text: SYSTEM }] },
+      contents: [{ role: 'user', parts: [{ text: t }] }],
+      generationConfig: { temperature: 0.2, maxOutputTokens: 300, responseMimeType: 'application/json' },
     });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) { const msg = (j.error && j.error.message) || ''; console.log('ai upstream ' + r.status + ' ' + msg.slice(0, 300)); return { code: 502, body: { error: 'upstream', up: r.status, detail: msg.slice(0, 300) } }; }
+    if (!res.ok) return { code: 502, body: { error: 'upstream', up: (res.err || {}).up, detail: (res.err || {}).detail, model: (res.err || {}).model } };
+    const j = res.j;
     const raw = (((j.candidates || [])[0] || {}).content || {}).parts;
     const out = raw && raw[0] ? String(raw[0].text || '') : '';
     let risk = 'warn', answer = out.trim();
@@ -81,17 +108,14 @@ async function chat({ idToken, messages, files }) {
   if (!underCap()) return { code: 429, body: { error: 'limit' } };
   used++;
   try {
-    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent?key=' + KEY, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: CHAT_SYSTEM }] }, contents: parts, generationConfig: { temperature: 0.3, maxOutputTokens: 2048 } }),
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) { const msg = (j.error && j.error.message) || ''; console.log('ai upstream ' + r.status + ' ' + msg.slice(0, 300)); return { code: 502, body: { error: 'upstream', up: r.status, detail: msg.slice(0, 300) } }; }
+    const res = await gen({ systemInstruction: { parts: [{ text: CHAT_SYSTEM }] }, contents: parts, generationConfig: { temperature: 0.3, maxOutputTokens: 2048 } });
+    if (!res.ok) return { code: 502, body: { error: 'upstream', up: (res.err || {}).up, detail: (res.err || {}).detail, model: (res.err || {}).model } };
+    const j = res.j;
     const ps = (((j.candidates || [])[0] || {}).content || {}).parts;
     const out = ps && ps[0] ? String(ps[0].text || '').trim() : '';
     if (!out) return { code: 502, body: { error: 'empty_answer' } };
     return { code: 200, body: { answer: out.slice(0, 12000) } };
   } catch (e) { return { code: 502, body: { error: 'upstream' } }; }
 }
-module.exports = { enabled, check, chat, model: () => MODEL, cap: () => ({ used, cap: DAILY_CAP }) };
+module.exports = { enabled, check, chat, list, model: () => active, models: () => MODELS, cap: () => ({ used, cap: DAILY_CAP }) };
 
