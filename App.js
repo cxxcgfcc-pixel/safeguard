@@ -1911,7 +1911,23 @@ if (WEB && typeof document !== 'undefined' && !document.getElementById('sg-skin'
   st.textContent = '@keyframes sgUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}@keyframes sgPop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}@keyframes sgPulse{0%,100%{transform:scale(1);box-shadow:0 20px 50px rgba(108,123,255,.45)}50%{transform:scale(1.06);box-shadow:0 20px 70px rgba(39,211,181,.55)}}@keyframes sgSlide{0%{transform:translateX(-100%)}100%{transform:translateX(350%)}}@keyframes sgRad{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.15);opacity:0}}@keyframes sgGlow{0%,100%{opacity:.75}50%{opacity:1}}@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}*{-webkit-tap-highlight-color:transparent}body{-webkit-font-smoothing:antialiased;font-family:Inter,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}';
   st.textContent += '@keyframes sgBar{from{width:0%}to{width:100%}}@keyframes sgFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}@keyframes sgRow{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}[role=button]:hover{filter:brightness(1.03)}';
   st.textContent += '[role=button],[tabindex="0"]{transition:transform .15s cubic-bezier(.22,.9,.3,1),opacity .2s,filter .2s}[role=button]:active{transform:scale(.96)}@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}';
+  st.textContent += '.sg-rip{position:fixed;border-radius:50%;pointer-events:none;background:rgba(61,90,128,.22);transform:scale(0);animation:sgRip .5s ease-out forwards;z-index:2147483000}@keyframes sgRip{to{transform:scale(1);opacity:0}}';
   document.head.appendChild(st);
+  // light tap ripple and tiny vibration (Android WebView/Chrome); skipped with reduced motion
+  try {
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let lastBuzz = 0;
+    document.addEventListener('pointerdown', (e) => {
+      const t = e.target && e.target.closest && e.target.closest('[role=button],[tabindex="0"],button,a');
+      if (!t || reduce) return;
+      const now = Date.now();
+      if (navigator.vibrate && now - lastBuzz > 60) { lastBuzz = now; try { navigator.vibrate(6); } catch (er) { /* ignore */ } }
+      const r = t.getBoundingClientRect(); const d = Math.min(Math.max(r.width, r.height, 40), 160);
+      const el = document.createElement('div'); el.className = 'sg-rip';
+      el.style.cssText = 'left:' + (e.clientX - d / 2) + 'px;top:' + (e.clientY - d / 2) + 'px;width:' + d + 'px;height:' + d + 'px';
+      document.body.appendChild(el); setTimeout(() => el.remove(), 520);
+    }, true);
+  } catch (e) { /* ignore */ }
 }
 const webSkin = (T, o) => {
   if (!WEB) return o;
