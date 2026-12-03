@@ -71,7 +71,7 @@ http.createServer(async (req, res) => {
     const t0 = Date.now();
     try {
       const r = await ai.selfTest();
-      body.ai = { ok: !!r.ok, model: r.model || null, ms: Date.now() - t0, detail: r.ok ? '' : String((r.err && (r.err.detail || r.err.up)) || 'fail').slice(0, 160) };
+      body.ai = { ok: !!r.ok, degraded: !r.ok && !!r.transient, model: r.model || null, ms: Date.now() - t0, detail: r.ok ? '' : String((r.err && (r.err.detail || r.err.up)) || 'fail').slice(0, 160) };
     } catch (e) { body.ai = { ok: false, ms: Date.now() - t0, detail: 'threw' }; }
     const t1 = Date.now();
     try {
@@ -80,10 +80,11 @@ http.createServer(async (req, res) => {
       clearTimeout(to);
       body.firestore = { ok: r.status < 500, status: r.status, ms: Date.now() - t1 };
     } catch (e) { body.firestore = { ok: false, ms: Date.now() - t1, detail: 'net' }; }
-    body.ok = !!(body.ai && body.ai.ok && body.firestore && body.firestore.ok);
+    // An upstream "high demand" answer is not a broken app: the key and the model are fine.
+    body.ok = !!(body.firestore && body.firestore.ok && body.ai && (body.ai.ok || body.ai.degraded));
     const text = [
       (body.ok ? 'ok' : 'BROKEN') + ' at ' + body.at + ' commit ' + (body.commit || '?') + ' up ' + body.up + 's',
-      'ai ' + (body.ai.ok ? 'ok' : 'FAIL') + ' model=' + (body.ai.model || '?') + ' ' + body.ai.ms + 'ms ' + (body.ai.detail || ''),
+      'ai ' + (body.ai.ok ? 'ok' : body.ai.degraded ? 'degraded (upstream busy, key and model fine)' : 'FAIL') + ' model=' + (body.ai.model || '?') + ' ' + body.ai.ms + 'ms ' + (body.ai.detail || ''),
       'firestore ' + (body.firestore.ok ? 'ok' : 'FAIL') + ' status=' + (body.firestore.status || '?') + ' ' + body.firestore.ms + 'ms ' + (body.firestore.detail || ''),
     ].join('\n') + '\n';
     healthCache = { at: now, code: body.ok ? 200 : 503, text };

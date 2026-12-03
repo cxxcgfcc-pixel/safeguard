@@ -277,8 +277,15 @@ async function bench({ idToken, model, text }) {
 // It does not count against the daily chat cap (it is one 8-token call per health check at most).
 async function selfTest() {
   if (!KEY) return { ok: false, err: { detail: 'no_key' } };
-  const res = await gen({ contents: [{ role: 'user', parts: [{ text: 'ping' }] }], generationConfig: { maxOutputTokens: 8, temperature: 0 } });
-  if (!res.ok) return { ok: false, err: res.err || { detail: 'fail' } };
+  const ask = () => gen({ contents: [{ role: 'user', parts: [{ text: 'ping' }] }], generationConfig: { maxOutputTokens: 8, temperature: 0 } });
+  let res = await ask();
+  // Google is often busy for a moment ("high demand"). That is not a broken app, so give it one more go.
+  if (!res.ok) { await new Promise((r) => setTimeout(r, 1500)); res = await ask(); }
+  if (!res.ok) {
+    const e = res.err || {};
+    const busy = e.up === 429 || e.up === 0 || e.up >= 500 || /high demand|overload|try again|temporar/i.test(String(e.detail || ''));
+    return { ok: false, transient: busy, err: e };
+  }
   const out = (((res.j.candidates || [])[0] || {}).content || {}).parts;
   const ok = !!(out && out[0]);
   return { ok, model: res.model, err: ok ? null : { detail: 'empty' } };
