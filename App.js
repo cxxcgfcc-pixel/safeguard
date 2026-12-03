@@ -1953,7 +1953,8 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
       if (WEB) {
         const f = await pickWeb('image/*');
         if (!f) { setStickerBusy(false); return; }
-        b64 = await shrinkImage(f, 320, 0.72);
+        // Shrink it for a small sticker; if the canvas path fails on this browser, send the file as it is.
+        try { b64 = await shrinkImage(f, 320, 0.72); } catch (e) { b64 = await readB64(f); }
       } else {
         const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (!perm || !perm.granted) { setWarn('Allow photos to add a sticker.'); setStickerBusy(false); return; }
@@ -1967,10 +1968,12 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
       const r = await fetch('/api/ai/stickercheck', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, image: 'data:image/jpeg;base64,' + b64 }) });
       const j = await r.json().catch(() => ({}));
       if (r.status === 429) setWarn('We have reached the sticker check limit for today. Try again tomorrow.');
+      else if (r.status === 401) setWarn('Sign in again to add your own stickers.');
+      else if (r.status === 413) setWarn('That photo is too big for a sticker. Pick a smaller one.');
       else if (!r.ok) setWarn('Could not check that photo right now. Try again.');
       else if (!j.ok) setWarn(j.why || 'That photo is not suitable as a sticker.');
       else { saveStickers([{ id: String(Date.now()), b64, at: Date.now() }].concat(myStickers).slice(0, 12)); }
-    } catch (e) { setWarn('Could not check that photo right now. Try again.'); }
+    } catch (e) { setWarn('Could not check that photo right now. Try again.' + (e && e.message ? ' (' + String(e.message).slice(0, 60) + ')' : '')); }
     setStickerBusy(false);
   };
   const [schedOpen, setSchedOpen] = useState(false);
