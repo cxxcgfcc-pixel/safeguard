@@ -699,7 +699,7 @@ function Splash() {
       <RNText style={{ color: T.text, fontSize: 32, fontWeight: '800', marginTop: 22, letterSpacing: -1 }}>SafeGuard</RNText>
       <Text style={{ color: T.sub, fontSize: 15, marginTop: 8 }}>Chat freely. Grow safely.</Text>
       <View style={{ width: 140, height: 4, borderRadius: 4, backgroundColor: T.fill, marginTop: 34, overflow: 'hidden' }}>
-        <View style={[{ width: '40%', height: 4, borderRadius: 4, animationName: 'sgSlide', animationDuration: '1.2s', animationIterationCount: 'infinite', animationTimingFunction: 'ease-in-out' }, WEBG]} />
+        <View style={[{ width: '40%', height: 4, borderRadius: 4, animationName: 'sgSlide', animationDuration: '1.2s', animationIterationCount: 'infinite', animationTimingFunction: 'ease-in-out' }, { backgroundImage: GR() }]} />
       </View>
     </View>
   );
@@ -740,7 +740,7 @@ function AuthScreen() {
   if (WEB) {
     const up = mode === 'up';
     const Seg2 = ({ k, label }) => (
-      <Pressable onPress={() => { setMode(k); setErr(''); }} style={[{ flex: 1, paddingVertical: 11, borderRadius: 12, alignItems: 'center' }, mode === k && WEBG]}>
+      <Pressable onPress={() => { setMode(k); setErr(''); }} style={[{ flex: 1, paddingVertical: 11, borderRadius: 12, alignItems: 'center' }, mode === k && { backgroundImage: GR() }]}>
         <RNText style={{ color: mode === k ? '#fff' : T.sub, fontWeight: '600', fontSize: 15 }}>{tr(label)}</RNText>
       </Pressable>
     );
