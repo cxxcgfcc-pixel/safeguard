@@ -2,7 +2,7 @@
 // Needs env GEMINI_API_KEY (free key from Google AI Studio). Without it the feature reports itself off.
 const cfg = require('../src/firebaseConfig.json');
 const KEY = process.env.GEMINI_API_KEY || '';
-const MODEL = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
+const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 const DAILY_CAP = Number(process.env.AI_DAILY_CAP || 300); // hard cost ceiling per day per instance
 let day = '', used = 0;
 const enabled = () => !!KEY;
