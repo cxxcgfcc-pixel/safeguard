@@ -16,12 +16,13 @@ import * as ChatStore from './src/chatStore';
 import * as Notify from './src/notify';
 import * as Sync from './src/sync';
 import { sha256 } from './src/sha256';
+import { unzipText } from './src/unzip';
 
 const AR = {"Home": "الرئيسية", "Chat and groups": "الشات والمجموعات", "Chats, groups and status with your friends": "محادثات ومجموعات وحالات مع أصدقائك", "Block adult sites on this device": "حجب المواقع الإباحية على الجهاز", "Profanity protection": "حماية من الألفاظ السيئة", "Bad words are blocked in chat. Parents can read their children's chats.": "الألفاظ السيئة ممنوعة في الشات. أولياء الأمور يقدروا يقرأوا شات أطفالهم.", "Always on": "شغالة دايماً", "‹ Home": "‹ الرئيسية", "Cancel": "إلغاء", "Parent PIN": "رمز ولي الأمر", "Enter the PIN to change settings.": "أدخل الرمز لتغيير الإعدادات.", "Wrong PIN": "الرمز غلط", "Time is up": "الوقت خلص", "Ask a parent to enter the PIN for 15 more minutes.": "اطلب من ولي الأمر إدخال الرمز لإضافة 15 دقيقة.", "Repeat the PIN": "أعد الرمز", "Enter the same 4 digits again.": "أدخل نفس الأرقام الأربعة مرة تانية.", "Create parent PIN": "إنشاء رمز ولي الأمر", "Choose 4 digits. Only the parent should know it.": "اختر 4 أرقام. ولي الأمر بس هو اللي يعرفها.", "PINs did not match, start again": "الرمزان غير متطابقين، ابدأ من جديد", "Install the APK": "ثبّت التطبيق", "This app needs its Android part. Open it from the installed APK, not Expo Go.": "التطبيق محتاج الجزء الخاص بأندرويد. افتحه من الـ APK المثبّت مش من Expo Go.", "PIN changed": "تم تغيير الرمز", "Time": "الوقت", "Chat": "الشات", "DNS": "DNS", "Protect": "الحماية", "🔓 Lock now": "🔓 قفل الآن", "🔒 Parent": "🔒 ولي الأمر", "left today": "متبقي اليوم", "● Protection on": "● الحماية شغالة", "● Protection off, see Protect tab": "● الحماية متوقفة، شوف تبويب الحماية", "Daily limit": "الحد اليومي", "When time is up the phone shows a PIN screen. Only the parent PIN adds time.": "لما الوقت يخلص التليفون بيعرض شاشة الرمز. رمز ولي الأمر بس هو اللي يزود الوقت.", "Reset today's usage": "تصفير استخدام اليوم", "Harmful pages blocked": "صفحات ضارة تم حجبها", "🔒 PIN needed": "🔒 يلزم الرمز", "Family chat": "شات العائلة", "Your name": "اسمك", "Family code (same on every phone)": "كود العائلة (نفسه على كل تليفون)", "Enter your name.": "اكتب اسمك.", "Choose a different name.": "اختر اسم تاني.", "The family code needs at least 6 letters or numbers.": "كود العائلة لازم يكون 6 حروف أو أرقام على الأقل.", "Join chat": "دخول الشات", "Everyone who types the same code is in the same chat. The parent joins with the same code and can read everything. Pick a code that is hard to guess.": "كل اللي يكتب نفس الكود يبقى في نفس الشات. ولي الأمر يدخل بنفس الكود ويقدر يقرأ كل حاجة. اختار كود صعب التخمين.", "No connection to the chat server.": "مفيش اتصال بسيرفر الشات.", "Loading...": "جاري التحميل...", "Try again": "حاول تاني", "🔒 Leave chat": "🔒 خروج من الشات", "Everyone with the family code, including the parent, can read this chat.": "كل من معه كود العائلة، ومنهم ولي الأمر، يقدر يقرأ الشات.", "Not sent. Check the internet.": "لم يُرسل. تأكد من الإنترنت.", "Not sent: bad language is not allowed here.": "لم يُرسل: الألفاظ السيئة ممنوعة هنا.", "Photo is too big. Pick a smaller one.": "الصورة كبيرة. اختر أصغر.", "File is too big (limit about 500 KB).": "الملف كبير (الحد حوالي 500 كيلوبايت).", "Send": "إرسال", "Choose what to send": "اختر ما ترسله", "Photo": "صورة", "File": "ملف", "Message": "رسالة", "Saved": "تم الحفظ", "Could not save the file": "تعذر حفظ الملف", "DNS filter": "فلتر DNS", "Block adult sites": "حجب المواقع الإباحية", "Works in Chrome, Google, Facebook and every app. About one minute.": "يشتغل في كروم وجوجل وفيسبوك وكل التطبيقات. حوالي دقيقة.", "Copy the filter address": "انسخ عنوان الفلتر", "Copy address": "نسخ العنوان", "Open the network settings": "افتح إعدادات الشبكة", "Find \"Private DNS\" (search for it if needed), choose \"Private DNS provider hostname\".": "دور على \"Private DNS\" (ابحث عنه لو لزم) واختار \"Private DNS provider hostname\".", "Open settings": "فتح الإعدادات", "Paste and Save": "الصق واحفظ", "Long-press the box, tap Paste, then Save.": "اضغط مطولاً على الخانة، اختر لصق، ثم حفظ.", "Check it works": "اتأكد إنه شغال", "Test now": "اختبر الآن", "Tap to test.": "اضغط للاختبار.", "Testing…": "جاري الاختبار…", "No internet, try again when connected.": "مفيش إنترنت، جرب لما تتصل.", "Working: an adult test site was blocked.": "شغال: تم حجب موقع اختبار إباحي.", "Not working yet: the test site still loads. Check steps 2 and 3.": "لسه مش شغال: موقع الاختبار لسه بيفتح. راجع الخطوتين 2 و3.", "Copied": "تم النسخ", "Address copied. Now tap \"Open settings\".": "تم نسخ العنوان. دوس الآن \"فتح الإعدادات\".", "1. Screen monitor": "1. مراقب الشاشة", "Reads on-screen text in all apps and goes back when adult words show up. Also counts screen time everywhere.": "يقرأ النص على الشاشة في كل التطبيقات ويرجع لو ظهرت كلمات إباحية. وكمان بيحسب وقت الشاشة في كل مكان.", "● On": "● شغال", "● Off": "● متوقف", "Android 13 and newer hides this switch for apps installed from a file. First tap \"App info\", the three dots, then \"Allow restricted settings\". After that tap \"Open Accessibility\" and turn on SafeGuard protection.": "أندرويد 13 وأحدث بيخفي المفتاح ده للتطبيقات المثبتة من ملف. اضغط أولاً \"معلومات التطبيق\"، النقاط التلاتة، ثم \"السماح بالإعدادات المقيدة\". بعدها اضغط \"فتح إمكانية الوصول\" وشغّل حماية SafeGuard.", "App info": "معلومات التطبيق", "Open Accessibility": "فتح إمكانية الوصول", "It cannot see pictures or video, so an image-only page can get through, and a normal page may be blocked by mistake.": "مبيشوفش الصور أو الفيديو، فممكن صفحة صور بس تعدي، وممكن صفحة عادية تتحجب بالغلط.", "2. Stop uninstall": "2. منع الحذف", "Makes Android ask for \"deactivate admin\" before SafeGuard can be removed.": "بيخلي أندرويد يطلب \"إلغاء تفعيل المشرف\" قبل ما يتشال SafeGuard.", "Turn on": "تفعيل", "Change PIN": "تغيير الرمز", "A child can still switch things off in Android Settings. Google Family Link on top is the strongest setup.": "الطفل ممكن يطفي حاجات من إعدادات أندرويد. استخدام Google Family Link فوق ده هو الأقوى.", "Sign in": "تسجيل الدخول", "Create account": "إنشاء حساب", "Username (letters, numbers, _)": "اسم المستخدم (حروف وأرقام و _)", "Password": "كلمة المرور", "Phone number (not verified, kept private)": "رقم الهاتف (غير موثّق، يظل خاصاً)", "I am a child": "أنا طفل", "I am a parent": "أنا ولي أمر", "Parent's username (parent signs up first)": "اسم مستخدم ولي الأمر (ولي الأمر يسجّل أولاً)", "Your parent can see your chats. This cannot be changed later.": "ولي أمرك يقدر يشوف شاتك. ده مينفعش يتغير بعدين.", "As a parent you can read the chats of children linked to you.": "كولي أمر تقدر تقرأ شات الأطفال المرتبطين بك.", "New here? Create an account": "جديد هنا؟ أنشئ حساب", "I have an account": "عندي حساب", "Forgot your password? It cannot be reset. Create a new account.": "نسيت كلمة المرور؟ مينفعش تتسترجع. أنشئ حساب جديد.", "Username: 3 to 20 letters, numbers or _.": "اسم المستخدم: من 3 إلى 20 حرف أو رقم أو _.", "Password must be at least 6 characters.": "كلمة المرور 6 أحرف على الأقل.", "Choose a different name or username.": "اختر اسم أو اسم مستخدم تاني.", "Enter your phone number.": "اكتب رقم هاتفك.", "Enter your parent's username.": "اكتب اسم مستخدم ولي أمرك.", "This username is taken.": "اسم المستخدم ده مأخوذ.", "Wrong username or password.": "اسم المستخدم أو كلمة المرور غلط.", "No parent account with that username. The parent must sign up first.": "مفيش حساب ولي أمر بالاسم ده. ولي الأمر لازم يسجّل أولاً.", "No internet connection.": "مفيش إنترنت.", "Something went wrong. Try again.": "حصل خطأ. حاول تاني.", "Chats": "المحادثات", "Monitor": "المراقبة", "Log out": "خروج", "‹ Back": "‹ رجوع", "Your parent can see your chats.": "ولي أمرك يقدر يشوف شاتك.", "Friend's exact username": "اسم مستخدم صديقك بالظبط", "Add": "إضافة", "That is you.": "ده انت.", "No user with exactly this username.": "مفيش مستخدم بالاسم ده بالظبط.", "Friend request sent.": "تم إرسال طلب الصداقة.", "Could not open the chat.": "تعذر فتح المحادثة.", "No chats yet. Type a friend's username above to send a request.": "مفيش محادثات لسه. اكتب اسم مستخدم صديقك فوق لإرسال طلب.", "sent you a friend request": "أرسل لك طلب صداقة", "Accept": "قبول", "Decline": "رفض", "Friend request sent, waiting for a reply": "تم إرسال الطلب، في انتظار الرد", "Waiting for the friend request to be accepted.": "في انتظار قبول طلب الصداقة.", "Read only. You are viewing as a parent.": "للقراءة فقط. أنت تشاهد كولي أمر.", "No chats from your children yet.": "مفيش شات من أطفالك لسه.", "Children linked to you:": "الأطفال المرتبطون بك:", "none yet": "لا أحد بعد", "Message hidden: bad language": "رسالة محجوبة: ألفاظ سيئة", "Groups": "المجموعات", "Status": "الحالة", "New group": "مجموعة جديدة", "Group name": "اسم المجموعة", "Create group": "إنشاء مجموعة", "No groups yet.": "مفيش مجموعات لسه.", "Enter a group name.": "اكتب اسم المجموعة.", "Pick at least one friend.": "اختر صديق واحد على الأقل.", "A group can have 20 people at most.": "المجموعة 20 شخص كحد أقصى.", "Could not create the group.": "تعذر إنشاء المجموعة.", "Pick friends (members cannot be added later):": "اختر الأصدقاء (مينفعش إضافة أعضاء بعد كده):", "Add friends first. Only accepted friends can join a group.": "ضيف أصدقاء الأول. الأصدقاء المقبولين بس يقدروا يدخلوا المجموعة.", "Parents of every child in a group can read it.": "أولياء أمور كل طفل في المجموعة يقدروا يقرأوها.", "Write a status (text only)": "اكتب حالتك (نص فقط)", "Post status": "نشر الحالة", "Text only. Disappears after 24 hours. Your accepted friends and your parent can see it.": "نص فقط. بتختفي بعد 24 ساعة. أصدقاؤك المقبولين وولي أمرك يقدروا يشوفوها.", "No status from friends in the last 24 hours.": "مفيش حالات من الأصدقاء في آخر 24 ساعة.", "Not posted: bad language is not allowed here.": "لم تُنشر: الألفاظ السيئة ممنوعة هنا.", "Not posted. Check the internet.": "لم تُنشر. تأكد من الإنترنت.", "You": "أنت", "Status posts (24h)": "حالات (24 ساعة)"};
 Object.assign(AR, {"Filter every device (router)": "فلترة كل الأجهزة (الراوتر)", "Set this once on the Wi-Fi router and every phone, TV, console and laptop on the network is filtered.": "اضبطها مرة واحدة على راوتر الواي فاي وكل موبايل وتلفزيون وجهاز ألعاب ولابتوب على الشبكة يتفلتر.", "Open the router page": "افتح صفحة الراوتر", "Connect to the home Wi-Fi, open http://192.168.1.1 or http://192.168.0.1 in a browser and log in. The password is often on the router sticker.": "اتصل بواي فاي البيت وافتح http://192.168.1.1 أو http://192.168.0.1 في المتصفح وسجل دخول. الباسورد غالبًا مكتوب على ملصق الراوتر.", "Find the DNS settings": "ادخل على إعدادات DNS", "Look under DNS, WAN, Internet or DHCP. Change Automatic to Manual.": "دور في DNS أو WAN أو Internet أو DHCP وغير Automatic إلى Manual.", "Enter the IPv4 addresses": "اكتب عناوين IPv4", "Enter the IPv6 addresses": "اكتب عناوين IPv6", "If your router has no IPv6 DNS field, turn IPv6 off on the router. Otherwise devices can skip the filter.": "لو الراوتر ما فيه خانة IPv6 DNS، اقفل IPv6 من الراوتر، وإلا الأجهزة تتجاوز الفلتر.", "Lock it": "أقفلها", "Change the router admin password. If the router can, block other DNS servers (ports 53 and 853) so devices cannot use their own.": "غير باسورد دخول الراوتر. ولو الراوتر يسمح، امنع أي DNS تاني (المنفذين 53 و853) عشان الأجهزة ما تستخدم DNS خاص بيها.", "Restart the router and check": "أعد تشغيل الراوتر وجرب", "Phones on mobile data are not covered by the router. Keep the Private DNS step on the phone too.": "الموبايل على بيانات الإنترنت ما يمر على الراوتر. خلي خطوة Private DNS على الموبايل كمان.", "Copy": "نسخ", "Copied": "تم النسخ"});
 Object.assign(AR, {"Family": "العيلة", "Sign in from the Chat tab to manage your family.": "سجل دخول من تبويب الشات عشان تدير العيلة.", "Open Chat": "افتح الشات", "Your parent manages the limits, bedtime and blocked sites for this phone.": "ولي أمرك هو اللي يدير الحدود ووقت النوم والمواقع المحجوبة على الموبايل ده.", "No children linked yet. A child signs up with your username as parent.": "مفيش أطفال مرتبطين لسه. الطفل يسجل حساب ويكتب اسم مستخدمك كولي أمر.", "Child's phone": "موبايل الطفل", "Protection": "الحماية", "Uninstall lock": "قفل الحذف", "Used today": "المستخدم اليوم", "Blocked today": "المحجوب اليوم", "Not reported yet": "لسه ما بعت تقرير", "Daily limit": "الحد اليومي", "Off": "إيقاف", "Bedtime": "وقت النوم", "Start": "البداية", "End": "النهاية", "Phone locks during these hours. A parent PIN gives 30 more minutes.": "الموبايل يتقفل في الساعات دي. PIN ولي الأمر يدي 30 دقيقة زيادة.", "App limits": "حدود التطبيقات", "Search apps": "دور على تطبيق", "Pick an app to set its daily limit.": "اختار تطبيق عشان تحدد وقته اليومي.", "Blocked sites": "مواقع محجوبة", "Allowed sites": "مواقع مسموحة", "Add a site or word": "أضف موقع أو كلمة", "Add": "إضافة", "Allowed sites are never blocked even if a blocked word shows up.": "المواقع المسموحة ما تتحجب حتى لو ظهرت كلمة ممنوعة.", "Child PIN": "PIN الطفل", "New 4-digit PIN": "PIN جديد من 4 أرقام", "Set PIN on child's phone": "غيّر PIN موبايل الطفل", "PIN must be 4 digits.": "الـ PIN لازم يكون 4 أرقام.", "PIN sent to the child phone.": "تم إرسال الـ PIN لموبايل الطفل.", "Weekly report": "التقرير الأسبوعي", "Screen time": "وقت الشاشة", "Daily average": "المتوسط اليومي", "Pages blocked": "صفحات محجوبة", "Most used apps": "أكثر التطبيقات استخدامًا", "No data yet. The child phone reports while SafeGuard is running.": "لسه مفيش بيانات. موبايل الطفل يبعت وSafeGuard شغال.", "Not saved. Check the internet.": "ما اتحفظش. تأكد من الإنترنت.", "Phone not heard from for": "الموبايل ساكت من", "h": "س", "Ask a parent to enter the PIN for 30 more minutes.": "اطلب من ولي الأمر يكتب الـ PIN عشان 30 دقيقة زيادة."});
 Object.assign(AR, {"Today": "اليوم", "Yesterday": "أمس", "Reply": "رد", "Copy": "نسخ", "Delete for everyone": "حذف للجميع", "This message was deleted": "تم حذف هذه الرسالة", "Copied": "تم النسخ"});
-Object.assign(AR, {"No internet connection": "مفيش اتصال بالإنترنت", "No messages yet. Say hi 👋": "مفيش رسائل لسه. ابدأ بالسلام 👋", "No chat matches your search.": "مفيش محادثة مطابقة لبحثك.", "Send later": "ابعت بعدين"});
+Object.assign(AR, {"No internet connection": "مفيش اتصال بالإنترنت", "No messages yet. Say hi 👋": "مفيش رسائل لسه. ابدأ بالسلام 👋", "No chat matches your search.": "مفيش محادثة مطابقة لبحثك.", "Send later": "ابعت بعدين", "Code, files and safety checks": "كود وملفات وفحص الأمان", "Ask me anything": "اسألني أي حاجة", "Code, files, or a message that looked strange. Send a .txt, .html, .json or a whole .zip and I read what is inside.": "كود، ملفات، أو رسالة شكلها غريب. ابعت ملف .txt أو .html أو .json أو .zip وأنا أقرأ اللي جواه.", "The AI is not switched on yet. It needs a free key on the server.": "الذكاء الاصطناعي لسه مش متشغل. محتاج مفتاح مجاني على السيرفر.", "SafeGuard AI is writing…": "SafeGuard AI بيكتب…"});
 let LANG = 'en';
 const tr = (x) => { if (LANG !== 'ar' || typeof x !== 'string') return x; const t = x.trim(); const v = AR[t]; return v ? x.replace(t, v) : x; };
 const Text = ({ children, ...p }) => <RNText {...p}>{React.Children.map(children, (e) => (typeof e === 'string' ? tr(e) : e))}</RNText>;
@@ -955,15 +956,16 @@ function Chat({ needParent, onRoom, sec, onHome }) {
     return () => { dead = true; };
   }, [user]);
 
-  useEffect(() => { onRoom && onRoom(view.name === 'chat' || view.name === 'watch'); return () => onRoom && onRoom(false); }, [view.name]);
+  useEffect(() => { onRoom && onRoom(view.name === 'chat' || view.name === 'watch' || view.name === 'ai'); return () => onRoom && onRoom(false); }, [view.name]);
   useBackLayer(view.name !== 'list', () => setView({ name: view.name === 'watch' ? 'monitor' : 'list' }), view.name);
   if (user === undefined) return <View style={s.page} />;
   if (!user) return <AuthScreen />;
   if (!profile) return <View style={s.page}><Text style={s.sub}>Loading...</Text></View>;
   if (view.name === 'chat') return <ChatRoom me={profile} chat={view.chat} readOnly={false} onBack={() => setView({ name: 'list' })} />;
+  if (view.name === 'ai') return <AiRoom me={profile} onBack={() => setView({ name: 'list' })} />;
   if (view.name === 'watch') return <ChatRoom me={profile} chat={view.chat} readOnly onBack={() => setView({ name: 'monitor' })} />;
   if (view.name === 'monitor') return <Monitor me={profile} onBack={() => setView({ name: 'list' })} onOpen={(chat) => setView({ name: 'watch', chat })} />;
-  return <ChatList me={profile} sec={sec} onHome={onHome} onOpen={(chat) => setView({ name: 'chat', chat })} onMonitor={() => setView({ name: 'monitor' })}
+  return <ChatList me={profile} sec={sec} onHome={onHome} onOpen={(chat) => setView({ name: chat && chat.id === 'ai' ? 'ai' : 'chat', chat })} onMonitor={() => setView({ name: 'monitor' })}
     onLogout={() => needParent(() => ChatStore.signOut())} />;
 }
 
@@ -1154,6 +1156,14 @@ function ChatList({ me, sec, onHome, onOpen, onMonitor, onLogout }) {
       </View>}
       {!!msg && <Text style={s.err}>{msg}</Text>}
       <FlatList data={(q.trim() ? chats.filter((c) => { const o = c.participants.find((p) => p !== me.uid); return (((c.names && c.names[o]) || '').toLowerCase().indexOf(q.trim().toLowerCase()) > -1); }) : chats).slice().sort((a, b) => (pins.indexOf(b.id) > -1 ? 1 : 0) - (pins.indexOf(a.id) > -1 ? 1 : 0))} keyExtractor={(c) => c.id} contentContainerStyle={{ gap: 0, paddingBottom: 110 }}
+        ListHeaderComponent={<Pressable onPress={() => onOpen({ id: 'ai', title: AI_NAME, ai: true })} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 13, marginBottom: 6 }, WEB && { padding: 12, borderRadius: 18 }, pressed && { backgroundColor: T.fill }]}>
+          <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: T.fab, alignItems: 'center', justifyContent: 'center', ...(WEB ? { backgroundImage: GR() } : null) }}><RNText style={{ fontSize: 20 }}>✨</RNText></View>
+          <View style={{ flex: 1 }}>
+            <RNText style={{ color: T.text, fontSize: WEB ? 15.5 : 17, fontWeight: WEB ? '700' : '600' }}>{AI_NAME}</RNText>
+            <RNText style={{ color: T.sub, fontSize: WEB ? 13.5 : 15, marginTop: 2 }}>Code, files and safety checks</RNText>
+          </View>
+          <View style={{ backgroundColor: T.fill, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}><RNText style={{ color: T.accent, fontSize: 11, fontWeight: '800' }}>AI</RNText></View>
+        </Pressable>}
         ListEmptyComponent={!loaded
           ? <View style={{ paddingTop: 4 }}><ChatRowSkeleton /><ChatRowSkeleton /><ChatRowSkeleton /></View>
           : <Text style={s.sub}>{q.trim() ? 'No chat matches your search.' : "No chats yet. Type a friend's username above to send a request."}</Text>}
@@ -1486,6 +1496,109 @@ function Bubble({ item, me, readOnly, onReply, onMenu, openFile }) {
       </Pressable>
       {rx.length > 0 && <View style={{ position: 'absolute', bottom: -12, [mine ? 'right' : 'left']: 8, backgroundColor: T.glass, borderRadius: 12, paddingHorizontal: 6, paddingVertical: 1, borderWidth: 1, borderColor: T.sep }}><RNText style={{ fontSize: 13 }}>{[...new Set(rx)].join('')}{rx.length > 1 ? ' ' + rx.length : ''}</RNText></View>}
     </Animated.View>
+  );
+}
+
+// ---------- SafeGuard AI: a chat with the assistant ----------
+const AI_NAME = 'SafeGuard AI';
+const readTextFile = (file) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result || '')); r.onerror = rej; r.readAsText(file); });
+const clock = (ms) => { const d = new Date(ms || Date.now()); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+
+function AiRoom({ me, onBack }) {
+  const storeKey = 'sg_ai_' + me.uid;
+  const [msgs, setMsgs] = useState([]);
+  const [ready, setReady] = useState(false);
+  const [text, setText] = useState('');
+  const [files, setFiles] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const ref = useRef(null);
+  useEffect(() => { AsyncStorage.getItem(storeKey).then((v) => { try { setMsgs(v ? JSON.parse(v) : []); } catch (e) { setMsgs([]); } }).catch(() => {}).then(() => setReady(true)); }, [storeKey]);
+  useEffect(() => { if (!ready) return; AsyncStorage.setItem(storeKey, JSON.stringify(msgs.slice(-60))).catch(() => {}); }, [msgs, ready, storeKey]);
+  useEffect(() => { setTimeout(() => ref.current && ref.current.scrollToEnd({ animated: true }), 90); }, [msgs.length, busy]);
+
+  const addFiles = async () => {
+    setNote('');
+    try {
+      const f = await pickWeb('*/*');
+      if (!f) return;
+      if (/\.zip$/i.test(f.name || '') || f.type === 'application/zip') {
+        const list = await unzipText(new Uint8Array(await f.arrayBuffer()));
+        if (!list.length) { setNote('That zip has no text files inside.'); return; }
+        setFiles((cur) => cur.concat(list).slice(0, 10));
+        return;
+      }
+      if ((f.size || 0) > 300000) { setNote('Text files up to about 300 KB. Bigger things: send a zip with just the parts you need.'); return; }
+      const t = await readTextFile(f);
+      setFiles((cur) => cur.concat([{ name: f.name || 'file.txt', text: t }]).slice(0, 10));
+    } catch (e) { setNote('Could not read that file.'); }
+  };
+
+  const send = async () => {
+    const v = text.trim();
+    if (busy || (!v && !files.length)) return;
+    setNote('');
+    const mine = { id: 'u' + Date.now(), role: 'user', text: v || '(file)', at: Date.now(), files: files.map((f) => f.name) };
+    const next = msgs.concat([mine]);
+    const attached = files;
+    setMsgs(next); setText(''); setFiles([]); setBusy(true);
+    try {
+      const idToken = await ChatStore.getIdToken();
+      const r = await fetch('/api/ai/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, messages: next.slice(-20).map((m) => ({ role: m.role, text: m.text })), files: attached }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 503) setNote('The AI is not switched on yet. It needs a free key on the server.');
+      else if (r.status === 429) setNote("The AI reached today's limit. Try again tomorrow.");
+      else if (r.status === 401) setNote('Sign in again to use the AI.');
+      else if (r.status === 413) setNote('That is too much text for one message. Send less, or a smaller zip.');
+      else if (!r.ok || !j.answer) setNote('The AI did not answer. Try again.');
+      else setMsgs((cur) => cur.concat([{ id: 'a' + Date.now(), role: 'model', text: j.answer, at: Date.now() }]));
+    } catch (e) { setNote('No connection to the server.'); }
+    setBusy(false);
+  };
+
+  const saveReply = (m) => {
+    if (WEB) { try { const a = document.createElement('a'); a.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(m.text); a.download = 'safeguard-ai.txt'; a.click(); setNote('Saved as safeguard-ai.txt'); } catch (e) { setNote('Could not save.'); } }
+    else { Clipboard.setStringAsync(m.text).then(() => setNote('Copied.')).catch(() => setNote('Could not copy.')); }
+  };
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={{ backgroundColor: WEB ? 'transparent' : T.head, paddingTop: SAFE_TOP + (WEB ? 14 : 8), paddingBottom: 8, paddingHorizontal: WEB ? 16 : 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        {WEB ? <Pressable onPress={onBack} style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: T.glass, borderWidth: 1, borderColor: T.border2, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={22} color={T.text} /></Pressable>
+          : <Pressable onPress={onBack} style={{ padding: 6 }}><Icon name="back" size={24} color={T.headText} /></Pressable>}
+        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: T.fab, alignItems: 'center', justifyContent: 'center', ...(WEB ? { backgroundImage: GR() } : null) }}><RNText style={{ fontSize: 20 }}>✨</RNText></View>
+        <View style={{ flex: 1 }}>
+          <RNText style={{ color: T.headText, fontSize: 17, fontWeight: '600' }}>{AI_NAME}</RNText>
+          <RNText style={{ color: T.headText, opacity: 0.7, fontSize: 12 }}>Code, files and safety checks</RNText>
+        </View>
+      </View>
+      <FlatList ref={ref} style={{ flex: 1 }} data={msgs} keyExtractor={(m) => m.id} contentContainerStyle={{ padding: 12, gap: 4 }}
+        ListEmptyComponent={<View style={{ padding: 18, gap: 6 }}>
+          <RNText style={{ color: T.text, fontSize: 17, fontWeight: '700' }}>Ask me anything</RNText>
+          <Text style={s.sub}>Code, files, or a message that looked strange. Send a .txt, .html, .json or a whole .zip and I read what is inside.</Text>
+        </View>}
+        renderItem={({ item }) => (
+          <Pressable onLongPress={() => item.role === 'model' && saveReply(item)} delayLongPress={300} style={{ alignSelf: item.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '88%', marginBottom: 6 }}>
+            <View style={{ backgroundColor: item.role === 'user' ? T.bOutBg : T.bubbleIn, borderRadius: 14, padding: 10 }}>
+              <RNText selectable style={{ color: item.role === 'user' ? T.bOutText : T.text, fontSize: 15, lineHeight: 21 }}>{item.text}</RNText>
+              <RNText style={{ color: T.sub, fontSize: 11, marginTop: 3, alignSelf: 'flex-end' }}>{clock(item.at)}</RNText>
+            </View>
+            {!!(item.files && item.files.length) && <RNText style={{ color: T.sub, fontSize: 11, marginTop: 3 }}>📎 {item.files.join(', ')}</RNText>}
+          </Pressable>
+        )} />
+      {!!note && <Text style={[s.err, { paddingHorizontal: 12 }]}>{note}</Text>}
+      {!!files.length && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 10, paddingBottom: 4 }}>
+        {files.map((f, i) => <Pressable key={f.name + i} onPress={() => setFiles((cur) => cur.filter((x, j) => j !== i))} style={{ backgroundColor: T.fill, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 }}><RNText style={{ color: T.text, fontSize: 12 }}>📄 {f.name} ✕</RNText></Pressable>)}
+      </View>}
+      {busy && <RNText style={{ color: T.sub, fontSize: 12, paddingHorizontal: 14, paddingBottom: 4 }}>SafeGuard AI is writing…</RNText>}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6, paddingBottom: 10 }}>
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: T.bubbleIn, borderRadius: WEB ? 22 : 26, paddingHorizontal: 8, minHeight: 46 }}>
+          <TextInput style={[s.input, { flex: 1, minWidth: 0 }, WEB && { outlineStyle: 'none', outlineWidth: 0, backgroundColor: 'transparent', borderWidth: 0 }]} value={text} onChangeText={setText} placeholder={tr('Ask ' + AI_NAME)} placeholderTextColor={T.ph} onSubmitEditing={send} />
+          <Pressable onPress={addFiles} style={{ padding: 8 }}><Icon name="clip" size={21} color={T.sub} sw={2} /></Pressable>
+        </View>
+        <Pressable onPress={send} style={{ width: 46, height: 46, borderRadius: WEB ? 16 : 23, backgroundColor: T.fab, ...(WEB ? { backgroundImage: GR() } : null), alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={22} color="#fff" sw={2} /></Pressable>
+      </View>
+    </KeyboardAvoidingView>
   );
 }
 
