@@ -158,6 +158,7 @@ export default function Root() { return <><MessageNotifier /><ChildSync /><Toast
 
 function WebApp() {
   const [tab, setTab] = useState('home');
+  useBackLayer(tab !== 'home', () => setTab('home'), tab === 'chat' ? 'c' : 'o');
   const [csec, setCsec] = useState('chats');
   const [inRoom, setInRoom] = useState(false);
   const [chatKey, setChatKey] = useState(0);
@@ -819,6 +820,7 @@ function Chat({ needParent, onRoom, sec, onHome }) {
   }, [user]);
 
   useEffect(() => { onRoom && onRoom(view.name === 'chat' || view.name === 'watch'); return () => onRoom && onRoom(false); }, [view.name]);
+  useBackLayer(view.name !== 'list', () => setView({ name: view.name === 'watch' ? 'monitor' : 'list' }), view.name);
   if (user === undefined) return <View style={s.page} />;
   if (!user) return <AuthScreen />;
   if (!profile) return <View style={s.page}><Text style={s.sub}>Loading...</Text></View>;
@@ -830,6 +832,18 @@ function Chat({ needParent, onRoom, sec, onHome }) {
 }
 
 const AV = Platform.OS === 'web' ? ['#6C7BFF', '#27D3B5', '#FF7A9C', '#FFB547', '#9B6CFF', '#2FB4FF', '#FF5D7A'] : ['#5E5CE6', '#FF6B5B', '#30B27A', '#BF5AF2', '#FF9F0A', '#32ADE6', '#FF375F'];
+// ---- browser/phone back button: close the top in-app layer instead of leaving the app
+const BL = { stack: [], ignore: 0, on: false };
+function useBackLayer(active, close, key) {
+  const ref = useRef(close); ref.current = close;
+  useEffect(() => {
+    if (!WEB || typeof window === 'undefined' || !active) return undefined;
+    if (!BL.on) { BL.on = true; window.addEventListener('popstate', () => { if (BL.ignore > 0) { BL.ignore -= 1; return; } const top = BL.stack.pop(); if (top) top.close(); }); }
+    const layer = { close: () => ref.current() };
+    BL.stack.push(layer); window.history.pushState({ sg: BL.stack.length }, '');
+    return () => { const i = BL.stack.indexOf(layer); if (i >= 0) { BL.stack.splice(i, 1); BL.ignore += 1; window.history.back(); } };
+  }, [active, key]);
+}
 const PHOTO_CACHE = {};
 function Avatar({ name, size = WEB ? 46 : 52, group, uid, photo }) {
   const n = String(name || '?');
@@ -852,6 +866,7 @@ function Avatar({ name, size = WEB ? 46 : 52, group, uid, photo }) {
 }
 const Portal = ({ children }) => (WEB && typeof document !== 'undefined' ? require('react-dom').createPortal(children, document.body) : children);
 function ProfileView({ profile, onClose, actionTitle, onAction }) {
+  useBackLayer(!!profile, onClose);
   if (!profile) return null;
   return (
     <Portal><Pressable onPress={onClose} style={{ position: WEB ? 'fixed' : 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(20,33,61,0.35)', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: 24 }}>
@@ -1057,6 +1072,7 @@ function StoryViewer({ me, items, startAt = 0, onClose }) {
   const [showViews, setShowViews] = useState(false);
   const [views, setViews] = useState([]);
   const [note, setNote] = useState('');
+  useBackLayer(true, onClose);
   const it = items[i];
   const mine = it && it.uid === me.uid;
   const next = () => { if (i + 1 < items.length) { setI(i + 1); setShowReact(false); setShowViews(false); } else onClose(); };
