@@ -28,8 +28,9 @@ async function gen(payload) {
       const msg = (j.error && j.error.message) || '';
       console.log('ai upstream ' + m + ' ' + r.status + ' ' + msg.slice(0, 300));
       last = { up: r.status, detail: msg.slice(0, 300), model: m };
-      const retired = r.status === 404 || /no longer available|is not found|not supported/i.test(msg);
-      if (!retired) return { ok: false, err: last };
+      // Try the next model when this one is retired, busy, rate-limited or erroring.
+      const retriable = r.status === 404 || r.status === 429 || r.status >= 500 || /no longer available|is not found|not supported|high demand|overloaded|try again/i.test(msg);
+      if (!retriable) return { ok: false, err: last };
     } catch (e) { last = { up: 0, detail: String((e && e.message) || 'net').slice(0, 200), model: m }; }
   }
   return { ok: false, err: last };
