@@ -110,7 +110,7 @@ http.createServer(async (req, res) => {
     try { const body = await readJson(req); const r = await ai.bench(body); res.statusCode = r.code; return res.end(JSON.stringify(r.body)); }
     catch (e) { res.statusCode = 500; return res.end('{"error":"server"}'); }
   }
-  if (pn === '/api/ai/models') {
+  if (pn === '/api/ai/providers') {
     res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store');
     if (!ai.enabled()) { res.statusCode = 503; return res.end('{"error":"ai_off"}'); }
     const r = await ai.list(); res.statusCode = r.code; return res.end(JSON.stringify(r.body));
