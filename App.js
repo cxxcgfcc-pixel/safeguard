@@ -1672,8 +1672,14 @@ function AiRoom({ me, onBack }) {
     setMemeBusy(true); setNote('');
     try {
       const idToken = await ChatStore.getIdToken();
-      const r = await fetch('/api/ai/meme', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, text: topic }) });
-      const j = await r.json().catch(() => ({}));
+      // the free model sometimes answers with junk; one quiet retry before telling the user it failed
+      let r = null, j = {};
+      for (let attempt = 0; attempt < 2; attempt++) {
+        r = await fetch('/api/ai/meme', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, text: topic }) });
+        j = await r.json().catch(() => ({}));
+        if (r.ok && j && j.caption) break;
+        if (r.status === 401 || r.status === 429 || r.status === 503 || r.status === 400) break;
+      }
       if (r.status === 429) setNote(L2('وصلنا حد الميمات النهاردة. جرب بكرة.', "That is today's meme limit. Try again tomorrow."));
       else if (!r.ok || !j.caption) setNote(L2('مقدرتش أعمل الميم. جرب تاني.', 'Could not make that meme. Try again.'));
       else if (containsProfanity(j.caption) || containsProfanity(j.caption2 || '')) setNote(L2('الكلام ده مش مسموح هنا.', 'That wording is not allowed here.'));

@@ -384,8 +384,16 @@ async function meme({ idToken, text }) {
     });
     if (!res.ok) return { code: 502, body: { error: 'upstream', model: (res.err || {}).model } };
     const parts = (((res.j.candidates || [])[0] || {}).content || {}).parts;
-    const raw = parts && parts[0] ? String(parts[0].text || '') : '';
+    let raw = parts && parts[0] ? String(parts[0].text || '') : '';
+    // Models sometimes wrap JSON in code fences or add a line before it; peel that off before parsing.
+    raw = raw.replace(/^\s*```(?:json)?/i, '').replace(/```\s*$/,'').trim();
     let p = null; try { p = JSON.parse(raw); } catch (e) { p = null; }
+    if (!p) {
+      const m = raw.match(/\{[\s\S]*\}/);
+      if (m) { try { p = JSON.parse(m[0]); } catch (e) { p = null; } }
+    }
+    // Last resort: the model answered with a plain line of text; use it as the caption.
+    if (!p && raw) p = { frame: 'top', caption: raw.replace(/^["'\s]+|["'\s]+$/g, '').split('\n')[0] };
     if (!p) return { code: 502, body: { error: 'bad_answer' } };
     const frame = MEME_FRAMES.indexOf(String(p.frame)) > -1 ? String(p.frame) : 'top';
     const caption = MEME_TEXT(p.caption, 60);
