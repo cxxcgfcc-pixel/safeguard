@@ -1,7 +1,8 @@
 // "Is this safe?" AI check. Server-side only: the key never reaches the phone.
 // Needs env GEMINI_API_KEY (free key from Google AI Studio). Without it the feature reports itself off.
 const cfg = require('../src/firebaseConfig.json');
-const KEY = process.env.GEMINI_API_KEY || '';
+// Render sometimes ends up with the variable saved under a shortened name; accept both.
+const KEY = process.env.GEMINI_API_KEY || process.env.GEMINI_API || '';
 // Model names change: Google retires them. Try the configured one first, then fall back.
 const MODELS = (process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : []).concat(['gemini-4-hydrogen', 'gemini-3.8-flash']);
 let active = MODELS[0]; // the model that last answered
