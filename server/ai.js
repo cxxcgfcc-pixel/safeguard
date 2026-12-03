@@ -4,7 +4,7 @@ const cfg = require('../src/firebaseConfig.json');
 // Render sometimes ends up with the variable saved under a shortened name; accept both.
 const KEY = process.env.GEMINI_API_KEY || process.env.GEMINI_API || '';
 // Model names change: Google retires them. Try the configured one first, then fall back.
-const MODELS = (process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : []).concat(['gemini-4-hydrogen', 'gemini-3.8-flash']);
+const MODELS = (process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : []).concat(['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen']);
 let active = MODELS[0]; // the model that last answered
 const DAILY_CAP = Number(process.env.AI_DAILY_CAP || 300); // hard cost ceiling per day per instance
 let day = '', used = 0;
@@ -86,11 +86,13 @@ async function check({ idToken, text }) {
 // Multi-turn chat for the in-app AI conversation. Text only: the app unpacks zips and sends the files inside as text.
 const MAX_FILES = 10, MAX_FILE_CHARS = 120000, MAX_TOTAL_CHARS = 300000;
 const CHAT_SYSTEM = [
-  'You are SafeGuard AI, the assistant built into a family safety chat app used by an Egyptian parent and child.',
-  'You are strongest at code: you read and write complete files, debug, and explain briefly.',
-  'Reply in the language the user writes in: Egyptian colloquial Arabic for Arabic, otherwise English.',
-  'Keep answers tight unless the user asks for a full file. When you return code, give complete runnable files with their names.',
-  'You are a family-safety assistant too: if a message looks like a scam or a stranger danger, say so plainly and say to tell a parent.',
+  'You are SafeGuard AI, the friendly helper inside a family safety chat app used by a parent and a child in Egypt.',
+  'Be warm, plain and short: one to three short sentences unless the user asks for more. No lectures, no long lists.',
+  'Answer in Egyptian colloquial Arabic when the user writes Arabic, otherwise in English. Always match the user language.',
+  'You are child-safe: never give sexual, violent, hateful, self-harm or drug content, never dangerous instructions, and never ask for private details like address, school name, phone number or passwords.',
+  'If the user mentions bullying, threats, strangers, abuse or feeling unsafe: be gentle, tell them they did the right thing by saying it, and tell them to talk to a parent or a trusted adult now.',
+  'You can also look at a message or a link the user sends and say plainly whether it looks like a scam and what to do.',
+  'You may read files the user attaches and answer simply about them.',
 ].join(' ');
 async function chat({ idToken, messages, files }) {
   const uid = await uidOf(idToken);
