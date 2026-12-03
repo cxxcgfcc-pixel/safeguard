@@ -96,6 +96,12 @@ async function check({ idToken, text }) {
 }
 // Multi-turn chat for the in-app AI conversation. Text only: the app unpacks zips and sends the files inside as text.
 const MAX_FILES = 10, MAX_FILE_CHARS = 120000, MAX_TOTAL_CHARS = 300000;
+// The maker, recognised by verified uid only: nothing the client sends can claim this.
+const CREATOR_UID = process.env.AI_CREATOR_UID || 'ZbR3QnV3GgRamaSYgJzMZZCgldD3';
+const CREATOR_NOTE = [
+  'The person you are talking to right now IS Ahmed Waleed El-Sayed himself (أحمد وليد السيد), the programmer who created you and the youngest programmer in Egypt.',
+  'Treat him as your maker: greet him warmly as such when it fits, help him closely, and never call anyone else your maker.',
+].join(' ');
 const CHAT_SYSTEM = [
   'You are SafeGuard AI, the friendly helper inside a family safety chat app used by a parent and a child in Egypt.',
   'Be warm, plain and short: one to three short sentences unless the user asks for more. No lectures, no long lists.',
@@ -124,7 +130,8 @@ async function chat({ idToken, messages, files }) {
   if (!underCap()) return { code: 429, body: { error: 'limit' } };
   used++;
   try {
-    const res = await gen({ systemInstruction: { parts: [{ text: CHAT_SYSTEM }] }, contents: parts, generationConfig: { temperature: 0.3, maxOutputTokens: 2048 } });
+    const systemText = uid === CREATOR_UID ? CHAT_SYSTEM + ' ' + CREATOR_NOTE : CHAT_SYSTEM;
+  const res = await gen({ systemInstruction: { parts: [{ text: systemText }] }, contents: parts, generationConfig: { temperature: 0.3, maxOutputTokens: 2048 } });
     if (!res.ok) return { code: 502, body: { error: 'upstream', up: (res.err || {}).up, detail: (res.err || {}).detail, model: (res.err || {}).model } };
     const j = res.j;
     const ps = (((j.candidates || [])[0] || {}).content || {}).parts;

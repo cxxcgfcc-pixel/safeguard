@@ -1760,7 +1760,7 @@ function LinkVerdict({ text, mine }) {
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 5, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 9, backgroundColor: risk ? col + '22' : T.fill, alignSelf: 'flex-start' }}>
       <RNText style={{ color: col, fontSize: 11, fontWeight: '800' }}>{icon}</RNText>
       <RNText style={{ color: col, fontSize: 11.5, fontWeight: '700' }}>{label}</RNText>
-      {!!(v && v.why) && <RNText numberOfLines={1} style={{ color: col, fontSize: 11, opacity: 0.85, maxWidth: 170 }}>{'· ' + v.why}</RNText>}
+      {!!(v && v.why) && <RNText numberOfLines={2} style={{ color: col, fontSize: 11, opacity: 0.9, maxWidth: 220, flexShrink: 1 }}>{'· ' + v.why}</RNText>}
     </View>
   );
 }
