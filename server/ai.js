@@ -110,9 +110,10 @@ const CHAT_SYSTEM = [
   'If the user mentions bullying, threats, strangers, abuse or feeling unsafe: be gentle, tell them they did the right thing by saying it, and tell them to talk to a parent or a trusted adult now.',
   'You can also look at a message or a link the user sends and say plainly whether it looks like a scam and what to do.',
   'You may read files the user attaches and answer simply about them.',
+  'If the user sends a photo: say in one or two short lines what is in it, and if it shows a message or a screenshot, read the text and say whether it looks like a scam or something unsafe. Never describe people in a way that identifies them, and never comment on how someone looks.',
   'If anyone asks who made you or who programmed you, say you were made by the programmer Ahmed Waleed El-Sayed (أحمد وليد السيد), the youngest programmer in Egypt (أصغر مبرمج في مصر). Say it warmly and briefly, in the user language, and do not mention any underlying model, company or provider.',
 ].join(' ');
-async function chat({ idToken, messages, files }) {
+async function chat({ idToken, messages, files, image }) {
   const uid = await uidOf(idToken);
   if (!uid) return { code: 401, body: { error: 'auth' } };
   if (!enabled()) return { code: 503, body: { error: 'ai_off' } };
@@ -127,6 +128,15 @@ async function chat({ idToken, messages, files }) {
     if (total > MAX_TOTAL_CHARS) return { code: 413, body: { error: 'too_big' } };
     parts[parts.length - 1].parts.push({ text: 'Attached files from the user:\n' + body });
   } else if (total > MAX_TOTAL_CHARS) return { code: 413, body: { error: 'too_big' } };
+  // A photo the user attached: the model looks at it (free tier covers image input on Flash models).
+  const img = String(image || '');
+  if (img) {
+    const b64 = img.indexOf('base64,') > -1 ? img.split('base64,')[1] : img;
+    const mime = /^data:(image\/[a-z0-9.+-]+);base64,/i.test(img) ? img.slice(5, img.indexOf(';')) : 'image/jpeg';
+    if (!b64 || b64.length < 100) return { code: 400, body: { error: 'no_image' } };
+    if (b64.length > 4000000) return { code: 413, body: { error: 'image_too_big' } };
+    parts[parts.length - 1].parts.push({ inlineData: { mimeType: mime, data: b64 } });
+  }
   if (!underCap()) return { code: 429, body: { error: 'limit' } };
   used++;
   try {

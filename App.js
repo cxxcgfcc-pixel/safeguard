@@ -25,6 +25,7 @@ Object.assign(AR, {"Today": "اليوم", "Yesterday": "أمس", "Reply": "رد"
 Object.assign(AR, {"No internet connection": "مفيش اتصال بالإنترنت", "No messages yet. Say hi 👋": "مفيش رسائل لسه. ابدأ بالسلام 👋", "No chat matches your search.": "مفيش محادثة مطابقة لبحثك.", "Send later": "ابعت بعدين", "Code, files and safety checks": "كود وملفات وفحص الأمان", "Ask me anything": "اسألني أي حاجة", "Code, files, or a message that looked strange. Send a .txt, .html, .json or a whole .zip and I read what is inside.": "كود، ملفات، أو رسالة شكلها غريب. ابعت ملف .txt أو .html أو .json أو .zip وأنا أقرأ اللي جواه.", "The AI is not switched on yet. It needs a free key on the server.": "الذكاء الاصطناعي لسه مش متشغل. محتاج مفتاح مجاني على السيرفر.", "SafeGuard AI is writing…": "SafeGuard AI بيكتب…"});
 Object.assign(AR, {"Make a picture": "اعمل صورة", "New picture": "صورة جديدة", "Edit a photo": "عدّل صورة", "Remove something": "شيل حاجة من الصورة", "Choose photo": "اختار صورة", "Describe it": "اكتب المطلوب", "Create": "اعملها", "Picture making is not switched on yet.": "صناعة الصور لسه مش متشغلة.", "Pick a photo first.": "اختار صورة الأول.", "Allow photos to use this.": "اسمح بالوصول للصور عشان تستخدمها.", "Photo up to 8 MB.": "الصورة لحد 8 ميجا.", "Here is your picture.": "دي الصورة بتاعتك.", "Making the picture…": "بجهز الصورة…", "Could not make that image. Try again.": "مقدرتش أعمل الصورة. جرب تاني.", "That request is not allowed.": "الطلب ده مش مسموح."});
 Object.assign(AR, {"This link looks unsafe": "اللينك ده شكله خطر", "Don't send": "متبعتوش", "Send anyway": "ابعت على أي حال", "Do not send it if you are not sure.": "لو مش متأكد، متبعتهوش."});
+Object.assign(AR, {"What is in this photo?": "إيه اللي في الصورة دي؟"});
 Object.assign(AR, {"This link is safe": "اللينك ده آمن", "This link is harmful": "اللينك ده خطر", "Not sure about this link": "مش متأكد من اللينك ده", "Checking…": "بفحص…"});
 let LANG = 'en';
 const tr = (x) => { if (LANG !== 'ar' || typeof x !== 'string') return x; const t = x.trim(); const v = AR[t]; return v ? x.replace(t, v) : x; };
@@ -1540,6 +1541,7 @@ function AiRoom({ me, onBack }) {
   const [imgSrc, setImgSrc] = useState(null);
   const [imgText, setImgText] = useState('');
   const [imgBusy, setImgBusy] = useState(false);
+  const [photo, setPhoto] = useState(null);
   const ref = useRef(null);
   useEffect(() => { fetch('/api/ai/status').then((r) => r.json()).then((j) => setImgOn(!!(j && j.images))).catch(() => {}); }, []);
   useEffect(() => { AsyncStorage.getItem(storeKey).then((v) => { try { setMsgs(v ? JSON.parse(v) : []); } catch (e) { setMsgs([]); } }).catch(() => {}).then(() => setReady(true)); }, [storeKey]);
@@ -1572,22 +1574,44 @@ function AiRoom({ me, onBack }) {
     } catch (e) { setNote('Could not read that file.'); }
   };
 
+  const addPhoto = async () => {
+    setNote('');
+    try {
+      let dataUrl = null;
+      if (WEB) {
+        const f = await pickWeb('image/*');
+        if (!f) return;
+        if ((f.size || 0) > 8 * 1024 * 1024) { setNote(tr('Photo up to 8 MB.')); return; }
+        dataUrl = 'data:image/jpeg;base64,' + await shrinkImage(f, 1024, 0.8);
+      } else {
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm || !perm.granted) { setNote(tr('Allow photos to use this.')); return; }
+        const res = await ImagePicker.launchImageLibraryAsync({ base64: true, quality: 0.7, mediaTypes: ImagePicker.MediaTypeOptions.Images });
+        if (!res || res.canceled || !res.assets || !res.assets[0]) return;
+        const a = res.assets[0];
+        dataUrl = 'data:' + (a.mimeType || 'image/jpeg') + ';base64,' + (a.base64 || '');
+      }
+      setPhoto(dataUrl);
+    } catch (e) { setNote(tr('Could not read that photo.')); }
+  };
+
   const send = async () => {
     const v = text.trim();
-    if (busy || (!v && !files.length)) return;
+    if (busy || (!v && !files.length && !photo)) return;
     setNote('');
-    const mine = { id: 'u' + Date.now(), role: 'user', text: v || '(file)', at: Date.now(), files: files.map((f) => f.name) };
+    const shot = photo;
+    const mine = { id: 'u' + Date.now(), role: 'user', text: v || (shot ? tr('What is in this photo?') : '(file)'), at: Date.now(), files: files.map((f) => f.name), image: shot || null };
     const next = msgs.concat([mine]);
     const attached = files;
-    setMsgs(next); setText(''); setFiles([]); setBusy(true);
+    setMsgs(next); setText(''); setFiles([]); setPhoto(null); setBusy(true);
     try {
       const idToken = await ChatStore.getIdToken();
-      const r = await fetch('/api/ai/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, messages: next.slice(-20).map((m) => ({ role: m.role, text: m.text })), files: attached }) });
+      const r = await fetch('/api/ai/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, messages: next.slice(-20).map((m) => ({ role: m.role, text: m.text })), files: attached, image: shot || '' }) });
       const j = await r.json().catch(() => ({}));
       if (r.status === 503) setNote('The AI is not switched on yet. It needs a free key on the server.');
       else if (r.status === 429) setNote("The AI reached today's limit. Try again tomorrow.");
       else if (r.status === 401) setNote('Sign in again to use the AI.');
-      else if (r.status === 413) setNote('That is too much text for one message. Send less, or a smaller zip.');
+      else if (r.status === 413) setNote('That is too much for one message. Send a smaller photo, less text, or a smaller zip.');
       else if (!r.ok || !j.answer) setNote('The AI did not answer. Try again.');
       else setMsgs((cur) => cur.concat([{ id: 'a' + Date.now(), role: 'model', text: j.answer, at: Date.now() }]));
     } catch (e) { setNote('No connection to the server.'); }
@@ -1673,6 +1697,10 @@ function AiRoom({ me, onBack }) {
           </Pressable>
         )} />
       {!!note && <Text style={[s.err, { paddingHorizontal: 12 }]}>{note}</Text>}
+      {!!photo && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingBottom: 4 }}>
+        <Image source={{ uri: photo }} style={{ width: 54, height: 54, borderRadius: 10 }} />
+        <Pressable onPress={() => setPhoto(null)} style={{ backgroundColor: T.fill, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 }}><RNText style={{ color: T.text, fontSize: 12 }}>✕</RNText></Pressable>
+      </View>}
       {!!files.length && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 10, paddingBottom: 4 }}>
         {files.map((f, i) => <Pressable key={f.name + i} onPress={() => setFiles((cur) => cur.filter((x, j) => j !== i))} style={{ backgroundColor: T.fill, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 }}><RNText style={{ color: T.text, fontSize: 12 }}>📄 {f.name} ✕</RNText></Pressable>)}
       </View>}
@@ -1704,6 +1732,7 @@ function AiRoom({ me, onBack }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6, paddingBottom: 10 }}>
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: T.bubbleIn, borderRadius: WEB ? 22 : 26, paddingHorizontal: 8, minHeight: 46 }}>
           <TextInput style={[s.input, { flex: 1, minWidth: 0 }, WEB && { outlineStyle: 'none', outlineWidth: 0, backgroundColor: 'transparent', borderWidth: 0 }]} value={text} onChangeText={setText} placeholder={tr('Ask ' + AI_NAME)} placeholderTextColor={T.ph} onSubmitEditing={() => send()} />
+          <Pressable onPress={addPhoto} style={{ padding: 8 }}><RNText style={{ fontSize: 17 }}>📷</RNText></Pressable>
           {!!imgOn && <Pressable onPress={() => { setImgSheet((v) => !v); setNote(''); }} style={{ padding: 8 }}><RNText style={{ fontSize: 18 }}>🖼️</RNText></Pressable>}
           <Pressable onPress={addFiles} style={{ padding: 8 }}><Icon name="clip" size={21} color={T.sub} sw={2} /></Pressable>
         </View>
