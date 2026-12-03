@@ -2014,7 +2014,7 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
       else if (!r.ok) setWarn('Could not check that photo right now. Try again.');
       else if (!j.ok) setWarn(j.why || 'That photo is not suitable as a sticker.');
       else { saveStickers([{ id: String(Date.now()), b64, at: Date.now() }].concat(myStickers).slice(0, 12)); }
-    } catch (e) { setWarn('Could not check that photo right now. Try again.' + (e && e.message ? ' (' + String(e.message).slice(0, 60) + ')' : '')); }
+    } catch (e) { const why = String((e && (e.message || e.name || e.type)) || e || '').slice(0, 60); setWarn('Could not check that photo right now. Try again.' + (why ? ' (' + why + ')' : '')); }
     setStickerBusy(false);
   };
   const [schedOpen, setSchedOpen] = useState(false);
