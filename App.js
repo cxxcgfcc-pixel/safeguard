@@ -1965,8 +1965,13 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
       if (!b64) { setWarn('Could not read that photo.'); setStickerBusy(false); return; }
       if (b64.length > 1800000) { setWarn('That photo is too big for a sticker. Pick a smaller one.'); setStickerBusy(false); return; }
       const idToken = await ChatStore.getIdToken();
-      const r = await fetch('/api/ai/stickercheck', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, image: 'data:image/jpeg;base64,' + b64 }) });
-      const j = await r.json().catch(() => ({}));
+      // the free model is sometimes busy; try once more before saying we could not check it
+      let r = null, j = {};
+      for (let attempt = 0; attempt < 2; attempt++) {
+        r = await fetch('/api/ai/stickercheck', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, image: 'data:image/jpeg;base64,' + b64 }) });
+        j = await r.json().catch(() => ({}));
+        if (r.ok || r.status === 401 || r.status === 413 || r.status === 429) break;
+      }
       if (r.status === 429) setWarn('We have reached the sticker check limit for today. Try again tomorrow.');
       else if (r.status === 401) setWarn('Sign in again to add your own stickers.');
       else if (r.status === 413) setWarn('That photo is too big for a sticker. Pick a smaller one.');
