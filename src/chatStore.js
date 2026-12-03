@@ -78,6 +78,16 @@ export function listChildren(parentUid, cb, onErr) {
     (snap) => cb(snap.docs.map((x) => ({ uid: x.id, ...x.data() }))), onErr);
 }
 
+/** Verified badges: documents in the read-only 'badges' collection, keyed by uid. Nobody can write them from the app. */
+export function listenBadges(cb) {
+  try {
+    return onSnapshot(collection(db, 'badges'), (snap) => {
+      const set = {};
+      snap.docs.forEach((d) => { const v = d.data() || {}; if (v.verified) set[d.id] = true; });
+      cb(set);
+    }, () => cb({}));
+  } catch (e) { cb({}); return () => {}; }
+}
 export const chatIdOf = (a, b) => [a, b].sort().join('_');
 export async function openChat(mine, other) {
   const id = chatIdOf(mine.uid, other.uid);

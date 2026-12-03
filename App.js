@@ -1034,7 +1034,20 @@ function ProfileView({ profile, onClose, actionTitle, onAction }) {
     </Pressable></Portal>
   );
 }
-function ChatRow({ name, last, time, group, uid, onPress, onLongPress, pinned, children }) {
+function useBadges() {
+  const [badges, setBadges] = useState({});
+  useEffect(() => { let un = null; try { un = ChatStore.listenBadges(setBadges); } catch (e) { /* ignore */ } return () => { try { un && un(); } catch (e) { /* ignore */ } }; }, []);
+  return badges;
+}
+/** Blue check for verified accounts. Driven by the read-only badges collection; nobody can grant it to themselves. */
+function Verified({ size = 15 }) {
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#1D9BF0', alignItems: 'center', justifyContent: 'center' }}>
+      <RNText style={{ color: '#fff', fontSize: Math.round(size * 0.66), fontWeight: '900', lineHeight: Math.round(size * 0.78) }}>✓</RNText>
+    </View>
+  );
+}
+function ChatRow({ name, last, time, group, uid, onPress, onLongPress, pinned, verified, children }) {
   const a = useRef(new Animated.Value(0)).current;
   useEffect(() => { Animated.timing(a, { toValue: 1, duration: 280, useNativeDriver: true }).start(); }, []);
   return (
@@ -1046,6 +1059,7 @@ function ChatRow({ name, last, time, group, uid, onPress, onLongPress, pinned, c
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 }}>
             {!!pinned && <RNText style={{ fontSize: 11 }}>📌</RNText>}
             <RNText style={{ color: T.text, fontSize: WEB ? 15.5 : 17, fontWeight: WEB ? '700' : '600', flexShrink: 1 }} numberOfLines={1}>{name}</RNText>
+            {!!verified && <Verified />}
           </View>
           {!!time && <RNText style={{ color: T.sub, fontSize: WEB ? 12 : 14 }}>{time}</RNText>}
         </View>
@@ -1089,6 +1103,7 @@ function ChatRowSkeleton() {
 }
 
 function ChatList({ me, sec, onHome, onOpen, onMonitor, onLogout }) {
+  const badges = useBadges();
   const [chats, setChats] = useState([]);
   const [loaded, setLoaded] = useState(false);
   const [pins, setPins] = useState([]);
@@ -1159,8 +1174,11 @@ function ChatList({ me, sec, onHome, onOpen, onMonitor, onLogout }) {
         ListHeaderComponent={<Pressable onPress={() => onOpen({ id: 'ai', title: AI_NAME, ai: true })} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 13, marginBottom: 6 }, WEB && { padding: 12, borderRadius: 18 }, pressed && { backgroundColor: T.fill }]}>
           <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: T.fab, alignItems: 'center', justifyContent: 'center', ...(WEB ? { backgroundImage: GR() } : null) }}><RNText style={{ fontSize: 20 }}>✨</RNText></View>
           <View style={{ flex: 1 }}>
-            <RNText style={{ color: T.text, fontSize: WEB ? 15.5 : 17, fontWeight: WEB ? '700' : '600' }}>{AI_NAME}</RNText>
-            <RNText style={{ color: T.sub, fontSize: WEB ? 13.5 : 15, marginTop: 2 }}>Code, files and safety checks</RNText>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              <RNText style={{ color: T.text, fontSize: WEB ? 15.5 : 17, fontWeight: WEB ? '700' : '600' }}>{AI_NAME}</RNText>
+              <Verified />
+            </View>
+            <RNText style={{ color: T.sub, fontSize: WEB ? 13.5 : 15, marginTop: 2 }}>Family helper, safety checks and files</RNText>
           </View>
           <View style={{ backgroundColor: T.fill, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}><RNText style={{ color: T.accent, fontSize: 11, fontWeight: '800' }}>AI</RNText></View>
         </Pressable>}
@@ -1184,7 +1202,7 @@ function ChatList({ me, sec, onHome, onOpen, onMonitor, onLogout }) {
             );
           }
           return (
-            <ChatRow uid={(item.participants || []).find((u) => u !== me.uid) || (item.participants || [])[0]} name={nm} time={item.updatedAt && item.last ? hhmm(item.updatedAt) : ''} last={item.status === 'pending' ? 'Friend request sent, waiting for a reply' : item.last}
+            <ChatRow uid={(item.participants || []).find((u) => u !== me.uid) || (item.participants || [])[0]} name={nm} verified={!!badges[otherId]} time={item.updatedAt && item.last ? hhmm(item.updatedAt) : ''} last={item.status === 'pending' ? 'Friend request sent, waiting for a reply' : item.last}
               pinned={pins.indexOf(item.id) > -1} onLongPress={() => togglePin(item.id)}
               onPress={() => onOpen({ id: item.id, title: nm })} />
           );
@@ -1568,8 +1586,11 @@ function AiRoom({ me, onBack }) {
           : <Pressable onPress={onBack} style={{ padding: 6 }}><Icon name="back" size={24} color={T.headText} /></Pressable>}
         <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: T.fab, alignItems: 'center', justifyContent: 'center', ...(WEB ? { backgroundImage: GR() } : null) }}><RNText style={{ fontSize: 20 }}>✨</RNText></View>
         <View style={{ flex: 1 }}>
-          <RNText style={{ color: T.headText, fontSize: 17, fontWeight: '600' }}>{AI_NAME}</RNText>
-          <RNText style={{ color: T.headText, opacity: 0.7, fontSize: 12 }}>Code, files and safety checks</RNText>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <RNText style={{ color: T.headText, fontSize: 17, fontWeight: '600' }}>{AI_NAME}</RNText>
+            <Verified />
+          </View>
+          <RNText style={{ color: T.headText, opacity: 0.7, fontSize: 12 }}>Family helper, safety checks and files</RNText>
         </View>
       </View>
       <FlatList ref={ref} style={{ flex: 1 }} data={msgs} keyExtractor={(m) => m.id} contentContainerStyle={{ padding: 12, gap: 4 }}
@@ -1603,6 +1624,8 @@ function AiRoom({ me, onBack }) {
 }
 
 function ChatRoom({ me, chat, readOnly, onBack }) {
+  const badges = useBadges();
+  const peerId = (chat.participants || []).find((u) => u !== me.uid) || (chat.participants || [])[0];
   const [msgs, setMsgs] = useState([]);
   const [msgsLoaded, setMsgsLoaded] = useState(false);
   const [attachSheet, setAttachSheet] = useState(false);
@@ -1776,7 +1799,10 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
           {WEB ? <Pressable onPress={onBack} style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: T.glass, borderWidth: 1, borderColor: T.border2, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={22} color={T.text} /></Pressable> : <Pressable onPress={onBack} style={{ padding: 6 }}><Icon name="back" size={24} color={T.headText} /></Pressable>}
           <Avatar uid={(chat.participants || []).find((u) => u !== me.uid) || (chat.participants || [])[0]} name={chat.title} size={WEB ? 44 : 38} group={chat.kind === 'group'} />
           <View style={{ flex: 1 }}>
-            <RNText numberOfLines={1} style={{ color: T.headText, fontSize: 17, fontWeight: '600' }}>{chat.title}</RNText>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <RNText numberOfLines={1} style={{ color: T.headText, fontSize: 17, fontWeight: '600', flexShrink: 1 }}>{chat.title}</RNText>
+              {!!(chat.ai || badges[peerId]) && <Verified />}
+            </View>
             <Text style={{ color: T.headText, opacity: 0.7, fontSize: 12 }}>{readOnly ? 'Read only. You are viewing as a parent.' : me.role === 'child' ? 'Your parent can see your chats.' : ' '}</Text>
           </View>
           {WEB && <Pressable onPress={() => setWallOpen((v) => !v)} style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: T.glass, borderWidth: 1, borderColor: T.border2, alignItems: 'center', justifyContent: 'center' }}><RNText style={{ fontSize: 17 }}>🎨</RNText></Pressable>}
