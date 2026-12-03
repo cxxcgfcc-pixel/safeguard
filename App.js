@@ -1032,16 +1032,19 @@ function ProfileView({ profile, onClose, actionTitle, onAction }) {
     </Pressable></Portal>
   );
 }
-function ChatRow({ name, last, time, group, uid, onPress, children }) {
+function ChatRow({ name, last, time, group, uid, onPress, onLongPress, pinned, children }) {
   const a = useRef(new Animated.Value(0)).current;
   useEffect(() => { Animated.timing(a, { toValue: 1, duration: 280, useNativeDriver: true }).start(); }, []);
   return (
     <Animated.View style={{ opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>
-    <Pressable onPress={onPress} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 13 }, WEB && { padding: 12, borderRadius: 18 }, pressed && onPress && { backgroundColor: T.fill }]}>
+    <Pressable onPress={onPress} onLongPress={onLongPress} delayLongPress={300} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 13 }, WEB && { padding: 12, borderRadius: 18 }, pressed && onPress && { backgroundColor: T.fill }]}>
       <Avatar name={name} group={group} uid={uid} />
       <View style={{ flex: 1, paddingVertical: WEB ? 0 : 11, borderBottomWidth: WEB ? 0 : StyleSheet.hairlineWidth, borderBottomColor: T.sep }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-          <RNText style={{ color: T.text, fontSize: WEB ? 15.5 : 17, fontWeight: WEB ? '700' : '600', flexShrink: 1 }} numberOfLines={1}>{name}</RNText>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 }}>
+            {!!pinned && <RNText style={{ fontSize: 11 }}>📌</RNText>}
+            <RNText style={{ color: T.text, fontSize: WEB ? 15.5 : 17, fontWeight: WEB ? '700' : '600', flexShrink: 1 }} numberOfLines={1}>{name}</RNText>
+          </View>
           {!!time && <RNText style={{ color: T.sub, fontSize: WEB ? 12 : 14 }}>{time}</RNText>}
         </View>
         <Text style={{ color: T.sub, fontSize: WEB ? 13.5 : 15, marginTop: 2 }} numberOfLines={1}>{last || ' '}</Text>
@@ -1086,6 +1089,14 @@ function ChatRowSkeleton() {
 function ChatList({ me, sec, onHome, onOpen, onMonitor, onLogout }) {
   const [chats, setChats] = useState([]);
   const [loaded, setLoaded] = useState(false);
+  const [pins, setPins] = useState([]);
+  const pinKey = 'sg_pins_' + me.uid;
+  useEffect(() => { AsyncStorage.getItem(pinKey).then((v) => { try { setPins(v ? JSON.parse(v) : []); } catch (e) { setPins([]); } }).catch(() => {}); }, [pinKey]);
+  const togglePin = (id) => setPins((cur) => {
+    const next = cur.indexOf(id) > -1 ? cur.filter((x) => x !== id) : [id].concat(cur);
+    AsyncStorage.setItem(pinKey, JSON.stringify(next)).catch(() => {});
+    return next;
+  });
   const [adding, setAdding] = useState(false);
   const [menu, setMenu] = useState(false);
   const [uname, setUname] = useState('');
@@ -1142,7 +1153,7 @@ function ChatList({ me, sec, onHome, onOpen, onMonitor, onLogout }) {
         <Btn small title="Add" onPress={start} />
       </View>}
       {!!msg && <Text style={s.err}>{msg}</Text>}
-      <FlatList data={q.trim() ? chats.filter((c) => { const o = c.participants.find((p) => p !== me.uid); return (((c.names && c.names[o]) || '').toLowerCase().indexOf(q.trim().toLowerCase()) > -1); }) : chats} keyExtractor={(c) => c.id} contentContainerStyle={{ gap: 0, paddingBottom: 110 }}
+      <FlatList data={(q.trim() ? chats.filter((c) => { const o = c.participants.find((p) => p !== me.uid); return (((c.names && c.names[o]) || '').toLowerCase().indexOf(q.trim().toLowerCase()) > -1); }) : chats).slice().sort((a, b) => (pins.indexOf(b.id) > -1 ? 1 : 0) - (pins.indexOf(a.id) > -1 ? 1 : 0))} keyExtractor={(c) => c.id} contentContainerStyle={{ gap: 0, paddingBottom: 110 }}
         ListEmptyComponent={!loaded
           ? <View style={{ paddingTop: 4 }}><ChatRowSkeleton /><ChatRowSkeleton /><ChatRowSkeleton /></View>
           : <Text style={s.sub}>{q.trim() ? 'No chat matches your search.' : "No chats yet. Type a friend's username above to send a request."}</Text>}
@@ -1164,6 +1175,7 @@ function ChatList({ me, sec, onHome, onOpen, onMonitor, onLogout }) {
           }
           return (
             <ChatRow uid={(item.participants || []).find((u) => u !== me.uid) || (item.participants || [])[0]} name={nm} time={item.updatedAt && item.last ? hhmm(item.updatedAt) : ''} last={item.status === 'pending' ? 'Friend request sent, waiting for a reply' : item.last}
+              pinned={pins.indexOf(item.id) > -1} onLongPress={() => togglePin(item.id)}
               onPress={() => onOpen({ id: item.id, title: nm })} />
           );
         }} />
@@ -1482,6 +1494,8 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
   const [msgsLoaded, setMsgsLoaded] = useState(false);
   const [attachSheet, setAttachSheet] = useState(false);
   const [text, setText] = useState('');
+  const [draftReady, setDraftReady] = useState(false);
+  const draftKey = 'sg_draft_' + chat.id;
   const [warn, setWarn] = useState('');
   const [profView, setProfView] = useState(null);
   const swipe = useRef(null);
@@ -1560,6 +1574,13 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
   useEffect(() => { Animated.spring(enter, { toValue: 1, friction: 9, tension: 70, useNativeDriver: true }).start(); }, []);
   useEffect(() => { sc.setValue(0.6); Animated.spring(sc, { toValue: 1, friction: 4, useNativeDriver: true }).start(); }, [has]);
   useEffect(() => { Notify.setActiveChat(chat.id); return () => Notify.setActiveChat(null); }, [chat.id]);
+  useEffect(() => {
+    AsyncStorage.getItem(draftKey).then((v) => { if (v) setText(v); }).catch(() => {}).then(() => setDraftReady(true));
+  }, [draftKey]);
+  useEffect(() => {
+    if (!draftReady) return;
+    AsyncStorage.setItem(draftKey, text).catch(() => {});
+  }, [text, draftReady, draftKey]);
   useEffect(() => (chat.kind === 'group' ? undefined : ChatStore.listenChat(chat.id, (d) => d && setStatus(d.status || 'active'), () => {})), [chat.id]);
   useEffect(() => ChatStore.listenMessages(chat.id, (l) => {
     // profanity auto-delete: the sender's own device soft-deletes its bad-language messages (rules allow sender only); everyone sees them as deleted
