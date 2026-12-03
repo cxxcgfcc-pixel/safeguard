@@ -119,6 +119,7 @@ function MessageNotifier() {
       stop(); stop = () => {};
       if (!u) return;
       await ready;
+      Notify.registerServerPush(() => ChatStore.getIdToken());
       const t = await Notify.registerPush();
       if (my !== gen) return;
       if (t) { try { await ChatStore.saveToken(u.uid, t); return; } catch (e) { /* fall back to the local watcher */ } }
@@ -505,6 +506,21 @@ function NativeWebApp() {
     const read = () => ({ used: SG.getUsedSeconds(), allowed: SG.getAllowedSeconds(), limit: SG.getLimitMinutes(), svc: SG.isServiceEnabled(), admin: SG.isAdminActive(), blocked: SG.getBlockedCount(), lock: SG.getLockReason(), native: SG.available });
     const push = () => { const st = read(); setInfo(st); if (ref.current) ref.current.injectJavaScript('window.__SGSTATE=' + JSON.stringify(st) + ';window.dispatchEvent(new Event("sgstate"));true;'); };
     push(); const id = setInterval(push, 2000); return () => clearInterval(id);
+  }, [loaded]);
+  useEffect(() => {
+    if (!SG.available) return;
+    let dead = false;
+    (async () => {
+      try {
+        const N = require('expo-notifications');
+        if (Platform.OS === 'android') await N.setNotificationChannelAsync('messages', { name: 'Messages', importance: N.AndroidImportance.HIGH, vibrationPattern: [0, 200, 100, 200] });
+        let p = await N.getPermissionsAsync(); if (!p.granted) p = await N.requestPermissionsAsync();
+        if (!p.granted) return;
+        const t = await N.getDevicePushTokenAsync();
+        if (!dead && t && t.data && ref.current) ref.current.injectJavaScript('window.__SGPUSHTOKEN=' + JSON.stringify(String(t.data)) + ';window.dispatchEvent(new Event("sgpush"));true;');
+      } catch (e) { /* needs google-services.json in the build */ }
+    })();
+    return () => { dead = true; };
   }, [loaded]);
   useEffect(() => { if (loaded) return; const t = setTimeout(() => { if (!loaded) setFailed(true); }, 90000); return () => clearTimeout(t); }, [loaded, key]);
   useEffect(() => {

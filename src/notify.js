@@ -58,3 +58,34 @@ export async function registerPush() {
     return t.data;
   } catch (e) { return null; }
 }
+
+// Closed-app push: sends this device's FCM token to our server (the server stores it, no Firestore rules needed).
+let pushSent = '';
+async function postToken(getIdToken, token, platform) {
+  if (!token || pushSent === platform + token) return;
+  try {
+    const r = await fetch('/api/push/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: await getIdToken(), token, platform }) });
+    if (r.ok) pushSent = platform + token;
+  } catch (e) { /* retried on next sign-in */ }
+}
+export async function registerServerPush(getIdToken) {
+  try {
+    if (!isWeb || typeof window === 'undefined') return;
+    if (window.__SGAPP) { // inside the Android app: the native side hands over its FCM token
+      const go = () => postToken(getIdToken, window.__SGPUSHTOKEN, 'android');
+      go(); window.addEventListener('sgpush', go); return;
+    }
+    if (!('serviceWorker' in navigator) || typeof Notification === 'undefined') return;
+    const run = async () => {
+      if (Notification.permission !== 'granted') return;
+      const { isSupported, getMessaging, getToken } = require('firebase/messaging');
+      if (!(await isSupported())) return;
+      const reg = await navigator.serviceWorker.register('/sw.js');
+      await navigator.serviceWorker.ready;
+      const t = await getToken(getMessaging(require('firebase/app').getApp()), { serviceWorkerRegistration: reg });
+      await postToken(getIdToken, t, 'web');
+    };
+    if (Notification.permission === 'default') document.addEventListener('click', () => setTimeout(() => run().catch(() => {}), 1500), { once: true });
+    await run();
+  } catch (e) { /* push is optional */ }
+}
