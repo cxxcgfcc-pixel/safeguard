@@ -1970,6 +1970,7 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
       for (let attempt = 0; attempt < 2; attempt++) {
         r = await fetch('/api/ai/stickercheck', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, image: 'data:image/jpeg;base64,' + b64 }) });
         j = await r.json().catch(() => ({}));
+        if (typeof window !== 'undefined') window.__lastSticker = { status: r.status, body: j };
         if (r.ok || r.status === 401 || r.status === 413 || r.status === 429) break;
       }
       if (r.status === 429) setWarn('We have reached the sticker check limit for today. Try again tomorrow.');
