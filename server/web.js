@@ -24,6 +24,7 @@ const MOBILECONFIG = `<?xml version="1.0" encoding="UTF-8"?>
 <key>PayloadVersion</key><integer>1</integer>
 </dict></plist>`;
 const sched = require('./scheduler');
+const ai = require('./ai');
 const push = require('./push'); push.start();
 const readJson = (req) => new Promise((ok) => { let b = ''; req.on('data', (c) => { b += c; if (b.length > 20000) req.destroy(); }); req.on('end', () => { try { ok(JSON.parse(b)); } catch (e) { ok({}); } }); });
 http.createServer(async (req, res) => {
@@ -33,6 +34,13 @@ http.createServer(async (req, res) => {
     res.setHeader('Content-Type', 'application/json');
     if (req.method !== 'POST' || !push.enabled()) { res.statusCode = 503; return res.end('{"error":"unavailable"}'); }
     try { const body = await readJson(req); const r = await push.register(body); res.statusCode = r.code; return res.end(JSON.stringify(r)); }
+    catch (e) { res.statusCode = 500; return res.end('{"error":"server"}'); }
+  }
+  if (pn === '/api/ai/status') { res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store'); return res.end(JSON.stringify({ enabled: ai.enabled(), cap: ai.cap().cap })); }
+  if (pn === '/api/ai/check') {
+    res.setHeader('Content-Type', 'application/json');
+    if (req.method !== 'POST') { res.statusCode = 405; return res.end('{"error":"method"}'); }
+    try { const body = await readJson(req); const r = await ai.check(body); res.statusCode = r.code; return res.end(JSON.stringify(r.body)); }
     catch (e) { res.statusCode = 500; return res.end('{"error":"server"}'); }
   }
   if (pn.startsWith('/api/schedule')) {
