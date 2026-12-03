@@ -161,13 +161,13 @@ function WebApp() {
   const [csec, setCsec] = useState('chats');
   const [inRoom, setInRoom] = useState(false);
   const [chatKey, setChatKey] = useState(0);
-  const [theme, setTheme] = useState('dark');
+  const [theme, setTheme] = useState(WEB ? 'light' : 'dark');
   const [lang, setLang] = useState('en');
   LANG = lang; T = PAL[theme]; s = STYLES[theme];
-  useEffect(() => { AsyncStorage.getItem('lang').then((v) => { if (v === 'ar' || v === 'en') setLang(v); }); AsyncStorage.getItem('theme').then((v) => { if (v === 'light' || v === 'dark') setTheme(v); }); }, []);
-  useEffect(() => { if (typeof document !== 'undefined') { document.documentElement.dir = 'ltr'; document.body.style.backgroundColor = theme === 'dark' ? '#000' : '#fff'; } }, [theme]);
+  useEffect(() => { AsyncStorage.getItem('lang').then((v) => { if (v === 'ar' || v === 'en') setLang(v); }); AsyncStorage.getItem(TK).then((v) => { if (v === 'light' || v === 'dark') setTheme(v); }); }, []);
+  useEffect(() => { if (typeof document !== 'undefined') { document.documentElement.dir = 'ltr'; document.body.style.backgroundColor = theme === 'dark' ? '#000' : (WEB ? '#E6ECF4' : '#fff'); } }, [theme]);
   const toggleLang = () => { const n = lang === 'ar' ? 'en' : 'ar'; setLang(n); AsyncStorage.setItem('lang', n); };
-  const toggleTheme = () => { const n = theme === 'dark' ? 'light' : 'dark'; setTheme(n); AsyncStorage.setItem('theme', n); };
+  const toggleTheme = () => { const n = theme === 'dark' ? 'light' : 'dark'; setTheme(n); AsyncStorage.setItem(TK, n); };
   const needParent = (fn) => { if (typeof window === 'undefined' || window.confirm(tr('Log out') + '?')) fn(); };
   const [authUser, setAuthUser] = useState(undefined);
   const [splash, setSplash] = useState(true);
@@ -455,14 +455,14 @@ function NativeApp() {
   const [now, setNow] = useState(Date.now());
   const [changing, setChanging] = useState(false);
   const [inRoom, setInRoom] = useState(false);
-  const [theme, setTheme] = useState('dark');
+  const [theme, setTheme] = useState(WEB ? 'light' : 'dark');
   const [lang, setLang] = useState('en');
   LANG = lang;
   T = PAL[theme]; s = STYLES[theme];
   useEffect(() => { AsyncStorage.getItem('lang').then((v) => { if (v === 'ar' || v === 'en') setLang(v); }); }, []);
   const toggleLang = () => { const n = lang === 'ar' ? 'en' : 'ar'; setLang(n); AsyncStorage.setItem('lang', n); };
-  useEffect(() => { AsyncStorage.getItem('theme').then((v) => { if (v === 'light' || v === 'dark') setTheme(v); }); }, []);
-  const toggleTheme = () => { const n = theme === 'dark' ? 'light' : 'dark'; setTheme(n); AsyncStorage.setItem('theme', n); };
+  useEffect(() => { AsyncStorage.getItem(TK).then((v) => { if (v === 'light' || v === 'dark') setTheme(v); }); }, []);
+  const toggleTheme = () => { const n = theme === 'dark' ? 'light' : 'dark'; setTheme(n); AsyncStorage.setItem(TK, n); };
 
   useEffect(() => { setHasPin(SG.hasPin()); setReady(true); }, []);
   useEffect(() => {
@@ -560,7 +560,7 @@ function CrystalNav({ tabs, tab, onTab }) {
   }, [idx, tw]);
   return (
     <View style={s.nav} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-      {tw > 0 && <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 8, width: 64, height: 32, borderRadius: 16, backgroundColor: T.navOn, ...(WEB ? { backgroundImage: GRAD, top: 7, height: 34, width: 60, borderRadius: 17 } : null), transform: [{ translateX: x }, { scaleX: pop }] }} />}
+      {tw > 0 && <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 8, width: 64, height: 32, borderRadius: 16, backgroundColor: T.navOn, ...(WEB ? { backgroundImage: GR(), top: 7, height: 34, width: 60, borderRadius: 17 } : null), transform: [{ translateX: x }, { scaleX: pop }] }} />}
       {tabs.map(([k, i, l]) => (
         <Pressable key={k} style={s.navBtn} onPress={() => onTab(k)}>
           <Icon name={i} size={24} color={tab === k ? T.text : T.sub} />
@@ -575,7 +575,7 @@ function Fab({ onPress, icon = 'plus' }) {
   useEffect(() => { Animated.spring(a, { toValue: 1, friction: 5, tension: 90, useNativeDriver: true }).start(); }, []);
   return (
     <Animated.View style={{ position: 'absolute', right: 18, bottom: 84, transform: [{ scale: a }] }}>
-      <Pressable onPress={onPress} style={({ pressed }) => ({ width: WEB ? 58 : 56, height: WEB ? 58 : 56, borderRadius: 20, backgroundColor: T.fab, ...(WEB ? { backgroundImage: 'linear-gradient(135deg,#6C7BFF,#27D3B5)', boxShadow: '0 14px 34px rgba(108,123,255,.5)' } : null), alignItems: 'center', justifyContent: 'center', elevation: 6, transform: [{ scale: pressed ? 0.9 : 1 }] })}>
+      <Pressable onPress={onPress} style={({ pressed }) => ({ width: WEB ? 58 : 56, height: WEB ? 58 : 56, borderRadius: 20, backgroundColor: T.fab, ...(WEB ? { backgroundImage: GR(), boxShadow: '0 14px 34px rgba(108,123,255,.5)' } : null), alignItems: 'center', justifyContent: 'center', elevation: 6, transform: [{ scale: pressed ? 0.9 : 1 }] })}>
         <Icon name={icon} size={26} color="#fff" sw={2.4} />
       </Pressable>
     </Animated.View>
@@ -684,10 +684,9 @@ const authMsg = (e) => {
 };
 
 
-const WEBG = { backgroundImage: 'linear-gradient(135deg,#6C7BFF,#27D3B5)' };
 function LogoMark({ size = 92, pulse }) {
   return (
-    <View style={[{ width: size, height: size, borderRadius: size * 0.33, alignItems: 'center', justifyContent: 'center', backgroundColor: '#6C7BFF' }, WEBG, { boxShadow: '0 20px 50px rgba(108,123,255,.5)' },
+    <View style={[{ width: size, height: size, borderRadius: size * 0.33, alignItems: 'center', justifyContent: 'center', backgroundColor: '#6C7BFF' }, { backgroundImage: GR() }, { boxShadow: WEB && T.tint === 'light' ? '0 20px 50px -10px rgba(27,43,74,.45)' : '0 20px 50px rgba(108,123,255,.5)' },
       pulse && { animationName: 'sgPulse', animationDuration: '2.4s', animationIterationCount: 'infinite', animationTimingFunction: 'ease-in-out' }]}>
       <Svg width={size * 0.5} height={size * 0.5} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><Path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /><Path d="M9 12l2 2 4-4" /></Svg>
     </View>
@@ -1324,7 +1323,7 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
                 {!has && <Pressable onPress={attach} style={{ padding: 6 }}><Icon name="camera" size={22} color={T.sub} /></Pressable>}
               </View>
               <Animated.View style={{ transform: [{ scale: sc }] }}>
-                <Pressable onPress={has ? send : attach} style={{ width: 46, height: 46, borderRadius: WEB ? 16 : 23, backgroundColor: T.fab, ...(WEB ? { backgroundImage: 'linear-gradient(135deg,#6C7BFF,#27D3B5)' } : null), alignItems: 'center', justifyContent: 'center' }}>
+                <Pressable onPress={has ? send : attach} style={{ width: 46, height: 46, borderRadius: WEB ? 16 : 23, backgroundColor: T.fab, ...(WEB ? { backgroundImage: GR() } : null), alignItems: 'center', justifyContent: 'center' }}>
                   <Icon name={has ? 'send' : 'camera'} size={22} color="#fff" sw={2} />
                 </Pressable>
               </Animated.View>
@@ -1607,6 +1606,9 @@ function Step({ n, done, title, body, bodyColor, children }) {
 // ---------- web design skin (concept look; web only, native untouched) ----------
 const WEB = Platform.OS === 'web';
 const GRAD = 'linear-gradient(135deg,#6C7BFF,#27D3B5)';
+const NAVY = 'linear-gradient(135deg,#1B2B4A,#3D5A80)';
+const TK = WEB ? 'theme2' : 'theme';
+const GR = () => (WEB && T.tint === 'light' ? NAVY : GRAD);
 if (WEB && typeof document !== 'undefined' && !document.getElementById('sg-skin')) {
   const st = document.createElement('style'); st.id = 'sg-skin';
   st.textContent = '@keyframes sgUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}@keyframes sgPop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}@keyframes sgPulse{0%,100%{transform:scale(1);box-shadow:0 20px 50px rgba(108,123,255,.45)}50%{transform:scale(1.06);box-shadow:0 20px 70px rgba(39,211,181,.55)}}@keyframes sgSlide{0%{transform:translateX(-100%)}100%{transform:translateX(350%)}}@keyframes sgRad{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.15);opacity:0}}@keyframes sgGlow{0%,100%{opacity:.75}50%{opacity:1}}@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}*{-webkit-tap-highlight-color:transparent}body{-webkit-font-smoothing:antialiased;font-family:Inter,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}';
@@ -1616,7 +1618,17 @@ if (WEB && typeof document !== 'undefined' && !document.getElementById('sg-skin'
 const webSkin = (T, o) => {
   if (!WEB) return o;
   const dark = T.tint === 'dark';
-  return { ...o,
+  const GRAD = dark ? 'linear-gradient(135deg,#6C7BFF,#27D3B5)' : NAVY;
+  const LX = dark ? {} : {
+    root: { backgroundImage: 'radial-gradient(420px 320px at 90% -5%,rgba(120,160,220,.35),transparent 70%),radial-gradient(380px 320px at -10% 100%,rgba(130,200,190,.30),transparent 70%),radial-gradient(260px 260px at 50% 45%,rgba(190,170,230,.18),transparent 70%)' },
+    glass: { backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', borderColor: 'rgba(255,255,255,.85)', boxShadow: '0 8px 28px -14px rgba(27,43,74,.22)' },
+    pill: { backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', borderColor: 'rgba(255,255,255,.85)', boxShadow: '0 8px 28px -14px rgba(27,43,74,.22)' },
+    chip: { backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', borderColor: 'rgba(255,255,255,.85)' },
+    seg: { backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', borderColor: 'rgba(255,255,255,.85)' },
+    btn: { boxShadow: '0 12px 30px -10px rgba(27,43,74,.5)' },
+    bubble: { backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', borderWidth: 1, borderColor: 'rgba(255,255,255,.8)', boxShadow: '0 6px 20px -10px rgba(27,43,74,.3)' },
+  };
+  const out = { ...o,
     root: { ...o.root, backgroundImage: dark ? 'radial-gradient(420px 300px at 85% -5%,rgba(108,123,255,.26),transparent 70%),radial-gradient(380px 300px at -10% 105%,rgba(39,211,181,.16),transparent 70%)' : 'radial-gradient(420px 300px at 85% -5%,rgba(108,123,255,.16),transparent 70%),radial-gradient(380px 300px at -10% 105%,rgba(39,211,181,.12),transparent 70%)' },
     glass: { ...o.glass, borderRadius: 22, borderWidth: 1, borderColor: T.border2, animationName: 'sgUp', animationDuration: '.5s', animationFillMode: 'both', animationTimingFunction: 'cubic-bezier(.22,.9,.3,1)' },
     h1: { ...o.h1, color: T.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.6 },
@@ -1635,7 +1647,7 @@ const webSkin = (T, o) => {
     navBtn: { ...o.navBtn, justifyContent: 'center', paddingTop: 0, paddingBottom: 0 },
     bubble: { ...o.bubble, borderRadius: 20, paddingVertical: 8, paddingHorizontal: 13, animationName: 'sgPop', animationDuration: '.25s', animationFillMode: 'both' },
     bIn: { ...o.bIn, borderTopLeftRadius: 20, borderBottomLeftRadius: 6 },
-    bOut: { ...o.bOut, borderTopRightRadius: 20, borderBottomRightRadius: 6, backgroundColor: T.wall === '#0B1020' ? '#3A3F4C' : '#DDE0E8' },
+    bOut: { ...o.bOut, borderTopRightRadius: 20, borderBottomRightRadius: 6, backgroundColor: T.wall === '#0B1020' ? '#3A3F4C' : (dark ? '#DDE0E8' : 'rgba(27,43,74,.12)') },
     round: { ...o.round, borderRadius: 16, width: 40, height: 40 },
     pill: { ...o.pill, borderRadius: 22, backgroundColor: T.fill, borderColor: T.border2 },
     sendBtn: { ...o.sendBtn, width: 38, height: 38, borderRadius: 14, backgroundImage: GRAD },
@@ -1644,6 +1656,8 @@ const webSkin = (T, o) => {
     num: { ...o.num, backgroundImage: GRAD },
     key: { ...o.key, borderWidth: 1, borderColor: T.border2 },
   };
+  Object.keys(LX).forEach((k) => { out[k] = { ...out[k], ...LX[k] }; });
+  return out;
 };
 const mk = (T) => StyleSheet.create(webSkin(T, {
   root: { flex: 1, backgroundColor: T.bg },
@@ -1720,12 +1734,12 @@ const WEBPAL = {
     bubbleIn: 'rgba(255,255,255,0.10)', wa: '#6C7BFF', waChip: 'rgba(108,123,255,0.18)', waChipText: '#8D99FF', bOutBg: '#5563E6', bOutText: '#FFFFFF', sep: 'rgba(134,150,160,0.22)',
     tint: 'dark', status: 'light', crystal: ['rgba(255,255,255,0.10)', 'rgba(255,255,255,0.02)', 'rgba(255,255,255,0.06)'], shine: 'rgba(255,255,255,0.35)',
     ok: '#34D399', bad: '#FF5D7A', segOn: 'rgba(255,255,255,0.14)', tintFill: 'rgba(108,123,255,0.16)', head: 'rgba(18,25,53,0.95)', headText: '#EEF1FF', wall: '#0B1020' },
-  light: { bg: '#F3F5FF', grad: ['#F3F5FF', '#F3F5FF', '#F3F5FF'], glass: '#FFFFFF', border: 'rgba(20,30,80,0.08)', border2: 'rgba(20,30,80,0.10)',
-    fill: '#ECEFFD', text: '#141A38', sub: '#6A7399', p: '#3A4270', accent: '#5563E6', accent2: '#1FB59D', fab: '#5563E6', ph: '#6A7399', ring: 'rgba(0,0,0,0.08)',
-    ringOn: '#1FB59D', code: '#4A56D8', codeBg: 'rgba(0,0,0,0.05)', navOn: 'rgba(85,99,230,0.22)', navBg: 'rgba(255,255,255,0.92)', crystalBorder: 'rgba(0,0,0,0.08)',
-    bubbleIn: '#FFFFFF', wa: '#5563E6', waChip: 'rgba(85,99,230,0.12)', waChipText: '#4A56D8', bOutBg: '#5563E6', bOutText: '#FFFFFF', sep: 'rgba(0,0,0,0.09)',
+  light: { bg: '#F6F9FD', grad: ['#F6F9FD', '#F6F9FD', '#F6F9FD'], glass: 'rgba(255,255,255,0.58)', border: 'rgba(27,43,74,0.09)', border2: 'rgba(27,43,74,0.09)',
+    fill: 'rgba(27,43,74,0.07)', text: '#14213D', sub: '#6B778C', p: '#3A4863', accent: '#1B2B4A', accent2: '#3D5A80', fab: '#1B2B4A', ph: '#6B778C', ring: 'rgba(27,43,74,0.10)',
+    ringOn: '#2b4366', code: '#3D5A80', codeBg: 'rgba(27,43,74,0.06)', navOn: 'rgba(27,43,74,0.14)', navBg: 'rgba(255,255,255,0.62)', crystalBorder: 'rgba(255,255,255,0.85)',
+    bubbleIn: 'rgba(255,255,255,0.55)', wa: '#1B2B4A', waChip: 'rgba(27,43,74,0.10)', waChipText: '#1B2B4A', bOutBg: 'rgba(27,43,74,0.12)', bOutText: '#14213D', sep: 'rgba(27,43,74,0.09)',
     tint: 'light', status: 'dark', crystal: ['rgba(255,255,255,0.85)', 'rgba(255,255,255,0.25)', 'rgba(255,255,255,0.55)'], shine: 'rgba(255,255,255,1)',
-    ok: '#16A877', bad: '#E5365A', segOn: '#FFFFFF', tintFill: 'rgba(85,99,230,0.12)', head: '#5563E6', headText: '#FFFFFF', wall: '#F3F5FF' },
+    ok: '#1DAA61', bad: '#E5365A', segOn: 'rgba(255,255,255,0.9)', tintFill: 'rgba(27,43,74,0.08)', head: 'rgba(255,255,255,0.62)', headText: '#14213D', wall: '#F6F9FD' },
 };
 const PAL = WEB ? WEBPAL : NATPAL;
 const STYLES = { dark: mk(PAL.dark), light: mk(PAL.light) };
