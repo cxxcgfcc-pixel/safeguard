@@ -4,7 +4,7 @@ const cfg = require('../src/firebaseConfig.json');
 // Render sometimes ends up with the variable saved under a shortened name; accept both.
 const KEY = process.env.GEMINI_API_KEY || process.env.GEMINI_API || '';
 // Model names change: Google retires them. Try the configured one first, then fall back.
-const MODELS = (process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : []).concat(['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen']);
+const MODELS = (process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : []).concat(['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-3.8-flash', 'gemini-4-hydrogen']);
 let active = MODELS[0]; // the model that last answered
 const DAILY_CAP = Number(process.env.AI_DAILY_CAP || 300);
 // A free second model on Groq (OpenAI-compatible API). It stays hidden until GROQ_API_KEY is set.
@@ -36,7 +36,7 @@ function underCap() {
   return used < DAILY_CAP;
 }
 // One generateContent call with model fallback. Retired/unknown model -> try the next name.
-async function gen(payload) {
+async function gen(payload, needText) {
   const order = [active].concat(MODELS.filter((m) => m !== active));
   let last = null;
   for (const m of order) {
@@ -45,7 +45,18 @@ async function gen(payload) {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
       });
       const j = await r.json().catch(() => ({}));
-      if (r.ok) { if (m !== active) console.log('ai model switched to ' + m); active = m; return { ok: true, j, model: m }; }
+      if (r.ok) {
+        // Some models answer 200 with no text at all (a thinking model that used up its
+        // token budget, or a silent block). That is not an answer: try the next model.
+        if (needText === false) { if (m !== active) console.log('ai model switched to ' + m); active = m; return { ok: true, j, model: m }; }
+        const ps = (((j.candidates || [])[0] || {}).content || {}).parts;
+        const txt = ps && ps.length ? String(ps[0].text || '').trim() : '';
+        if (txt) { if (m !== active) console.log('ai model switched to ' + m); active = m; return { ok: true, j, model: m }; }
+        const fr = ((j.candidates || [])[0] || {}).finishReason || '';
+        console.log('ai upstream ' + m + ' 200 empty answer finish=' + fr);
+        last = { up: 200, detail: 'empty' + (fr ? ' finish=' + fr : ''), model: m };
+        continue;
+      }
       const msg = (j.error && j.error.message) || '';
       console.log('ai upstream ' + m + ' ' + r.status + ' ' + msg.slice(0, 300));
       last = { up: r.status, detail: msg.slice(0, 300), model: m };
@@ -375,7 +386,7 @@ async function bench({ idToken, model, text }) {
 // It does not count against the daily chat cap (it is one 8-token call per health check at most).
 async function selfTest() {
   if (!KEY) return { ok: false, err: { detail: 'no_key' } };
-  const ask = () => gen({ contents: [{ role: 'user', parts: [{ text: 'ping' }] }], generationConfig: { maxOutputTokens: 8, temperature: 0 } });
+  const ask = () => gen({ contents: [{ role: 'user', parts: [{ text: 'ping' }] }], generationConfig: { maxOutputTokens: 32, temperature: 0 } });
   let res = await ask();
   // Google is often busy for a moment ("high demand"). That is not a broken app, so give it one more go.
   if (!res.ok) { await new Promise((r) => setTimeout(r, 1500)); res = await ask(); }
