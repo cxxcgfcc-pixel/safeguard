@@ -91,7 +91,7 @@ http.createServer(async (req, res) => {
     res.statusCode = healthCache.code;
     return res.end(text);
   }
-  if (pn === '/api/ai/status') { res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store'); return res.end(JSON.stringify({ enabled: ai.enabled(), cap: ai.cap().cap, model: ai.model(), models: ai.models(), images: ai.imagesOn() })); }
+  if (pn === '/api/ai/status') { res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store'); return res.end(JSON.stringify({ enabled: ai.enabled(), cap: ai.cap().cap, model: ai.model(), models: ai.models(), images: ai.imagesOn(), code: ai.code() })); }
   if (pn === '/api/ai/link') {
     res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store');
     if (req.method !== 'POST') { res.statusCode = 405; return res.end('{"error":"method"}'); }
@@ -138,7 +138,11 @@ http.createServer(async (req, res) => {
   if (pn === '/api/ai/choices') {
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Cache-Control', 'no-store');
-    return res.end(JSON.stringify({ models: ai.providers(), default: 'gemini' }));
+    // POST with the signed-in user's token: the owner-only coding entry is offered only to him.
+    // A plain GET still answers with the free providers, so older builds keep working.
+    let uid = null;
+    if (req.method === 'POST') { try { const b = await readJson(req); uid = await ai.uidOf(b && b.idToken); } catch (e) { uid = null; } }
+    return res.end(JSON.stringify({ models: ai.providers(uid), default: 'gemini' }));
   }
   if (pn === '/api/ai/stickercheck') {
     res.setHeader('Content-Type', 'application/json');

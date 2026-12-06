@@ -11,10 +11,25 @@ const DAILY_CAP = Number(process.env.AI_DAILY_CAP || 300);
 const GROQ_KEY = process.env.GROQ_API_KEY || process.env.GROQ_KEY || '';
 const GROQ_MODELS = (process.env.GROQ_MODEL ? [process.env.GROQ_MODEL] : []).concat(['llama-3.3-70b-versatile', 'llama-3.1-8b-instant']);
 let groqActive = GROQ_MODELS[0];
+// A coding assistant on Ollama Cloud, paid per token on the owner's own account.
+// The key lives only here on the server, the entry is offered only to the owner's uid,
+// and it has its own small daily cap so a loop cannot run up a bill.
+const OLLAMA_KEY = process.env.OLLAMA_API_KEY || process.env.OLLAMA_KEY || '';
+const OLLAMA_MODELS = (process.env.OLLAMA_MODEL ? [process.env.OLLAMA_MODEL] : []).concat(['kimi-k2.7-code', 'deepseek-v4.1-flash', 'gpt-oss:120b']);
+let ollamaActive = OLLAMA_MODELS[0];
+const CODE_DAILY_CAP = Number(process.env.AI_CODE_DAILY_CAP || 60);
+let codeDay = '', codeUsed = 0;
+function codeUnderCap() {
+  const d = new Date().toISOString().slice(0, 10);
+  if (d !== codeDay) { codeDay = d; codeUsed = 0; }
+  return codeUsed < CODE_DAILY_CAP;
+}
 // What the app may offer in its model picker: only providers that really have a key here.
-function providers() {
+// The coding entry is the owner's: without his verified uid it is not offered at all.
+function providers(uid) {
   const out = [{ id: 'gemini', label: 'Gemini Flash', note: 'Google · free' }];
   if (GROQ_KEY) out.push({ id: 'groq', label: 'Llama 3.3', note: 'Groq · free' });
+  if (OLLAMA_KEY && uid && uid === CREATOR_UID) out.push({ id: 'ollama', label: 'SafeGuard AI Coding', note: 'Ollama Cloud · paid' });
   return out;
 } // hard cost ceiling per day per instance
 // Image generation/editing is paid-tier only on Google's side; it stays off unless the owner switches it on.
@@ -208,6 +223,44 @@ async function groqGen({ systemText, messages }) {
   return { ok: false, err: last };
 }
 
+// The coding assistant: same app, a prompt tuned for code, Arabic or English as the user writes.
+const CODE_SYSTEM = [
+  'You are SafeGuard AI Coding, the coding helper inside the SafeGuard Kids app. The person using you is a young programmer.',
+  'Answer in the language of the last message: Egyptian colloquial Arabic for Arabic, English for English. Never switch on your own.',
+  'Be direct and short. Give the code first, then one or two lines explaining it. Put code in fenced blocks with the language tag.',
+  'Prefer plain, dependency-free code that runs as-is. If something cannot work, say so plainly instead of guessing.',
+  'Never invent an API, a library version or a command. If you are unsure, say what you would check.',
+  'Stay child-safe and never output secrets, keys or anything harmful.',
+].join(' ');
+// One Ollama Cloud call (OpenAI-style messages, stream off). Tries the next cloud model on a bad answer.
+async function ollamaChat({ systemText, messages }) {
+  const order = [ollamaActive].concat(OLLAMA_MODELS.filter((m) => m !== ollamaActive));
+  let last = null;
+  for (const m of order) {
+    try {
+      const r = await fetch('https://ollama.com/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + OLLAMA_KEY },
+        body: JSON.stringify({ model: m, stream: false, options: { num_predict: 2048 }, messages: [{ role: 'system', content: systemText }].concat(messages) }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) {
+        const out = String(((j.message || {}).content) || '').trim();
+        if (out) { if (m !== ollamaActive) { ollamaActive = m; console.log('ollama model ' + m); } return { ok: true, out, model: m }; }
+        last = { up: 200, detail: 'empty', model: m };
+        console.log('ollama upstream ' + m + ' 200 empty answer');
+        continue;
+      }
+      const msg = String((j.error && (j.error.message || j.error)) || '');
+      last = { up: r.status, detail: msg.slice(0, 200), model: m };
+      console.log('ollama upstream ' + m + ' ' + r.status + ' ' + msg.slice(0, 200));
+      const retriable = r.status === 404 || r.status === 429 || r.status >= 500 || /not found|unavailable|rate|credit|quota/i.test(msg);
+      if (!retriable) return { ok: false, err: last };
+    } catch (e) { last = { up: 0, detail: String((e && e.message) || 'net').slice(0, 160), model: m }; }
+  }
+  return { ok: false, err: last };
+}
+
 async function chat({ idToken, messages, files, image, provider }) {
   const uid = await uidOf(idToken);
   if (!uid) return { code: 401, body: { error: 'auth' } };
@@ -256,6 +309,22 @@ async function chat({ idToken, messages, files, image, provider }) {
       }
       // Groq down or rate-limited: answer with Gemini rather than fail.
       console.log('groq unavailable, using gemini: ' + JSON.stringify(g.err || {}).slice(0, 200));
+    }
+    // The owner's coding entry. Photos never go here, and the daily cap is its own.
+    if (provider === 'ollama' && OLLAMA_KEY && uid === CREATOR_UID && !img) {
+      if (!codeUnderCap()) console.log('ollama coding cap reached for today');
+      else {
+        const msgs = list.map((m) => ({ role: m && m.role === 'model' ? 'assistant' : 'user', content: String((m && m.text) || '').slice(0, 8000) }));
+        if (fl.length) {
+          const body = fl.map((f) => '--- FILE: ' + f.name + ' ---\n' + f.text).join('\n\n').slice(0, MAX_TOTAL_CHARS);
+          msgs[msgs.length - 1].content = (msgs[msgs.length - 1].content + '\n\nAttached files from the user:\n' + body).slice(0, MAX_TOTAL_CHARS);
+        }
+        codeUsed++;
+        const o = await ollamaChat({ systemText: CODE_SYSTEM, messages: msgs });
+        if (o.ok) return { code: 200, body: { answer: o.out.slice(0, 12000), provider: 'ollama', model: o.model } };
+        // Out of credits or the cloud is down: answer with the free model rather than fail.
+        console.log('ollama unavailable, using gemini: ' + JSON.stringify(o.err || {}).slice(0, 200));
+      }
     }
     const res = await gen({ systemInstruction: { parts: [{ text: systemText }] }, contents: parts, generationConfig: { temperature: 0.3, maxOutputTokens: 2048 } });
     if (!res.ok) return { code: 502, body: { error: 'upstream', up: (res.err || {}).up, detail: (res.err || {}).detail, model: (res.err || {}).model } };
@@ -511,5 +580,5 @@ async function meme({ idToken, text }) {
     return { code: 200, body: { frame, caption, caption2 } };
   } catch (e) { return { code: 502, body: { error: 'upstream' } }; }
 }
-module.exports = { enabled, providers, selfTest, design, sanitizeDesign, meme, stickerCheck, check, chat, list, bench, link, image, imagesOn, imageModels: () => IMAGE_MODELS, model: () => active, models: () => MODELS, cap: () => ({ used, cap: DAILY_CAP }) };
+module.exports = { enabled, providers, uidOf, code: () => ({ enabled: !!OLLAMA_KEY, models: OLLAMA_MODELS, used: codeUsed, cap: CODE_DAILY_CAP }), selfTest, design, sanitizeDesign, meme, stickerCheck, check, chat, list, bench, link, image, imagesOn, imageModels: () => IMAGE_MODELS, model: () => active, models: () => MODELS, cap: () => ({ used, cap: DAILY_CAP }) };
 
