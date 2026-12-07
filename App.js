@@ -290,7 +290,8 @@ function ChildSync() {
   useEffect(() => (Platform.OS === 'web' || !SG.available ? undefined : Sync.watchChild()), []);
   return null;
 }
-export default function Root() { return <DesignHost>{() => <>{Platform.OS === 'web' ? <MessageNotifier /> : null}<ChildSync /><Toast /><ProfileHost />{Platform.OS === 'web' ? <WebApp /> : <NativeWebApp />}</>}</DesignHost>; }
+export default function Root() {
+  return <DesignHost>{() => <>{Platform.OS === 'web' ? <MessageNotifier /> : null}<ChildSync /><Toast /><ProfileHost />{Platform.OS === 'web' ? <WebApp /> : <NativeWebApp />}</>}</DesignHost>; }
 
 function WebApp() {
   const [tab, setTab] = useState('home');
@@ -1470,7 +1471,7 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
   const [shell, setShell] = useState({});
   const [hid, setHid] = useState([]);
   const [tip, setTip] = useState('');
-  const [storeMsg, setStoreMsg] = useState('');
+  const [storeMsg, setStoreMsg] = useState(null);
   const [wall, setWall] = useState('stars');
   const [recent, setRecent] = useState([]);
   const [calls, setCalls] = useState({});
@@ -1596,8 +1597,29 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
   const left = Math.max(0, (info.allowed || 0) - (info.used || 0));
   const pct = Math.min(1, (info.used || 0) / Math.max(1, info.allowed || 1));
   const approved = st.approved || [];
-  const installed = st.installed || [];
+  const installed = (st.installed && st.installed.length ? st.installed : apps.map((a) => a.pkg)) || [];
   const storeItems = approved.filter((a) => a && a.pkg && installed.indexOf(a.pkg) < 0);
+  // The store is the whole catalogue, with each app in its real state, not only the allowed ones.
+  const blockedList = st.blocked || [];
+  const approvedList = approved.map((a) => (a && a.pkg) || '');
+  const storeState = (pkg) => {
+    if (blockedList.indexOf(pkg) > -1) return 'blocked';
+    if (installed.indexOf(pkg) > -1) return 'installed';
+    if (approvedList.indexOf(pkg) > -1) return 'install';
+    return 'ask';
+  };
+  const storeRowsFor = (cat) => {
+    const base = CATALOG.filter((c) => c.cat === cat).map((c) => ({ pkg: c.pkg, name: c.en, c }));
+    if (cat !== 'other') return base;
+    return base.concat(approved.filter((a) => a && a.pkg && !catFor(a.pkg)).map((a) => ({ pkg: a.pkg, name: a.name || a.pkg, c: null })));
+  };
+  const askInstall = (pkg) => {
+    needParent(() => {
+      let ok = false;
+      try { ok = !!SG.installWindow(pkg, 5); } catch (e) { ok = false; }
+      setStoreMsg({ pkg, kind: ok ? 'opened' : 'cannot' });
+    });
+  };
   const live = notes.filter((n, i) => gone.indexOf((n.pkg || '') + '|' + (n.at || 0) + '|' + i) < 0);
   const contacts = calls.contacts || [];
   const emergency = calls.emergency || ['112', '122', '123'];
@@ -1681,16 +1703,18 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
         {screen === 'store' && (<>
           {header(L('Store', 'المتجر'), true)}
           <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 18 }}>
-            <Text style={KIDST.sub}>{L('Apps your parent allowed. Installing needs the parent PIN.', 'التطبيقات اللي ولي الأمر سامح بيها. التثبيت محتاج رمز ولي الأمر.')}</Text>
+            <Text style={KIDST.sub}>{L('Everything here is chosen by your parent. Installing needs their PIN.', 'كل حاجة هنا ولي أمرك هو اللي مختارها. التثبيت محتاج رمزه.')}</Text>
             <View style={{ height: 6 }} />
-            {storeItems.length === 0 ? <Text style={KIDST.sub}>{L('Nothing waiting. Ask your parent to add an app.', 'مفيش حاجة مستنية. اطلب من ولي أمرك يضيف تطبيق.')}</Text> : CAT_ORDER.concat(['other']).map((cat) => {
-              const rows = storeItems.filter((a) => (catFor(a.pkg) ? catFor(a.pkg).cat : 'other') === cat);
+            {CAT_ORDER.concat(['other']).map((cat) => {
+              const rows = storeRowsFor(cat);
               if (!rows.length) return null;
               return (
                 <View key={cat}>
-                  <Text style={[KIDST.p, { fontWeight: '800', marginTop: 14, marginBottom: 8 }]}>{cat === 'other' ? L('Other', 'تاني') : (lang === 'ar' ? CAT_LABEL[cat][1] : CAT_LABEL[cat][0])}</Text>
+                  <Text style={[KIDST.p, { fontWeight: '800', marginTop: 14, marginBottom: 8 }]}>{cat === 'other' ? L('More apps', 'تطبيقات تانية') : (lang === 'ar' ? CAT_LABEL[cat][1] : CAT_LABEL[cat][0])}</Text>
                   {rows.map((a) => {
-                    const c = catFor(a.pkg);
+                    const c = a.c || catFor(a.pkg);
+                    const state = storeState(a.pkg);
+                    const msg = storeMsg && storeMsg.pkg === a.pkg ? storeMsg.kind : '';
                     return (
                       <View key={a.pkg} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: K.card, borderRadius: 18, padding: 12, marginBottom: 10, minHeight: 64 }}>
                         <View style={{ width: 44, height: 44, borderRadius: 15, backgroundColor: KIDC[CATALOG.findIndex((x) => x.pkg === a.pkg) % KIDC.length] || K.accent, alignItems: 'center', justifyContent: 'center' }}>
@@ -1698,20 +1722,22 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
                         </View>
                         <View style={{ flex: 1 }}>
                           <Text style={{ color: K.text, fontSize: 15.5, fontWeight: '600' }} numberOfLines={1}>{catName(c, a, lang)}</Text>
-                          <Text style={{ color: K.sub, fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>{a.pkg}</Text>
-                          {(st.blocked || []).indexOf(a.pkg) > -1 ? <Text style={{ color: K.accent, fontSize: 11, marginTop: 3, fontWeight: '700' }} numberOfLines={2}>{L('Blocked by your parent', 'مقفول من ولي أمرك')}</Text> : null}
-                          {storeMsg === a.pkg ? <Text style={{ color: K.sub, fontSize: 11.5, marginTop: 3 }} numberOfLines={2}>{L('Ask your parent to allow it.', 'اطلب من ولي أمرك يسمح بيه.')}</Text> : null}
+                          <Text style={{ color: K.sub, fontSize: 11.5, marginTop: 2, flexShrink: 1 }} numberOfLines={2}>{a.pkg}</Text>
+                          {state === 'blocked' ? <Text style={{ color: K.accent, fontSize: 11, marginTop: 3, fontWeight: '700' }} numberOfLines={2}>{L('Blocked by your parent', 'مقفول من ولي أمرك')}</Text> : null}
+                          {msg === 'opened' ? <Text style={{ color: K.sub, fontSize: 11.5, marginTop: 3 }} numberOfLines={2}>{L('Play Store is open. Install it there within 5 minutes.', 'المتجر اتفتح. ثبّته من هناك في خلال ٥ دقايق.')}</Text> : null}
+                          {msg === 'cannot' ? <Text style={{ color: K.sub, fontSize: 11.5, marginTop: 3 }} numberOfLines={2}>{L('This phone is not set up as the child phone yet, so installing cannot work.', 'الموبايل ده لسه مش متظبط كموبايل الطفل، فالتثبيت مش هيشتغل.')}</Text> : null}
+                          {msg === 'ask' ? <Text style={{ color: K.sub, fontSize: 11.5, marginTop: 3 }} numberOfLines={2}>{L('Ask your parent to allow it.', 'اطلب من ولي أمرك يسمح بيه.')}</Text> : null}
                         </View>
-                        {(st.blocked || []).indexOf(a.pkg) > -1
-                          ? <KidBtn muted title={L('Blocked', 'مقفول')} onPress={() => setStoreMsg(a.pkg)} />
-                          : <KidBtn title={L('Install', 'تثبيت')} onPress={() => needParent(() => SG.installWindow(a.pkg, 5))} />}
+                        {state === 'blocked' ? <KidBtn muted title={L('Blocked', 'مقفول')} onPress={() => setStoreMsg({ pkg: a.pkg, kind: 'ask' })} />
+                          : state === 'installed' ? <KidBtn muted title={L('Open', 'افتح')} onPress={() => { try { SG.launchApp(a.pkg); } catch (e) { } }} />
+                            : state === 'install' ? <KidBtn title={L('Install', 'تثبيت')} onPress={() => askInstall(a.pkg)} />
+                              : <KidBtn muted title={L('Ask parent', 'اطلب')} onPress={() => setStoreMsg({ pkg: a.pkg, kind: 'ask' })} />}
                       </View>
                     );
                   })}
                 </View>
               );
             })}
-            {approved.length > storeItems.length ? <Text style={[KIDST.sub, { marginTop: 8 }]}>{L('Apps already on this phone are in the app list.', 'التطبيقات اللي على الموبايل موجودة في قايمة التطبيقات.')}</Text> : null}
           </ScrollView>
         </>)}
 
