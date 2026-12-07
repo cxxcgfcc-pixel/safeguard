@@ -249,7 +249,7 @@ function ChildSync() {
   useEffect(() => (Platform.OS === 'web' || !SG.available ? undefined : Sync.watchChild()), []);
   return null;
 }
-export default function Root() return <DesignHost>{() => <>{Platform.OS === 'web' ? <MessageNotifier /> : null}<ChildSync /><Toast /><ProfileHost />{Platform.OS === 'web' ? <WebApp /> : <NativeWebApp />}</>}</DesignHost>; }
+export default function Root() { return <DesignHost>{() => <>{Platform.OS === 'web' ? <MessageNotifier /> : null}<ChildSync /><Toast /><ProfileHost />{Platform.OS === 'web' ? <WebApp /> : <NativeWebApp />}</>}</DesignHost>; }
 
 function WebApp() {
   const [tab, setTab] = useState('home');
