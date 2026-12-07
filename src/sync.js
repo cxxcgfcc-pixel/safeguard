@@ -13,6 +13,10 @@ function apply(c) {
     const b = c.bedtime || {};
     SG.setBedtime(!!b.on, typeof b.start === 'number' ? b.start : 1260, typeof b.end === 'number' ? b.end : 420);
     SG.setAppLimits(JSON.stringify(c.appLimits || {}));
+    // The parent's block list and approved list have to reach this phone: hiding, launching and
+    // the install window are native here, and the same lists drive what the web shows.
+    if (Array.isArray(c.blockedApps)) SG.setBlockedApps(c.blockedApps);
+    if (Array.isArray(c.approvedApps)) SG.setApprovedApps(JSON.stringify(c.approvedApps));
     SG.setExtraKeywords(c.blockedSites || []);
     SG.setAllowedWords(c.allowedSites || []);
     if (c.pinHash && c.pinHash !== lastPin) { lastPin = c.pinHash; SG.setPinHash(c.pinHash); }
