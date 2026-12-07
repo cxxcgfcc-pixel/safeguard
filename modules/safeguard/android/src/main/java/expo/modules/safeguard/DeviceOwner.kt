@@ -333,6 +333,8 @@ object DeviceOwner {
       o.put("windowUntil", Store.windowUntil(ctx))
       o.put("lastBlocked", org.json.JSONArray(Store.lastBlockedJson(ctx)))
       o.put("accountsLocked", Store.accountsLocked(ctx))
+      o.put("notifAccess", (android.provider.Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners") ?: "").contains(ctx.packageName))
+      o.put("callGuard", Store.callGuard(ctx))
       o.put("pkg", ctx.packageName)
       o.put("adminComponent", ctx.packageName + "/" + SafeGuardAdmin::class.java.name)
     } catch (e: Throwable) { }

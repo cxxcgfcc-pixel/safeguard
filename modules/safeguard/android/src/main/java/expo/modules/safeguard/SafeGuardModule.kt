@@ -106,7 +106,7 @@ class SafeGuardModule : Module() {
       flat.contains(ctx.packageName)
     }
     Function("openNotifAccess") {
-      val i = Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      val i = Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       ctx.startActivity(i)
     }
     Function("callsInfo") { Calls.info(ctx) }
