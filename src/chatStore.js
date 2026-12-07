@@ -245,6 +245,16 @@ export async function writeHeartbeat(uid, parentUid, d, day, report) {
 }
 export const saveToken = (uid, token) => setDoc(doc(db, 'tokens', uid), { token, updatedAt: serverTimestamp() });
 
+// ---- requests: a child asks, the parent answers ----
+// The child can only write its own device doc, so the ask lands there. The parent answers in
+// controls/{childUid}, which the child already reads. No rules change needed.
+export const askParent = (childUid, ask) =>
+  setDoc(doc(db, 'devices', childUid), { ['asks.' + ask.id]: { ...ask, at: Date.now() } }, { merge: true });
+export const clearAsk = (childUid, id) =>
+  setDoc(doc(db, 'devices', childUid), { ['asks.' + id]: deleteField() }, { merge: true });
+export const answerAsk = (childUid, id, answer, pkg, name) =>
+  setDoc(doc(db, 'controls', childUid), { ['askAnswers.' + id]: { answer, pkg: pkg || '', name: name || '', at: Date.now() } }, { merge: true });
+
 // ---- reactions and "delete for everyone" (needs the rules in firestore-rules-additions.txt)
 export const reactMessage = (chatId, kind, id, uid, emoji, remove) =>
   updateDoc(doc(db, col(kind), chatId, 'messages', id), { ['reactions.' + uid]: remove ? deleteField() : emoji });
