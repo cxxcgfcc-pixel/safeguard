@@ -934,13 +934,13 @@ const kidStyles = (K) => ({
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });
 let KID_T = null;
-function KidBtn({ title, onPress, kind }) {
+function KidBtn({ title, onPress, kind, muted }) {
   const K = KID_T || KIDPAL.light;
   const ghost = kind === 'ghost';
   const [btSc, btIn, btOut] = useTap(0.96);
   return (
-    <APress onPress={onPress} onPressIn={btIn} onPressOut={btOut} style={[{ minHeight: 50, paddingHorizontal: 20, borderRadius: 18, alignItems: 'center', justifyContent: 'center', transform: [{ scale: btSc }], backgroundColor: ghost ? K.card : K.accent }]}>
-      <RNText style={{ color: ghost ? K.text : '#fff', fontSize: 15.5, fontWeight: '800' }}>{title}</RNText>
+    <APress onPress={onPress} onPressIn={btIn} onPressOut={btOut} style={[{ minHeight: 50, paddingHorizontal: 20, borderRadius: 18, alignItems: 'center', justifyContent: 'center', transform: [{ scale: btSc }], backgroundColor: muted ? K.card2 : (ghost ? K.card : K.accent), borderWidth: muted ? 1 : 0, borderColor: K.border }]}>
+      <RNText style={{ color: muted ? K.sub : (ghost ? K.text : '#fff'), fontSize: muted ? 14 : 15.5, fontWeight: '800' }}>{title}</RNText>
     </APress>
   );
 }
@@ -1470,6 +1470,7 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
   const [shell, setShell] = useState({});
   const [hid, setHid] = useState([]);
   const [tip, setTip] = useState('');
+  const [storeMsg, setStoreMsg] = useState('');
   const [wall, setWall] = useState('stars');
   const [recent, setRecent] = useState([]);
   const [calls, setCalls] = useState({});
@@ -1699,8 +1700,11 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
                           <Text style={{ color: K.text, fontSize: 15.5, fontWeight: '600' }} numberOfLines={1}>{catName(c, a, lang)}</Text>
                           <Text style={{ color: K.sub, fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>{a.pkg}</Text>
                           {(st.blocked || []).indexOf(a.pkg) > -1 ? <Text style={{ color: K.accent, fontSize: 11, marginTop: 3, fontWeight: '700' }} numberOfLines={2}>{L('Blocked by your parent', 'مقفول من ولي أمرك')}</Text> : null}
+                          {storeMsg === a.pkg ? <Text style={{ color: K.sub, fontSize: 11.5, marginTop: 3 }} numberOfLines={2}>{L('Ask your parent to allow it.', 'اطلب من ولي أمرك يسمح بيه.')}</Text> : null}
                         </View>
-                        <KidBtn title={L('Install', 'تثبيت')} onPress={() => needParent(() => SG.installWindow(a.pkg, 5))} />
+                        {(st.blocked || []).indexOf(a.pkg) > -1
+                          ? <KidBtn muted title={L('Blocked', 'مقفول')} onPress={() => setStoreMsg(a.pkg)} />
+                          : <KidBtn title={L('Install', 'تثبيت')} onPress={() => needParent(() => SG.installWindow(a.pkg, 5))} />}
                       </View>
                     );
                   })}
