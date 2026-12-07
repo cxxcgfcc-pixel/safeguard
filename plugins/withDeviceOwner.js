@@ -14,6 +14,8 @@ function addPermissions(modResults) {
     'android.permission.QUERY_ALL_PACKAGES',
     // Keep the child home applied after a reboot.
     'android.permission.RECEIVE_BOOT_COMPLETED',
+    // Whole-phone brightness: without this the "modify system settings" grant is not even offered.
+    'android.permission.WRITE_SETTINGS',
   ];
   for (const p of want) {
     if (!manifest['uses-permission'].some((u) => u.$ && u.$[NAME] === p)) {

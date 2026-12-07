@@ -202,8 +202,12 @@ function PinPad({ title, subtitle, onDone, onCancel, error }) {
     if (n.length === 4) setTimeout(() => { onDone(n); setV(''); }, 120);
   };
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '<'];
+  const rise = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    Animated.spring(rise, { toValue: 0, useNativeDriver: !WEB, speed: 14, bounciness: 6 }).start();
+  }, []);
   return (
-    <View style={s.pinWrap}>
+    <Animated.View style={[s.pinWrap, { transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [0, 360] }) }], opacity: rise.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}>
       <Icon name="lock" size={34} color={T.text} />
       <Text style={s.pinTitle}>{title}</Text>
       <Text style={[s.sub, { textAlign: 'center' }]}>{subtitle}</Text>
@@ -217,7 +221,7 @@ function PinPad({ title, subtitle, onDone, onCancel, error }) {
         ))}
       </View>
       {onCancel && <Btn title="Cancel" kind="ghost" small onPress={onCancel} />}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -1029,11 +1033,11 @@ function CcIcon({ name, size = 22, color }) {
   );
 }
 // A glass panel: real blur on the phone, a translucent tint on the web, thin bright edge.
-function KGlass({ style, children, intensity = 42, tint = 'light', radius = 28 }) {
+function KGlass({ style, children, intensity = 42, tint = 'light', radius = 28, fill = 'rgba(255,255,255,.22)' }) {
   return (
     <View style={[{ borderRadius: radius, overflow: 'hidden', borderWidth: 1, borderColor: tint === 'dark' ? 'rgba(255,255,255,.28)' : 'rgba(255,255,255,.5)' }, style]}>
       {!WEB && <BlurView intensity={intensity} tint={tint} style={StyleSheet.absoluteFill} />}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: tint === 'dark' ? 'rgba(26,18,14,.30)' : 'rgba(255,255,255,.22)' }, WEB ? { backdropFilter: 'blur(22px)', WebkitBackdropFilter: 'blur(22px)' } : null]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: tint === 'dark' ? 'rgba(26,18,14,.30)' : fill }, WEB ? { backdropFilter: 'blur(22px)', WebkitBackdropFilter: 'blur(22px)' } : null]} />
       {children}
     </View>
   );
@@ -1042,18 +1046,19 @@ function CcTile({ icon, on, onPress, dim, size = 54 }) {
   const [ccSc, ccIn, ccOut] = useTap(0.94);
   return (
     <APress onPress={onPress} onPressIn={ccIn} onPressOut={ccOut} style={[{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', transform: [{ scale: ccSc }], backgroundColor: on ? '#FFF6EE' : 'rgba(255,246,238,.16)', borderWidth: 1, borderColor: 'rgba(255,246,238,.22)' }]}>
-      <CcIcon name={icon} size={Math.round(size * 0.44)} color={on ? '#B4482C' : (dim ? 'rgba(255,246,238,.45)' : '#FFF6EE')} />
+      <CcIcon name={icon} size={Math.round(size * 0.44)} color={on ? '#B4482C' : (dim ? 'rgba(58,42,42,.55)' : '#3A2A2A')} />
     </APress>
   );
 }
 function ControlCentre({ onClose, sys, brightness, setBrightness, volume, setVolume, torch, setTorch, onPanel, onLock, shell, hidden, tip }) {
   const hid = hidden || [];
   const show = (k) => hid.indexOf(k) === -1;
-  const ink = '#FFF6EE';
-  const glass = 'rgba(255,255,255,.20)';
+  const ink = '#3A2A2A';
+  const glass = 'rgba(255,255,255,.66)';
   return (
-    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(20,12,8,.28)' }}>
-      {!WEB && <BlurView intensity={34} tint="dark" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />}
+    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(255,244,236,.44)' }}>
+      {!WEB && <BlurView intensity={52} tint="light" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />}
+      {WEB ? <View style={[StyleSheet.absoluteFill, { backdropFilter: 'blur(34px)', WebkitBackdropFilter: 'blur(34px)' }]} /> : null}
       <Pressable onPress={onClose} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 24 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -1099,7 +1104,7 @@ function ControlCentre({ onClose, sys, brightness, setBrightness, volume, setVol
               </View>
               <CcIcon name="next" size={20} color={ink} />
             </View>
-            <RNText style={{ color: 'rgba(255,246,238,.7)', fontSize: 11.5, textAlign: 'center', marginTop: 8 }}>Media</RNText>
+            <RNText style={{ color: 'rgba(58,42,42,.62)', fontSize: 11.5, textAlign: 'center', marginTop: 8 }}>Media</RNText>
           </View>
         </View>
         <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
@@ -1134,8 +1139,8 @@ function ControlCentre({ onClose, sys, brightness, setBrightness, volume, setVol
           {show('qr') && <CcTile icon="scan" dim onPress={() => onPanel('qr')} size={62} />}
           {show('lock') && <CcTile icon="lock" on onPress={onLock} size={62} />}
         </View>
-        {!!tip && <RNText style={{ color: '#FFD9C9', fontSize: 12.5, marginTop: 12, textAlign: 'center' }}>{tip}</RNText>}
-        <RNText style={{ color: 'rgba(255,246,238,.75)', fontSize: 11.5, marginTop: 14, textAlign: 'center' }}>
+        {!!tip && <RNText style={{ color: '#8A4A2C', fontSize: 12.5, marginTop: 12, textAlign: 'center' }}>{tip}</RNText>}
+        <RNText style={{ color: 'rgba(58,42,42,.66)', fontSize: 11.5, marginTop: 14, textAlign: 'center' }}>
           {tr('Wi-Fi, Bluetooth and Airplane open the Android panel. Brightness, volume, flashlight and lock work here.')}
         </RNText>
         <View style={{ alignItems: 'center', marginTop: 14 }}>
@@ -1254,6 +1259,24 @@ function KidTile({ app, color, onPress, size = 54 }) {
   );
 }
 
+// The time-left ring fills from zero when the screen appears, not full then jumping.
+function KidRing({ pct, K, size = 64 }) {
+  const [v, setV] = useState(0);
+  const a = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    a.setValue(0);
+    const id = a.addListener(({ value }) => setV(value));
+    Animated.timing(a, { toValue: Math.min(1, Math.max(0, pct || 0)), duration: MOT(820), easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    return () => a.removeListener(id);
+  }, [pct]);
+  const C = 2 * Math.PI * 28;
+  return (
+    <Svg width={size} height={size} style={{ transform: [{ rotate: '-90deg' }] }}>
+      <Circle cx={32} cy={32} r={28} stroke={K.ring} strokeWidth={7} fill="none" />
+      <Circle cx={32} cy={32} r={28} stroke={K.accent} strokeWidth={7} fill="none" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - v)} />
+    </Svg>
+  );
+}
 function DockItem({ icon, label, K, onPress }) {
   const [sc, onIn, onOut] = useTap(0.92);
   return (
@@ -1271,7 +1294,7 @@ function NavItem({ icon, K, onPress }) {
     </APress>
   );
 }
-function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onExit }) {
+function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onExit, start }) {
   const K = theme === 'dark' ? KIDPAL.dark : KIDPAL.light;
   const KIDST = kidStyles(K);
   KID_T = K;
@@ -1280,8 +1303,8 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
   const [sys, setSys] = useState({});
   const [notes, setNotes] = useState([]);
   const [gone, setGone] = useState([]);
-  const [screen, setScreen] = useState('home');
-  const [shade, setShade] = useState(false);
+  const [screen, setScreen] = useState(['drawer', 'store', 'settings', 'phone', 'recents'].indexOf(start) > -1 ? start : 'home');
+  const [shade, setShade] = useState(start === 'shade');
   const [cc, setCc] = useState(false);
   const [bright, setBright] = useState(0.65);
   const [vol, setVol] = useState(0.5);
@@ -1465,10 +1488,7 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: K.card, borderRadius: 20, padding: 14, marginBottom: 12 }}>
               <View style={{ width: 64, height: 64, alignItems: 'center', justifyContent: 'center' }}>
-                <Svg width={64} height={64} style={{ transform: [{ rotate: '-90deg' }] }}>
-                  <Circle cx={32} cy={32} r={28} stroke={K.ring} strokeWidth={7} fill="none" />
-                  <Circle cx={32} cy={32} r={28} stroke={K.accent} strokeWidth={7} fill="none" strokeLinecap="round" strokeDasharray={2 * Math.PI * 28} strokeDashoffset={2 * Math.PI * 28 * (1 - pct)} />
-                </Svg>
+                <KidRing pct={pct} K={K} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ color: K.text, fontSize: 17, fontWeight: '700' }}>{fmtMin(left)}</Text>
@@ -1638,8 +1658,8 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#14100C', opacity: shadeP.interpolate({ inputRange: [0, 1], outputRange: [0, 0.16] }) }]} />
           {/* The whole screen goes to glass, so the wallpaper colours read through the shade
               and nothing of the home screen stays sharp behind it. */}
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,.18)' }, WEB ? { backdropFilter: 'blur(26px)', WebkitBackdropFilter: 'blur(26px)' } : null]} />
-          <Animated.View style={{ flex: 1, transform: [{ translateY: shadeY }] }}>
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: cc ? 'rgba(255,255,255,.62)' : 'rgba(255,255,255,.18)' }, WEB ? { backdropFilter: cc ? 'blur(40px)' : 'blur(26px)', WebkitBackdropFilter: cc ? 'blur(40px)' : 'blur(26px)' } : null]} />
+          <Animated.View style={{ flex: 1, transform: [{ translateY: shadeY }], opacity: cc ? 0 : 1 }}>
             {!WEB && <BlurView intensity={34} tint={theme === 'dark' ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />}
             <View style={{ flex: 1, paddingTop: SAFE_TOP + 10 }}>
               <View style={{ paddingHorizontal: 22 }}>
@@ -1648,14 +1668,14 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
               </View>
 
               <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 16, marginTop: 16 }}>
-                <KGlass style={{ flex: 1, paddingVertical: 11, paddingHorizontal: 14 }} radius={22}>
+                <KGlass style={{ flex: 1, paddingVertical: 11, paddingHorizontal: 14 }} radius={22} fill="rgba(255,255,255,.66)">
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <CcIcon name="sun" size={17} color={K.accent} />
                     <RNText style={{ color: K.text, fontSize: 19, fontWeight: '700' }}>{'24°'}</RNText>
                   </View>
                   <RNText style={{ color: K.sub, fontSize: 11.5, fontWeight: '600', marginTop: 2 }}>{tr('Clear sky')}</RNText>
                 </KGlass>
-                <KGlass style={{ flex: 1, paddingVertical: 11, paddingHorizontal: 14 }} radius={22}>
+                <KGlass style={{ flex: 1, paddingVertical: 11, paddingHorizontal: 14 }} radius={22} fill="rgba(255,255,255,.66)">
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <CcIcon name="battery" size={17} color={K.accent} />
                     <RNText style={{ color: K.text, fontSize: 19, fontWeight: '700' }}>{(sys.battery == null ? 78 : sys.battery) + '%'}</RNText>
@@ -1690,7 +1710,7 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
                     const ty = noteIn.interpolate({ inputRange: [from, from + 0.4], outputRange: [18, 0], extrapolate: 'clamp' });
                     return (
                       <Animated.View key={key} style={{ opacity: op, transform: [{ translateY: ty }] }}>
-                        <APress onPress={() => setGone((cur) => cur.concat([key]))} style={{ backgroundColor: 'rgba(255,255,255,.34)', borderRadius: 22, paddingVertical: 13, paddingHorizontal: 15, marginBottom: 10, minHeight: 74, borderWidth: 1, borderColor: 'rgba(255,255,255,.42)' }}>
+                        <APress onPress={() => setGone((cur) => cur.concat([key]))} style={{ backgroundColor: 'rgba(255,255,255,.68)', borderRadius: 22, paddingVertical: 13, paddingHorizontal: 15, marginBottom: 10, minHeight: 74, borderWidth: 1, borderColor: 'rgba(255,255,255,.85)' }}>
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                             <View style={{ width: 26, height: 26, borderRadius: 9, backgroundColor: K.accent, alignItems: 'center', justifyContent: 'center' }}>
                               <RNText style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{String(n.app || '?').charAt(0)}</RNText>
