@@ -1052,16 +1052,16 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
                 <View key={a.pkg} style={{ width: '25%' }}><KidTile app={a} color={KIDC[i % KIDC.length]} onPress={() => openApp(a.pkg)} /></View>
               ))}
             </View>
-            {apps.length === 0 ? <Text style={[KIDSK.sub, { padding: 12 }]}>{tr('No other apps on this phone.')}</Text> : null}
+            {apps.length === 0 ? <Text style={[KIDST.sub, { padding: 12 }]}>{tr('No other apps on this phone.')}</Text> : null}
           </ScrollView>
         </>)}
 
         {screen === 'store' && (<>
           {header(tr('Store'), true)}
           <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 18 }}>
-            <Text style={KIDSK.sub}>{tr('Apps your parent allowed. Installing needs the parent PIN.')}</Text>
+            <Text style={KIDST.sub}>{tr('Apps your parent allowed. Installing needs the parent PIN.')}</Text>
             <View style={{ height: 12 }} />
-            {storeItems.length === 0 ? <Text style={KIDSK.sub}>{tr('Nothing waiting. Ask your parent to add an app.')}</Text> : storeItems.map((a) => (
+            {storeItems.length === 0 ? <Text style={KIDST.sub}>{tr('Nothing waiting. Ask your parent to add an app.')}</Text> : storeItems.map((a) => (
               <View key={a.pkg} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: K.card, borderRadius: 18, padding: 12, marginBottom: 10, minHeight: 64 }}>
                 <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: K.accent, alignItems: 'center', justifyContent: 'center' }}>
                   <RNText style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>{String(a.name || '?').charAt(0)}</RNText>
@@ -1073,21 +1073,21 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
                 <KidBtn title={tr('Install')} onPress={() => needParent(() => SG.installWindow(a.pkg, 5))} />
               </View>
             ))}
-            {approved.length > storeItems.length ? <Text style={[KIDSK.sub, { marginTop: 8 }]}>{tr('Apps already on this phone are in the app list.')}</Text> : null}
+            {approved.length > storeItems.length ? <Text style={[KIDST.sub, { marginTop: 8 }]}>{tr('Apps already on this phone are in the app list.')}</Text> : null}
           </ScrollView>
         </>)}
 
         {screen === 'settings' && (<>
           {header(tr('Settings'), true)}
           <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 18 }}>
-            <Text style={KIDSK.sub}>{tr('Only what your parent allows. Protection cannot be switched off here.')}</Text>
+            <Text style={KIDST.sub}>{tr('Only what your parent allows. Protection cannot be switched off here.')}</Text>
             <View style={{ height: 14 }} />
             <View style={[KIDST.rowBetween, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Language')}</Text><KidBtn kind="ghost" title={lang === 'ar' ? 'English' : 'العربية'} onPress={onLang} /></View>
             <View style={[KIDST.rowBetween, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Look')}</Text><KidBtn kind="ghost" title={theme === 'dark' ? tr('Light') : tr('Dark')} onPress={onTheme} /></View>
             <View style={[KIDST.rowBetween, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Screen time left today')}</Text><Text style={KIDST.p}>{fmtMin(left)}</Text></View>
             <View style={[KIDST.rowBetween, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Daily limit')}</Text><Text style={KIDST.p}>{fmtMin(info.allowed || 0)}</Text></View>
             <View style={[KIDST.rowBetween, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Notifications')}</Text><Text style={KIDST.p}>{st.notifOn ? '● ' + tr('On') : '○ ' + tr('Off')}</Text></View>
-            <Text style={[KIDSK.sub, { marginTop: 12 }]}>{tr('To change any of this, ask your parent for the PIN.')}</Text>
+            <Text style={[KIDST.sub, { marginTop: 12 }]}>{tr('To change any of this, ask your parent for the PIN.')}</Text>
           </ScrollView>
         </>)}
 
@@ -1124,7 +1124,7 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
         {screen === 'recents' && (<>
           {header(tr('Recent apps'), true)}
           <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 18 }}>
-            {recent.length === 0 ? <Text style={KIDSK.sub}>{tr('Nothing opened yet.')}</Text> : recent.map((pkg) => {
+            {recent.length === 0 ? <Text style={KIDST.sub}>{tr('Nothing opened yet.')}</Text> : recent.map((pkg) => {
               const a = apps.filter((x) => x.pkg === pkg)[0] || { pkg, label: pkg };
               return (
                 <Pressable key={pkg} onPress={() => openApp(pkg)} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: K.card, borderRadius: 18, padding: 12, marginBottom: 10, minHeight: 64 }, pressed && { opacity: 0.75 }]}>
