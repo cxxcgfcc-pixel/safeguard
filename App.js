@@ -1086,7 +1086,7 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
             <View style={[KIDST.rowBetween, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Look')}</Text><KidBtn kind="ghost" title={theme === 'dark' ? tr('Light') : tr('Dark')} onPress={onTheme} /></View>
             <View style={[KIDST.rowBetween, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Screen time left today')}</Text><Text style={KIDST.p}>{fmtMin(left)}</Text></View>
             <View style={[KIDST.rowBetween, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Daily limit')}</Text><Text style={KIDST.p}>{fmtMin(info.allowed || 0)}</Text></View>
-            <View style={[KIDST.rowBetween, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Notifications')}</Text><Text style={KIDST.p}>{st.notifOn ? '● ' + tr('On') : '○ ' + tr('Off')}</Text></View>
+            <View style={[KIDST.rowBetween, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Notifications')}</Text><Text style={KIDST.p}>{st.notifAccess ? '● ' + tr('On') : '○ ' + tr('Off')}</Text></View>
             <Text style={[KIDST.sub, { marginTop: 12 }]}>{tr('To change any of this, ask your parent for the PIN.')}</Text>
           </ScrollView>
         </>)}
