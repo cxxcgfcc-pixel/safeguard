@@ -971,7 +971,7 @@ const CATALOG = [
 const CAT_ORDER = ['learn', 'games', 'video', 'music', 'chat', 'social'];
 const CAT_LABEL = { learn: ['Learning', 'تعليم'], games: ['Games', 'ألعاب'], video: ['Video', 'فيديو'], music: ['Music', 'موسيقى'], chat: ['Chat', 'شات'], social: ['Social', 'تواصل'] };
 const catFor = (pkg) => CATALOG.find((c) => c.pkg === pkg) || null;
-const catName = (c, a, lang) => (c ? (lang === 'ar' ? c.ar : c.en) : (a && a.label) || (a && a.pkg) || '');
+const catName = (c, a, lang) => (c ? (lang === 'ar' ? c.ar : c.en) : (a && (a.label || a.name)) || (a && a.pkg) || '');
 const catKind = (c, a) => (c && c.kind) || kidKind(a && a.label, a && a.pkg);
 const SKIP_PKGS = ['com.android.settings', 'com.android.systemui', 'com.android.vending', 'com.google.android.gms', 'com.google.android.gsf', 'com.android.packageinstaller', 'com.google.android.packageinstaller'];
 
@@ -1312,11 +1312,87 @@ function KidTile({ app, color, onPress, size = 54, name, kind }) {
   return (
     <APress onPress={onPress} onPressIn={tlIn} onPressOut={tlOut} style={{ alignItems: 'center', paddingVertical: 8, transform: [{ scale: tlSc }] }}>
       <View style={{ width: size, height: size, borderRadius: Math.round(size / 3.1), backgroundColor: color, alignItems: 'center', justifyContent: 'center', shadowColor: '#7A4A32', shadowOpacity: 0.18, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 3 }}>
-        <KidFace kind={kind || kidKind(app.label, app.pkg)} size={size} />
+        <AppMark pkg={app.pkg} size={Math.round(size * 0.62)} />
       </View>
       <RNText numberOfLines={1} style={{ color: K.text, fontSize: 11.5, marginTop: 6, maxWidth: size + 22, textAlign: 'center' }}>{name || app.label}</RNText>
     </APress>
   );
+}
+
+
+// One drawn mark per app in the catalogue, so a child can tell them apart by shape alone.
+// Everything is drawn here: no real logos, and nothing that turns into an empty tile.
+function AppMark({ pkg, size = 32 }) {
+  const C = '#FFF6EE';
+  const D = '#3A2A2A';
+  const sw = 3;
+  const line = { stroke: C, strokeWidth: sw, fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' };
+  let body = null;
+  switch (pkg) {
+    case 'com.zhiliaoapp.musically': // TikTok: a note with a flag
+      body = (<G><Path d="M29 10 v19 a7 7 0 1 1 -7 -7" {...line} /><Path d="M29 10 c1 4 4 6.5 8 6.5" {...line} /></G>);
+      break;
+    case 'com.google.android.youtube': // play in a rounded screen
+      body = (<G><Rect x={8} y={14} width={32} height={21} rx={7} {...line} /><Path d="M21 19.5 l10 5.5 -10 5.5 z" fill={C} /></G>);
+      break;
+    case 'com.google.android.apps.youtube.kids': // the same screen, with a face
+      body = (<G><Rect x={8} y={13} width={32} height={22} rx={8} {...line} /><Path d="M21 19 l9 5 -9 5 z" fill={C} /><Circle cx={33} cy={18.5} r={1.8} fill={C} /></G>);
+      break;
+    case 'com.instagram.android': // camera with a lens
+      body = (<G><Rect x={10} y={10} width={28} height={28} rx={9} {...line} /><Circle cx={24} cy={24} r={6.5} {...line} /><Circle cx={33} cy={15} r={2} fill={C} /></G>);
+      break;
+    case 'com.snapchat.android': // ghost
+      body = (<Path d="M24 10 c-6 0 -9 4.5 -9 10 v5 c0 2 -2 3 -4 4 3 1.5 5 2 5 4 2 1 4 1 6 0 2 1 4 1 6 0 0 -2 2 -2.5 5 -4 -2 -1 -4 -2 -4 -4 v-5 c0 -5.5 -3 -10 -9 -10 z" {...line} />);
+      break;
+    case 'com.facebook.katana': // f
+      body = (<Path d="M29 11 h-4 a5 5 0 0 0 -5 5 v5 h-4 v6 h4 v11 h6 v-11 h4.5 l1 -6 h-5.5 v-4 a1.6 1.6 0 0 1 1.6 -1.6 h4 z" fill={C} />);
+      break;
+    case 'org.telegram.messenger': // paper plane
+      body = (<G><Path d="M10 24 l28 -11 -7 27 -8 -7 -5 5 -1 -8 z" fill={C} /><Path d="M15 23 l14 -5" stroke={D} strokeWidth={1.6} /></G>);
+      break;
+    case 'com.whatsapp': // speech bubble with a handset
+      body = (<G><Path d="M24 10 a14 14 0 1 1 -10 24 l-4 4 1 -6 a14 14 0 0 1 13 -22 z" {...line} /><Path d="M19 19 q1 8 10 9" {...line} /></G>);
+      break;
+    case 'com.discord': // the two-eyed blob
+      body = (<G><Path d="M14 17 q10 -4 20 0 q3 8 -1 15 q-5 2 -8 -1 h-2 q-3 3 -8 1 q-4 -7 -1 -15 z" {...line} /><Circle cx={20} cy={24} r={2.2} fill={C} /><Circle cx={28} cy={24} r={2.2} fill={C} /></G>);
+      break;
+    case 'com.roblox.client': // the tilted block
+      body = (<G><Path d="M24 8 l16 16 -16 16 -16 -16 z" {...line} /><Rect x={19.5} y={19.5} width={9} height={9} fill={C} /></G>);
+      break;
+    case 'com.mojang.minecraftpe': // isometric cube
+      body = (<G><Path d="M24 8 l13 7 -13 7 -13 -7 z" fill={C} /><Path d="M11 17 v14 l13 7 v-14 z" fill={C} opacity={0.78} /><Path d="M37 17 v14 l-13 7 v-14 z" fill={C} opacity={0.52} /></G>);
+      break;
+    case 'com.tencent.ig': // crosshair
+      body = (<G><Circle cx={24} cy={24} r={11} {...line} /><Path d="M24 7 v7 M24 34 v7 M7 24 h7 M34 24 h7" {...line} /><Circle cx={24} cy={24} r={2.4} fill={C} /></G>);
+      break;
+    case 'com.dts.freefireth': // flame
+      body = (<Path d="M24 8 c6 8 10 11 10 18 a10 10 0 0 1 -20 0 c0 -4 2 -6 4 -8 0 4 2 5 3 5 0 -6 1 -9 3 -15 z" fill={C} />);
+      break;
+    case 'com.miHoYo.GenshinImpact': // sparkle
+      body = (<Path d="M24 8 l4 12 12 4 -12 4 -4 12 -4 -12 -12 -4 12 -4 z" fill={C} />);
+      break;
+    case 'com.netflix.mediaclient': // the N
+      body = (<G><Path d="M16 10 v28 M32 10 v28 M16 10 l16 28" stroke={C} strokeWidth={4} fill="none" strokeLinecap="round" /></G>);
+      break;
+    case 'com.spotify.music': // note with waves
+      body = (<G><Circle cx={24} cy={24} r={14} {...line} /><Path d="M17 19 q8 -3 14 1 M18 25 q7 -2 12 1 M19 31 q5 -1.5 9 0.6" stroke={C} strokeWidth={2.4} fill="none" strokeLinecap="round" /></G>);
+      break;
+    case 'com.android.chrome': // the wheel
+      body = (<G><Circle cx={24} cy={24} r={14} {...line} /><Circle cx={24} cy={24} r={5} {...line} /><Path d="M24 10 h12 M18 34 l-6 -9 M30 34 l6 -9" stroke={C} strokeWidth={2.6} fill="none" strokeLinecap="round" /></G>);
+      break;
+    case 'org.khanacademy.android': // graduation cap
+      body = (<G><Path d="M9 20 l15 -7 15 7 -15 7 z" fill={C} /><Path d="M16 24 v6 c0 3 16 3 16 0 v-6" {...line} /><Path d="M36 21 v8" {...line} /></G>);
+      break;
+    case 'com.duolingo': // owl
+      body = (<G><Circle cx={24} cy={24} r={13} {...line} /><Circle cx={19} cy={21} r={4} {...line} /><Circle cx={29} cy={21} r={4} {...line} /><Path d="M20 31 q4 3 8 0" {...line} /></G>);
+      break;
+    case 'com.prodigygame.prodigy': // wizard hat with a star
+      body = (<G><Path d="M24 9 l11 25 h-22 z" fill={C} /><Path d="M11 34 h26" stroke={C} strokeWidth={3} strokeLinecap="round" /><Circle cx={35} cy={14} r={2.2} fill={C} /></G>);
+      break;
+    default: // a neutral shape, never an empty tile
+      body = (<G><Rect x={11} y={11} width={26} height={26} rx={9} {...line} /><Circle cx={24} cy={24} r={4.5} fill={C} /></G>);
+  }
+  return (<Svg width={size} height={size} viewBox="0 0 48 48">{body}</Svg>);
 }
 
 // The time-left ring fills from zero when the screen appears, not full then jumping.
@@ -1596,12 +1672,11 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
                     return (
                       <View key={a.pkg} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: K.card, borderRadius: 18, padding: 12, marginBottom: 10, minHeight: 64 }}>
                         <View style={{ width: 44, height: 44, borderRadius: 15, backgroundColor: KIDC[CATALOG.findIndex((x) => x.pkg === a.pkg) % KIDC.length] || K.accent, alignItems: 'center', justifyContent: 'center' }}>
-                          <KidFace kind={catKind(c, a)} size={32} />
+                          <AppMark pkg={a.pkg} size={30} />
                         </View>
                         <View style={{ flex: 1 }}>
                           <Text style={{ color: K.text, fontSize: 15.5, fontWeight: '600' }} numberOfLines={1}>{catName(c, a, lang)}</Text>
                           <Text style={{ color: K.sub, fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>{a.pkg}</Text>
-                          {c && c.note === 'locked' ? <Text style={{ color: K.accent, fontSize: 11, marginTop: 3, fontWeight: '700' }} numberOfLines={2}>{L('Blocked until you allow it', 'مقفول لحد ما تسمح بيه')}</Text> : null}
                         </View>
                         <KidBtn title={L('Install', 'تثبيت')} onPress={() => needParent(() => SG.installWindow(a.pkg, 5))} />
                       </View>
