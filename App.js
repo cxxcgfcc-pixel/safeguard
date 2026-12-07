@@ -5,7 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import * as Clipboard from 'expo-clipboard';
-import Svg, { Circle, Ellipse, Path, Rect, G, Defs, LinearGradient as SvgGradient, Stop } from 'react-native-svg';
+import Svg, { Circle, Ellipse, Path, Rect, G, Defs, LinearGradient as SvgGradient, Stop, Text as SvgText } from 'react-native-svg';
 import { containsProfanity } from './src/filters';
 import { Sticker, STICKERS } from './src/stickers';
 import { Meme } from './src/memes';
@@ -345,12 +345,17 @@ function WebApp() {
       </View>
     ) : null;
     if (childTab) {
+      const CK = theme === 'dark' ? KIDPAL.dark : KIDPAL.light;
       return (
-        <View style={s.root}>
+        <View style={{ flex: 1, backgroundColor: CK.bg }}>
           <StatusBar hidden />
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: SAFE_TOP + 10, paddingHorizontal: 14, paddingBottom: 6 }}>
-            <Pressable onPress={() => setChildTab(null)} style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: T.fill, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={20} color={T.text} /></Pressable>
-            <Text style={s.h2}>{childTab === 'chat' ? tr('Chat and groups') : brand()}</Text>
+          <View style={{ paddingTop: SAFE_TOP + 8, paddingHorizontal: 12, paddingBottom: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: CK.card, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 8, borderWidth: 1, borderColor: CK.border }}>
+              <Pressable onPress={() => setChildTab(null)} style={({ pressed }) => [{ width: 36, height: 36, borderRadius: 12, backgroundColor: CK.card2, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.7, transform: [{ scale: 0.96 }] }]}>
+                <Icon name="back" size={19} color={CK.text} />
+              </Pressable>
+              <Text style={{ color: CK.text, fontSize: 17, fontWeight: '800' }}>{childTab === 'chat' ? tr('Chat and groups') : brand()}</Text>
+            </View>
           </View>
           <View style={{ flex: 1 }}>{childTab === 'chat' && <Chat needParent={kidNeedParent} onRoom={() => { }} sec="chats" onHome={() => setChildTab(null)} />}</View>
           {gate}
@@ -949,7 +954,7 @@ const KIDC = ['#5E5CE6', '#FF6B5B', '#30B27A', '#BF5AF2', '#FF9F0A', '#32ADE6', 
 const CATALOG = [
   { pkg: 'com.zhiliaoapp.musically', en: 'TikTok', ar: 'تيك توك', cat: 'social', kind: 'play', note: 'locked' },
   { pkg: 'com.google.android.youtube', en: 'YouTube', ar: 'يوتيوب', cat: 'video', kind: 'play' },
-  { pkg: 'com.google.android.apps.youtube.kids', en: 'YouTube Kids', ar: 'يوتيوب كيدز', cat: 'video', kind: 'play' },
+  { pkg: 'com.google.android.apps.youtube.kids', en: 'YouTube Kids', ar: 'يوتيوب كيدز', cat: 'video', kind: 'play', short: 'YT Kids' },
   { pkg: 'com.instagram.android', en: 'Instagram', ar: 'إنستجرام', cat: 'social', kind: 'camera' },
   { pkg: 'com.snapchat.android', en: 'Snapchat', ar: 'سناب شات', cat: 'social', kind: 'camera' },
   { pkg: 'com.facebook.katana', en: 'Facebook', ar: 'فيسبوك', cat: 'social', kind: 'groups' },
@@ -964,15 +969,19 @@ const CATALOG = [
   { pkg: 'com.netflix.mediaclient', en: 'Netflix', ar: 'نتفليكس', cat: 'video', kind: 'play' },
   { pkg: 'com.spotify.music', en: 'Spotify', ar: 'سبوتيفاي', cat: 'music', kind: 'note' },
   { pkg: 'com.android.chrome', en: 'Chrome', ar: 'كروم', cat: 'learn', kind: 'globe' },
-  { pkg: 'org.khanacademy.android', en: 'Khan Academy', ar: 'خان أكاديمي', cat: 'learn', kind: 'owl' },
+  { pkg: 'org.khanacademy.android', en: 'Khan Academy', ar: 'خان أكاديمي', cat: 'learn', kind: 'owl', short: 'Khan' },
   { pkg: 'com.duolingo', en: 'Duolingo', ar: 'دولينجو', cat: 'learn', kind: 'owl' },
   { pkg: 'com.prodigygame.prodigy', en: 'Prodigy', ar: 'بروديجي', cat: 'learn', kind: 'owl' },
+  { pkg: 'com.android.calculator2', en: 'Calculator', ar: 'آلة حاسبة', cat: 'other' },
+  { pkg: 'com.google.android.apps.photos', en: 'Photos', ar: 'صور', cat: 'other' },
+  { pkg: 'com.supercell.clashofclans', en: 'Clash of Clans', ar: 'كلاش أوف كلانس', cat: 'games', short: 'Clash' },
 ];
 const CAT_ORDER = ['learn', 'games', 'video', 'music', 'chat', 'social'];
 const CAT_LABEL = { learn: ['Learning', 'تعليم'], games: ['Games', 'ألعاب'], video: ['Video', 'فيديو'], music: ['Music', 'موسيقى'], chat: ['Chat', 'شات'], social: ['Social', 'تواصل'] };
 const catFor = (pkg) => CATALOG.find((c) => c.pkg === pkg) || null;
 const catName = (c, a, lang) => (c ? (lang === 'ar' ? c.ar : c.en) : (a && (a.label || a.name)) || (a && a.pkg) || '');
 const catKind = (c, a) => (c && c.kind) || kidKind(a && a.label, a && a.pkg);
+const catShort = (c, a, lang) => (c && c.short && lang !== 'ar' ? c.short : catName(c, a, lang));
 const SKIP_PKGS = ['com.android.settings', 'com.android.systemui', 'com.android.vending', 'com.google.android.gms', 'com.google.android.gsf', 'com.android.packageinstaller', 'com.google.android.packageinstaller'];
 
 // ---------- Drawn child icons ----------
@@ -1306,15 +1315,18 @@ function KidFace({ kind, size = 54 }) {
   );
 }
 
-function KidTile({ app, color, onPress, size = 54, name, kind }) {
+function KidTile({ app, color, onPress, size = 54, name }) {
   const K = KID_T || KIDPAL.light;
   const [tlSc, tlIn, tlOut] = useTap(0.96);
+  const known = !!catFor(app.pkg);
+  const bg = known ? color : '#CFC3BA';
+  const label = name || app.label || app.name || app.pkg;
   return (
     <APress onPress={onPress} onPressIn={tlIn} onPressOut={tlOut} style={{ alignItems: 'center', paddingVertical: 8, transform: [{ scale: tlSc }] }}>
-      <View style={{ width: size, height: size, borderRadius: Math.round(size / 3.1), backgroundColor: color, alignItems: 'center', justifyContent: 'center', shadowColor: '#7A4A32', shadowOpacity: 0.18, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 3 }}>
-        <AppMark pkg={app.pkg} size={Math.round(size * 0.62)} />
+      <View style={{ width: size, height: size, borderRadius: Math.round(size / 3.1), backgroundColor: bg, alignItems: 'center', justifyContent: 'center', shadowColor: '#7A4A32', shadowOpacity: 0.18, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 3 }}>
+        <AppMark pkg={app.pkg} label={label} size={Math.round(size * 0.66)} />
       </View>
-      <RNText numberOfLines={1} style={{ color: K.text, fontSize: 11.5, marginTop: 6, maxWidth: size + 22, textAlign: 'center' }}>{name || app.label}</RNText>
+      <RNText numberOfLines={1} style={{ color: K.text, fontSize: 10.5, marginTop: 6, maxWidth: size + 24, textAlign: 'center' }}>{label}</RNText>
     </APress>
   );
 }
@@ -1322,7 +1334,7 @@ function KidTile({ app, color, onPress, size = 54, name, kind }) {
 
 // One drawn mark per app in the catalogue, so a child can tell them apart by shape alone.
 // Everything is drawn here: no real logos, and nothing that turns into an empty tile.
-function AppMark({ pkg, size = 32 }) {
+function AppMark({ pkg, size = 32, label }) {
   const C = '#FFF6EE';
   const D = '#3A2A2A';
   const sw = 3;
@@ -1338,8 +1350,8 @@ function AppMark({ pkg, size = 32 }) {
     case 'com.google.android.apps.youtube.kids': // the same screen, with a face
       body = (<G><Rect x={8} y={13} width={32} height={22} rx={8} {...line} /><Path d="M21 19 l9 5 -9 5 z" fill={C} /><Circle cx={33} cy={18.5} r={1.8} fill={C} /></G>);
       break;
-    case 'com.instagram.android': // camera with a lens
-      body = (<G><Rect x={10} y={10} width={28} height={28} rx={9} {...line} /><Circle cx={24} cy={24} r={6.5} {...line} /><Circle cx={33} cy={15} r={2} fill={C} /></G>);
+    case 'com.instagram.android': // a camera: body, top bump, lens ring, flash
+      body = (<G><Rect x={9} y={14} width={30} height={24} rx={7} {...line} /><Path d="M18 14 l2.5 -4 h7 l2.5 4" {...line} /><Circle cx={24} cy={26} r={7} {...line} /><Circle cx={24} cy={26} r={2.4} fill={C} /><Circle cx={34} cy={19} r={1.6} fill={C} /></G>);
       break;
     case 'com.snapchat.android': // ghost
       body = (<Path d="M24 10 c-6 0 -9 4.5 -9 10 v5 c0 2 -2 3 -4 4 3 1.5 5 2 5 4 2 1 4 1 6 0 2 1 4 1 6 0 0 -2 2 -2.5 5 -4 -2 -1 -4 -2 -4 -4 v-5 c0 -5.5 -3 -10 -9 -10 z" {...line} />);
@@ -1377,8 +1389,17 @@ function AppMark({ pkg, size = 32 }) {
     case 'com.spotify.music': // note with waves
       body = (<G><Circle cx={24} cy={24} r={14} {...line} /><Path d="M17 19 q8 -3 14 1 M18 25 q7 -2 12 1 M19 31 q5 -1.5 9 0.6" stroke={C} strokeWidth={2.4} fill="none" strokeLinecap="round" /></G>);
       break;
-    case 'com.android.chrome': // the wheel
-      body = (<G><Circle cx={24} cy={24} r={14} {...line} /><Circle cx={24} cy={24} r={5} {...line} /><Path d="M24 10 h12 M18 34 l-6 -9 M30 34 l6 -9" stroke={C} strokeWidth={2.6} fill="none" strokeLinecap="round" /></G>);
+    case 'com.android.chrome': // a globe: two meridians and the equator
+      body = (<G><Circle cx={24} cy={24} r={14} {...line} /><Ellipse cx={24} cy={24} rx={6} ry={14} {...line} /><Path d="M10 24 h28 M12.5 17 h23 M12.5 31 h23" stroke={C} strokeWidth={2.4} fill="none" strokeLinecap="round" /></G>);
+      break;
+    case 'com.android.calculator2': // a calculator: screen, keys, wide zero
+      body = (<G><Rect x={12} y={8} width={24} height={32} rx={5} {...line} /><Rect x={16} y={12} width={16} height={6} rx={2} fill={C} /><Circle cx={18} cy={24} r={1.7} fill={C} /><Circle cx={24} cy={24} r={1.7} fill={C} /><Circle cx={30} cy={24} r={1.7} fill={C} /><Circle cx={18} cy={30} r={1.7} fill={C} /><Circle cx={24} cy={30} r={1.7} fill={C} /><Circle cx={30} cy={30} r={1.7} fill={C} /><Path d="M17 35.5 h14" stroke={C} strokeWidth={3} strokeLinecap="round" /></G>);
+      break;
+    case 'com.google.android.apps.photos': // a photo: sun over hills
+      body = (<G><Rect x={9} y={11} width={30} height={26} rx={6} {...line} /><Circle cx={18} cy={19} r={3} fill={C} /><Path d="M11 33 l9 -9 6 6 4 -4 7 7" {...line} /></G>);
+      break;
+    case 'com.supercell.clashofclans': // a shield with a bar
+      body = (<G><Path d="M24 8 l13 5 v10 c0 9 -7 14 -13 17 -6 -3 -13 -8 -13 -17 v-10 z" {...line} /><Path d="M16 22 h16 M16 27 h16" stroke={C} strokeWidth={2.6} strokeLinecap="round" /></G>);
       break;
     case 'org.khanacademy.android': // graduation cap
       body = (<G><Path d="M9 20 l15 -7 15 7 -15 7 z" fill={C} /><Path d="M16 24 v6 c0 3 16 3 16 0 v-6" {...line} /><Path d="M36 21 v8" {...line} /></G>);
@@ -1389,8 +1410,8 @@ function AppMark({ pkg, size = 32 }) {
     case 'com.prodigygame.prodigy': // wizard hat with a star
       body = (<G><Path d="M24 9 l11 25 h-22 z" fill={C} /><Path d="M11 34 h26" stroke={C} strokeWidth={3} strokeLinecap="round" /><Circle cx={35} cy={14} r={2.2} fill={C} /></G>);
       break;
-    default: // a neutral shape, never an empty tile
-      body = (<G><Rect x={11} y={11} width={26} height={26} rx={9} {...line} /><Circle cx={24} cy={24} r={4.5} fill={C} /></G>);
+    default: // no mark yet: the initial letter, which never reads as a drawn icon
+      body = (<SvgText x={24} y={31} fontSize={20} fontWeight="bold" fill={C} textAnchor="middle">{String(label || '?').trim().charAt(0).toUpperCase()}</SvgText>);
   }
   return (<Svg width={size} height={size} viewBox="0 0 48 48">{body}</Svg>);
 }
@@ -1634,7 +1655,7 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
               {apps.slice(0, 8).map((a, i) => (
-                <View key={a.pkg} style={{ width: '25%' }}><KidTile app={a} color={KIDC[i % KIDC.length]} name={catName(catFor(a.pkg), a, lang)} kind={catKind(catFor(a.pkg), a)} onPress={() => openApp(a.pkg)} /></View>
+                <View key={a.pkg} style={{ width: '25%' }}><KidTile app={a} color={KIDC[i % KIDC.length]} name={catShort(catFor(a.pkg), a, lang)} onPress={() => openApp(a.pkg)} /></View>
               ))}
             </View>
             <View style={{ height: 10 }} />
@@ -1649,7 +1670,7 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
           <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 18 }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
               {apps.map((a, i) => (
-                <View key={a.pkg} style={{ width: '25%' }}><KidTile app={a} color={KIDC[i % KIDC.length]} name={catName(catFor(a.pkg), a, lang)} kind={catKind(catFor(a.pkg), a)} onPress={() => openApp(a.pkg)} /></View>
+                <View key={a.pkg} style={{ width: '25%' }}><KidTile app={a} color={KIDC[i % KIDC.length]} name={catShort(catFor(a.pkg), a, lang)} onPress={() => openApp(a.pkg)} /></View>
               ))}
             </View>
             {apps.length === 0 ? <Text style={[KIDST.sub, { padding: 12 }]}>{tr('No other apps on this phone.')}</Text> : null}
@@ -1672,7 +1693,7 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
                     return (
                       <View key={a.pkg} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: K.card, borderRadius: 18, padding: 12, marginBottom: 10, minHeight: 64 }}>
                         <View style={{ width: 44, height: 44, borderRadius: 15, backgroundColor: KIDC[CATALOG.findIndex((x) => x.pkg === a.pkg) % KIDC.length] || K.accent, alignItems: 'center', justifyContent: 'center' }}>
-                          <AppMark pkg={a.pkg} size={30} />
+                          <AppMark pkg={a.pkg} label={catName(c, a, lang)} size={30} />
                         </View>
                         <View style={{ flex: 1 }}>
                           <Text style={{ color: K.text, fontSize: 15.5, fontWeight: '600' }} numberOfLines={1}>{catName(c, a, lang)}</Text>
