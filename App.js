@@ -683,7 +683,7 @@ function NativeWebApp() {
       {!loaded && (
         <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#F5F8FD', alignItems: 'center', justifyContent: 'center' }}>
           <Image source={require('./assets/icon.png')} style={{ width: 120, height: 120, borderRadius: 34 }} />
-          <RNText style={{ color: '#14213d', fontSize: 28, fontWeight: '800', marginTop: 18 }}>SafeGuard Kids</RNText>
+          <RNText style={{ color: '#14213d', fontSize: 28, fontWeight: '800', marginTop: 18 }}>SafeGuard OS</RNText>
           <RNText style={{ color: '#6b778c', fontSize: 15, marginTop: 6 }}>{failed ? 'No connection, or the server is waking up.' : 'Starting up, this can take up to a minute the first time.'}</RNText>
           {failed && <Pressable onPress={() => { setFailed(false); setKey((k) => k + 1); }} style={{ marginTop: 18, paddingHorizontal: 22, paddingVertical: 12, borderRadius: 16, backgroundColor: '#26385f' }}><RNText style={{ color: '#fff', fontWeight: '700' }}>Try again</RNText></Pressable>}
         </View>
@@ -1370,7 +1370,7 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
             </View>
             <View style={{ height: 10 }} />
             <Pressable onPress={tapBrand} style={{ alignItems: 'center', paddingVertical: 8 }}>
-              <RNText style={{ color: K.sub, fontSize: 11.5, fontWeight: '700', letterSpacing: 0.6 }}>{brand()}</RNText>
+              <RNText style={{ color: K.sub, fontSize: 11.5, fontWeight: '700', letterSpacing: 0.6 }}>SafeGuard OS</RNText>
             </Pressable>
           </ScrollView>
         )}
@@ -1855,7 +1855,7 @@ function Splash() {
   return (
     <View style={[s.root, { alignItems: 'center', justifyContent: 'center', padding: 30 }]}>
       <LogoMark pulse />
-      <RNText style={{ color: T.text, fontSize: 32, fontWeight: '800', marginTop: 22, letterSpacing: -1 }}>SafeGuard Kids</RNText>
+      <RNText style={{ color: T.text, fontSize: 32, fontWeight: '800', marginTop: 22, letterSpacing: -1 }}>SafeGuard OS</RNText>
       <Text style={{ color: T.sub, fontSize: 15, marginTop: 8 }}>Chat freely. Grow safely.</Text>
       <View style={{ width: 140, height: 4, borderRadius: 4, backgroundColor: T.fill, marginTop: 34, overflow: 'hidden' }}>
         <View style={[{ width: '40%', height: 4, borderRadius: 4, animationName: 'sgSlide', animationDuration: '1.2s', animationIterationCount: 'infinite', animationTimingFunction: 'ease-in-out' }, { backgroundImage: GR() }]} />
@@ -3753,7 +3753,7 @@ function applyDesign(ov) {
     STYLES[mode] = built;
   });
 }
-const brand = () => (DESIGN.title ? String(DESIGN.title) : 'SafeGuard Kids');
+const brand = () => (DESIGN.title ? String(DESIGN.title) : 'SafeGuard');
 const aiName = () => (DESIGN.aiName ? String(DESIGN.aiName) : 'SafeGuard AI');
 const aiEmoji = () => (DESIGN.aiEmoji ? String(DESIGN.aiEmoji) : '\u2728');
 const L2 = (ar, en) => (LANG === 'ar' ? ar : en);
