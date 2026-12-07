@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Animated, PanResponder, FlatList, Image, Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text as RNText,
+import { Alert, Animated, PanResponder, Dimensions, Easing, AccessibilityInfo, FlatList, Image, Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text as RNText,
   TextInput, View, Modal, KeyboardAvoidingView, StatusBar as RNStatusBar, Switch, BackHandler } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -36,6 +36,19 @@ const Text = ({ children, ...p }) => <RNText {...p}>{React.Children.map(children
 const DNS_HOST = 'family-filter-dns.cleanbrowsing.org';
 const PARENT_MINUTES = 3; // parent mode closes by itself after this long
 const SAFE_TOP = Platform.OS === 'android' ? (RNStatusBar.currentHeight || 24) : 0;
+const { width: WIN_W, height: WIN_H } = Dimensions.get('window');
+// Reduced motion: the phone's own setting decides, so slides become short fades.
+let REDUCE = false;
+try { if (Platform.OS === 'web' && typeof window !== 'undefined' && window.matchMedia) REDUCE = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { }
+try { AccessibilityInfo.isReduceMotionEnabled().then((v) => { REDUCE = !!v; }).catch(() => { }); } catch (e) { }
+const MOT = (ms) => (REDUCE ? Math.min(120, ms) : ms);
+const EASE_OUT = Easing.bezier(0.22, 0.8, 0.24, 1);
+const APress = Animated.createAnimatedComponent(Pressable);
+function useTap(scale = 0.96) {
+  const v = useRef(new Animated.Value(1)).current;
+  const to = (t, d) => Animated.timing(v, { toValue: t, duration: MOT(d), easing: EASE_OUT, useNativeDriver: !WEB }).start();
+  return [v, () => to(scale, 90), () => to(1, 170)];
+}
 const TOOL_TOP = Platform.OS === 'ios' ? 54 : SAFE_TOP + 8;
 const PAGE_TOP = SAFE_TOP + 56;
 // Expo Go / no native module: run in preview mode instead of showing a dead-end screen
@@ -884,10 +897,11 @@ let KID_T = null;
 function KidBtn({ title, onPress, kind }) {
   const K = KID_T || KIDPAL.light;
   const ghost = kind === 'ghost';
+  const [btSc, btIn, btOut] = useTap(0.96);
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [{ minHeight: 50, paddingHorizontal: 20, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: ghost ? K.card : K.accent }, pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] }]}>
+    <APress onPress={onPress} onPressIn={btIn} onPressOut={btOut} style={[{ minHeight: 50, paddingHorizontal: 20, borderRadius: 18, alignItems: 'center', justifyContent: 'center', transform: [{ scale: btSc }], backgroundColor: ghost ? K.card : K.accent }]}>
       <RNText style={{ color: ghost ? K.text : '#fff', fontSize: 15.5, fontWeight: '800' }}>{title}</RNText>
-    </Pressable>
+    </APress>
   );
 }
 
@@ -1014,21 +1028,32 @@ function CcIcon({ name, size = 22, color }) {
     </Svg>
   );
 }
-function CcTile({ icon, on, onPress, dim, size = 54 }) {
+// A glass panel: real blur on the phone, a translucent tint on the web, thin bright edge.
+function KGlass({ style, children, intensity = 42, tint = 'light', radius = 28 }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? '#FFF6EE' : 'rgba(255,246,238,.16)', borderWidth: 1, borderColor: 'rgba(255,246,238,.22)' }, pressed && { opacity: 0.7 }]}>
+    <View style={[{ borderRadius: radius, overflow: 'hidden', borderWidth: 1, borderColor: tint === 'dark' ? 'rgba(255,255,255,.28)' : 'rgba(255,255,255,.5)' }, style]}>
+      {!WEB && <BlurView intensity={intensity} tint={tint} style={StyleSheet.absoluteFill} />}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: tint === 'dark' ? 'rgba(26,18,14,.30)' : 'rgba(255,255,255,.22)' }, WEB ? { backdropFilter: 'blur(22px)', WebkitBackdropFilter: 'blur(22px)' } : null]} />
+      {children}
+    </View>
+  );
+}
+function CcTile({ icon, on, onPress, dim, size = 54 }) {
+  const [ccSc, ccIn, ccOut] = useTap(0.94);
+  return (
+    <APress onPress={onPress} onPressIn={ccIn} onPressOut={ccOut} style={[{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', transform: [{ scale: ccSc }], backgroundColor: on ? '#FFF6EE' : 'rgba(255,246,238,.16)', borderWidth: 1, borderColor: 'rgba(255,246,238,.22)' }]}>
       <CcIcon name={icon} size={Math.round(size * 0.44)} color={on ? '#B4482C' : (dim ? 'rgba(255,246,238,.45)' : '#FFF6EE')} />
-    </Pressable>
+    </APress>
   );
 }
 function ControlCentre({ onClose, sys, brightness, setBrightness, volume, setVolume, torch, setTorch, onPanel, onLock, shell, hidden, tip }) {
   const hid = hidden || [];
   const show = (k) => hid.indexOf(k) === -1;
   const ink = '#FFF6EE';
-  const glass = 'rgba(58,42,42,.34)';
+  const glass = 'rgba(255,255,255,.20)';
   return (
-    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(20,12,8,.92)', zIndex: 60, elevation: 60 }}>
-      <BlurView intensity={38} tint="dark" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(20,12,8,.28)' }}>
+      {!WEB && <BlurView intensity={34} tint="dark" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />}
       <Pressable onPress={onClose} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 24 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -1047,7 +1072,7 @@ function ControlCentre({ onClose, sys, brightness, setBrightness, volume, setVol
           </View>
         </View>
         <View style={{ flexDirection: 'row', gap: 12 }}>
-          <View style={{ flex: 1, borderRadius: 26, padding: 10, backgroundColor: glass, borderWidth: 1, borderColor: 'rgba(255,246,238,.16)' }}>
+          <View style={{ flex: 1, borderRadius: 26, padding: 10, backgroundColor: glass, borderWidth: 1, borderColor: 'rgba(255,255,255,.42)' }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <CcTile icon="wifi" on onPress={() => onPanel('wifi')} />
               <CcTile icon="plane" dim onPress={() => onPanel('airplane')} />
@@ -1062,7 +1087,7 @@ function ControlCentre({ onClose, sys, brightness, setBrightness, volume, setVol
               </Pressable>
             </View>
           </View>
-          <View style={{ flex: 1, borderRadius: 26, padding: 10, backgroundColor: glass, borderWidth: 1, borderColor: 'rgba(255,246,238,.16)' }}>
+          <View style={{ flex: 1, borderRadius: 26, padding: 10, backgroundColor: glass, borderWidth: 1, borderColor: 'rgba(255,255,255,.42)' }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <CcTile icon="vol" on onPress={() => onPanel('wifi')} />
               <CcTile icon="moon" dim onPress={() => onPanel('focus')} />
@@ -1079,17 +1104,17 @@ function ControlCentre({ onClose, sys, brightness, setBrightness, volume, setVol
         </View>
         <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
           <View style={{ flex: 1, gap: 10 }}>
-            <Pressable onPress={() => onPanel('wifi')} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 22, paddingHorizontal: 14, minHeight: 56, backgroundColor: glass, borderWidth: 1, borderColor: 'rgba(255,246,238,.16)' }}>
+            <Pressable onPress={() => onPanel('wifi')} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 22, paddingHorizontal: 14, minHeight: 56, backgroundColor: glass, borderWidth: 1, borderColor: 'rgba(255,255,255,.42)' }}>
               <RNText style={{ color: ink, fontSize: 14, fontWeight: '600' }}>Wi-Fi</RNText>
               <CcIcon name="wifi" size={20} color={ink} />
             </Pressable>
-            <Pressable onPress={() => onPanel('focus')} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 22, paddingHorizontal: 14, minHeight: 56, backgroundColor: glass, borderWidth: 1, borderColor: 'rgba(255,246,238,.16)' }}>
+            <Pressable onPress={() => onPanel('focus')} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 22, paddingHorizontal: 14, minHeight: 56, backgroundColor: glass, borderWidth: 1, borderColor: 'rgba(255,255,255,.42)' }}>
               <RNText style={{ color: ink, fontSize: 14, fontWeight: '600' }}>Focus</RNText>
               <CcIcon name="moon" size={20} color={ink} />
             </Pressable>
           </View>
           {[['sun', brightness, setBrightness, 'Brightness'], ['vol', volume, setVolume, 'Volume']].map(([ic, val, set, lbl]) => (
-            <View key={lbl} style={{ width: 62, height: 122, borderRadius: 31, overflow: 'hidden', backgroundColor: glass, borderWidth: 1, borderColor: 'rgba(255,246,238,.16)' }}>
+            <View key={lbl} style={{ width: 62, height: 122, borderRadius: 31, overflow: 'hidden', backgroundColor: glass, borderWidth: 1, borderColor: 'rgba(255,255,255,.42)' }}>
               <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: Math.max(34, Math.round(122 * val)), backgroundColor: '#FF7A59' }} />
               <Pressable onPress={() => set(Math.min(1, Math.round((val + 0.25) * 100) / 100))} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 10 }}>
                 <CcIcon name={ic} size={22} color="#fff" />
@@ -1218,16 +1243,34 @@ function KidFace({ kind, size = 54 }) {
 
 function KidTile({ app, color, onPress, size = 54 }) {
   const K = KID_T || KIDPAL.light;
+  const [tlSc, tlIn, tlOut] = useTap(0.96);
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [{ alignItems: 'center', paddingVertical: 8 }, pressed && { opacity: 0.65 }]}>
+    <APress onPress={onPress} onPressIn={tlIn} onPressOut={tlOut} style={{ alignItems: 'center', paddingVertical: 8, transform: [{ scale: tlSc }] }}>
       <View style={{ width: size, height: size, borderRadius: Math.round(size / 3.1), backgroundColor: color, alignItems: 'center', justifyContent: 'center', shadowColor: '#7A4A32', shadowOpacity: 0.18, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 3 }}>
         <KidFace kind={kidKind(app.label, app.pkg)} size={size} />
       </View>
       <RNText numberOfLines={1} style={{ color: K.text, fontSize: 11.5, marginTop: 6, maxWidth: size + 22, textAlign: 'center' }}>{app.label}</RNText>
-    </Pressable>
+    </APress>
   );
 }
 
+function DockItem({ icon, label, K, onPress }) {
+  const [sc, onIn, onOut] = useTap(0.92);
+  return (
+    <APress onPress={onPress} onPressIn={onIn} onPressOut={onOut} style={{ alignItems: 'center', gap: 4, minWidth: 62, transform: [{ scale: sc }] }}>
+      <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: K.accent, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={22} color="#fff" /></View>
+      <RNText style={{ color: K.sub, fontSize: 11, fontWeight: '700' }}>{label}</RNText>
+    </APress>
+  );
+}
+function NavItem({ icon, K, onPress }) {
+  const [sc, onIn, onOut] = useTap(0.9);
+  return (
+    <APress onPress={onPress} onPressIn={onIn} onPressOut={onOut} style={{ flex: 1, alignItems: 'center', paddingVertical: 9, transform: [{ scale: sc }] }}>
+      <Icon name={icon} size={23} color={K.text} />
+    </APress>
+  );
+}
 function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onExit }) {
   const K = theme === 'dark' ? KIDPAL.dark : KIDPAL.light;
   const KIDST = kidStyles(K);
@@ -1251,6 +1294,18 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
   const [calls, setCalls] = useState({});
   const [now, setNow] = useState(Date.now());
   const taps = useRef([]);
+  // Screen changes slide in: forward from the right, back from the left. Transform and opacity only.
+  const [ctSc, ctIn, ctOut] = useTap(0.94);
+  const [clSc, clIn, clOut] = useTap(0.94);
+  const [hdSc, hdIn, hdOut] = useTap(0.94);
+  const shadeY = useRef(new Animated.Value(-WIN_H * 0.92)).current;
+  const shadeP = useRef(new Animated.Value(0)).current;
+  const noteIn = useRef(new Animated.Value(0)).current;
+  const ccY = useRef(new Animated.Value(-WIN_H * 0.75)).current;
+  const shadeStart = useRef(0);
+  const slideX = useRef(new Animated.Value(0)).current;
+  const slideO = useRef(new Animated.Value(1)).current;
+  const prevScreen = useRef('home');
 
   useEffect(() => {
     try {
@@ -1281,12 +1336,64 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
   // Back never leaves SafeGuard: it closes the shade, then goes home, then does nothing.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (shade) { setShade(false); return true; }
+      if (cc) { closeCc(); return true; }
+      if (shade) { closeShade(); return true; }
       if (screen !== 'home') { setScreen('home'); return true; }
       return true;
     });
     return () => { try { sub.remove(); } catch (e) { } };
   }, [screen, shade]);
+
+  useEffect(() => {
+    const from = prevScreen.current;
+    prevScreen.current = screen;
+    if (from === screen) return;
+    const dir = screen === 'home' ? -1 : 1;
+    slideX.setValue(dir * WIN_W * 0.62);
+    slideO.setValue(0.55);
+    Animated.parallel([
+      Animated.timing(slideX, { toValue: 0, duration: MOT(280), easing: EASE_OUT, useNativeDriver: !WEB }),
+      Animated.timing(slideO, { toValue: 1, duration: MOT(240), easing: EASE_OUT, useNativeDriver: !WEB }),
+    ]).start();
+  }, [screen]);
+
+  const openShade = () => {
+    shadeY.setValue(-WIN_H * 0.92); shadeP.setValue(0); noteIn.setValue(0);
+    setShade(true);
+    Animated.parallel([
+      Animated.spring(shadeY, { toValue: 0, useNativeDriver: !WEB, speed: 16, bounciness: 5 }),
+      Animated.timing(shadeP, { toValue: 1, duration: MOT(260), easing: EASE_OUT, useNativeDriver: !WEB }),
+      Animated.timing(noteIn, { toValue: 1, duration: MOT(460), easing: EASE_OUT, useNativeDriver: !WEB }),
+    ]).start();
+  };
+  const closeShade = () => {
+    Animated.parallel([
+      Animated.timing(shadeY, { toValue: -WIN_H * 0.92, duration: MOT(230), easing: EASE_OUT, useNativeDriver: !WEB }),
+      Animated.timing(shadeP, { toValue: 0, duration: MOT(200), easing: EASE_OUT, useNativeDriver: !WEB }),
+    ]).start(() => setShade(false));
+  };
+  const openCc = () => {
+    ccY.setValue(-WIN_H * 0.75);
+    setCc(true);
+    Animated.spring(ccY, { toValue: 0, useNativeDriver: !WEB, speed: 15, bounciness: 5 }).start();
+  };
+  const closeCc = () => {
+    Animated.timing(ccY, { toValue: -WIN_H * 0.75, duration: MOT(210), easing: EASE_OUT, useNativeDriver: !WEB }).start(() => { setCc(false); setTip(''); });
+  };
+  const shadePan = useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (e, g) => Math.abs(g.dy) > 6 && Math.abs(g.dy) > Math.abs(g.dx),
+    onPanResponderGrant: () => { shadeY.stopAnimation((v) => { shadeStart.current = v; }); },
+    onPanResponderMove: (e, g) => {
+      const y = Math.min(0, Math.max(-WIN_H * 0.92, shadeStart.current + g.dy));
+      shadeY.setValue(y);
+      shadeP.setValue(Math.max(0, 1 + y / (WIN_H * 0.92)));
+    },
+    onPanResponderRelease: (e, g) => {
+      if (g.dy > 120 || g.vy > 1.1) { closeShade(); return; }
+      Animated.spring(shadeY, { toValue: 0, useNativeDriver: !WEB, speed: 16, bounciness: 6 }).start();
+      Animated.timing(shadeP, { toValue: 1, duration: MOT(180), easing: EASE_OUT, useNativeDriver: !WEB }).start();
+    },
+  })).current;
 
   const openApp = (pkg) => {
     setRecent((cur) => {
@@ -1334,7 +1441,6 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
 
   return (
     <View style={{ flex: 1, backgroundColor: K.bg }}>
-      {screen === 'home' ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}><KidWall kind={wall} dark={theme === 'dark'} /></View> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: SAFE_TOP + 6, paddingHorizontal: 16, paddingBottom: 4 }}>
         <RNText style={{ color: K.text, fontSize: 12.5, fontWeight: '700' }}>{hhmm2}</RNText>
         <View style={{ flex: 1 }} />
@@ -1343,13 +1449,14 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
         <Pressable onPress={() => setScreen('settings')} style={{ minHeight: 30, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="gear" size={15} color={K.sub} />
         </Pressable>
-        <Pressable onPress={() => setShade(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 3, minHeight: 30, paddingHorizontal: 8, borderRadius: 10, backgroundColor: live.length ? K.card : 'transparent' }}>
+        <Pressable onPress={openShade} style={{ flexDirection: 'row', alignItems: 'center', gap: 3, minHeight: 30, paddingHorizontal: 8, borderRadius: 10, backgroundColor: live.length ? K.card : 'transparent' }}>
           <Icon name="up" size={14} color={live.length ? K.accent : K.sub} />
           {live.length ? <RNText style={{ color: K.accent, fontSize: 10.5, fontWeight: '800' }}>{live.length}</RNText> : null}
         </Pressable>
       </View>
 
-      <View style={{ flex: 1 }}>
+      <Animated.View style={{ flex: 1, backgroundColor: K.bg, overflow: 'hidden', transform: [{ translateX: slideX }], opacity: slideO }}>
+        {screen === 'home' ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><KidWall kind={wall} dark={theme === 'dark'} /></View> : null}
         {screen === 'home' && (
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 18 }}>
             <View style={{ alignItems: 'center', marginBottom: 10 }}>
@@ -1485,27 +1592,30 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
             {recent.length ? <View style={{ marginTop: 6 }}><KidBtn kind="ghost" title={tr('Clear')} onPress={() => { setRecent([]); AsyncStorage.removeItem('sg_recent').catch(() => { }); }} /></View> : null}
           </ScrollView>
         </>)}
-      </View>
+      </Animated.View>
 
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 12, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: K.border, backgroundColor: K.bg }}>
-        <Pressable onPress={() => { if (shade) setShade(false); else if (screen !== 'home') setScreen('home'); }} style={({ pressed }) => [{ flex: 1, alignItems: 'center', paddingVertical: 10 }, pressed && { opacity: 0.6 }]}><Icon name="back" size={23} color={K.text} /></Pressable>
-        <Pressable onPress={() => { setShade(false); setScreen('home'); }} style={({ pressed }) => [{ flex: 1, alignItems: 'center', paddingVertical: 10 }, pressed && { opacity: 0.6 }]}><Icon name="home" size={23} color={K.text} /></Pressable>
-        <Pressable onPress={() => { setShade(false); setScreen('recents'); }} style={({ pressed }) => [{ flex: 1, alignItems: 'center', paddingVertical: 10 }, pressed && { opacity: 0.6 }]}><Icon name="dots" size={23} color={K.text} /></Pressable>
-      </View>
-
+      {/* Dock sits above the navigation bar; the bar is the very bottom edge, with the
+          home indicator line under it. Nothing goes below it but the phone's own gesture area. */}
       {screen === 'home' && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', marginHorizontal: 16, marginBottom: 10, paddingVertical: 12, borderRadius: 24, backgroundColor: K.card }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', marginHorizontal: 16, marginBottom: 8, paddingVertical: 12, borderRadius: 24, backgroundColor: K.card }}>
           {dock.map(([icon, label, fn]) => (
-            <Pressable key={label} onPress={fn} style={({ pressed }) => [{ alignItems: 'center', gap: 4, minWidth: 62 }, pressed && { opacity: 0.6 }]}>
-              <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: K.accent, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={22} color="#fff" /></View>
-              <RNText style={{ color: K.sub, fontSize: 11, fontWeight: '700' }}>{label}</RNText>
-            </Pressable>
+            <DockItem key={label} icon={icon} label={label} K={K} onPress={fn} />
           ))}
         </View>
       )}
 
+      <View style={{ paddingHorizontal: 8, paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: K.border, backgroundColor: K.bg }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <NavItem K={K} icon="back" onPress={() => { if (cc) { setCc(false); return; } if (shade) { closeShade(); return; } if (screen !== 'home') setScreen('home'); }} />
+          <NavItem K={K} icon="home" onPress={() => { setCc(false); closeShade(); setScreen('home'); }} />
+          <NavItem K={K} icon="dots" onPress={() => { setCc(false); closeShade(); setScreen('recents'); }} />
+        </View>
+        <View style={{ alignSelf: 'center', width: 134, height: 5, borderRadius: 3, backgroundColor: K.border, marginTop: 4, marginBottom: 7 }} />
+      </View>
+
       {/* Notification shade: rounded grouped cards over a soft blurred backdrop, big touch targets. */}
       {cc && (
+        <Animated.View style={[StyleSheet.absoluteFill, { zIndex: 60, elevation: 60, transform: [{ translateY: ccY }] }]}>
         <ControlCentre
           sys={sys}
           shell={shell} hidden={hid}
@@ -1517,58 +1627,92 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
             const hasPanel = ['wifi', 'bluetooth', 'airplane', 'data', 'volume', 'nfc', 'battery', 'focus', 'camera', 'clock', 'settings'].indexOf(k) >= 0;
             setTip(tr(hasPanel ? 'This phone has no panel for that.' : 'Not in this build yet.'));
           }}
-          onLock={() => { if (SG.lockScreen()) setCc(false); else setTip(tr('Screen lock needs SafeGuard as device owner.')); }}
+          onLock={() => { if (SG.lockScreen()) closeCc(); else setTip(tr('Screen lock needs SafeGuard as device owner.')); }}
           tip={tip}
-          onClose={() => { setCc(false); setTip(''); }}
+          onClose={closeCc}
         />
+        </Animated.View>
       )}
       {shade && (
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
-          <Pressable onPress={() => setShade(false)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(12,16,26,.42)' }}>
-            {!WEB && <BlurView intensity={26} tint="dark" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />}
-          </Pressable>
-          <View style={{ position: 'absolute', top: 0, left: 0, right: 0, maxHeight: '78%', backgroundColor: K.bg, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, paddingTop: SAFE_TOP + 14, paddingHorizontal: 16, paddingBottom: 16, borderBottomWidth: 1, borderColor: K.border }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-              <View style={{ flex: 1 }}>
-                <RNText style={{ color: K.text, fontSize: 26, fontWeight: '800' }}>{tr('Notifications')}</RNText><Pressable onPress={() => { setShade(false); setCc(true); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, minHeight: 40, borderRadius: 20, backgroundColor: K.card }}><CcIcon name="wifi" size={16} color={K.accent} /><RNText style={{ color: K.accent, fontSize: 12.5, fontWeight: '700' }}>{tr('Controls')}</RNText></Pressable>
-                <RNText style={{ color: K.sub, fontSize: 13, marginTop: 2 }}>{d.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</RNText>
+        <Animated.View style={[StyleSheet.absoluteFill, { zIndex: 55, elevation: 55, userSelect: 'none' }, WEB ? { WebkitUserSelect: 'none' } : null]} {...shadePan.panHandlers}>
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#14100C', opacity: shadeP.interpolate({ inputRange: [0, 1], outputRange: [0, 0.16] }) }]} />
+          {/* The whole screen goes to glass, so the wallpaper colours read through the shade
+              and nothing of the home screen stays sharp behind it. */}
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,.18)' }, WEB ? { backdropFilter: 'blur(26px)', WebkitBackdropFilter: 'blur(26px)' } : null]} />
+          <Animated.View style={{ flex: 1, transform: [{ translateY: shadeY }] }}>
+            {!WEB && <BlurView intensity={34} tint={theme === 'dark' ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />}
+            <View style={{ flex: 1, paddingTop: SAFE_TOP + 10 }}>
+              <View style={{ paddingHorizontal: 22 }}>
+                <RNText style={{ color: K.text, fontSize: 70, fontWeight: '200', letterSpacing: -2, lineHeight: 76 }}>{hhmm2}</RNText>
+                <RNText style={{ color: K.sub, fontSize: 14.5, fontWeight: '600', marginTop: 2 }}>{d.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</RNText>
               </View>
-              <Pressable onPress={() => setShade(false)} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: K.card, alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name="up" size={20} color={K.text} />
-              </Pressable>
-            </View>
-            <View style={{ height: 12 }} />
-            <ScrollView>
-              {live.length === 0 ? (
-                <View style={{ alignItems: 'center', paddingVertical: 40 }}>
-                  <View style={{ width: 64, height: 64, borderRadius: 22, backgroundColor: K.card, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}><Icon name="up" size={26} color={K.sub} /></View>
-                  <RNText style={{ color: K.sub, fontSize: 15 }}>{tr('No notifications.')}</RNText>
+
+              <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 16, marginTop: 16 }}>
+                <KGlass style={{ flex: 1, paddingVertical: 11, paddingHorizontal: 14 }} radius={22}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <CcIcon name="sun" size={17} color={K.accent} />
+                    <RNText style={{ color: K.text, fontSize: 19, fontWeight: '700' }}>{'24°'}</RNText>
+                  </View>
+                  <RNText style={{ color: K.sub, fontSize: 11.5, fontWeight: '600', marginTop: 2 }}>{tr('Clear sky')}</RNText>
+                </KGlass>
+                <KGlass style={{ flex: 1, paddingVertical: 11, paddingHorizontal: 14 }} radius={22}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <CcIcon name="battery" size={17} color={K.accent} />
+                    <RNText style={{ color: K.text, fontSize: 19, fontWeight: '700' }}>{(sys.battery == null ? 78 : sys.battery) + '%'}</RNText>
+                  </View>
+                  <RNText style={{ color: K.sub, fontSize: 11.5, fontWeight: '600', marginTop: 2 }}>{tr('Battery')}</RNText>
+                </KGlass>
+              </View>
+
+              <KGlass style={{ flex: 1, marginTop: 14, marginHorizontal: 12, marginBottom: 6 }} radius={30}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 }}>
+                  <RNText style={{ flex: 1, color: K.text, fontSize: 13, fontWeight: '800', opacity: 0.62, letterSpacing: 0.3 }}>{tr('Notifications')}</RNText>
+                  <APress onPress={openCc} onPressIn={ctIn} onPressOut={ctOut} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, minHeight: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.28)', transform: [{ scale: ctSc }] }}>
+                    <Icon name="gear" size={13} color={K.text} />
+                    <RNText style={{ color: K.text, fontSize: 12, fontWeight: '700' }}>{tr('Controls')}</RNText>
+                  </APress>
+                  {live.length > 0 ? (
+                    <APress onPress={() => setGone(live.map((n, i) => (n.pkg || '') + '|' + (n.at || 0) + '|' + i))} onPressIn={clIn} onPressOut={clOut} style={{ marginLeft: 10, minHeight: 32, justifyContent: 'center', transform: [{ scale: clSc }] }}>
+                      <RNText style={{ color: K.accent, fontSize: 12, fontWeight: '800' }}>{tr('Clear all')}</RNText>
+                    </APress>
+                  ) : null}
                 </View>
-              ) : live.map((n, i) => {
-                const key = (n.pkg || '') + '|' + (n.at || 0) + '|' + i;
-                return (
-                  <Pressable key={key} onPress={() => setGone((cur) => cur.concat([key]))} style={({ pressed }) => [{ backgroundColor: K.card, borderRadius: 22, paddingVertical: 14, paddingHorizontal: 16, marginBottom: 12, minHeight: 76 }, pressed && { opacity: 0.8 }]}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                      <View style={{ width: 26, height: 26, borderRadius: 9, backgroundColor: K.accent, alignItems: 'center', justifyContent: 'center' }}>
-                        <RNText style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{String(n.app || '?').charAt(0)}</RNText>
-                      </View>
-                      <RNText style={{ color: K.sub, fontSize: 12.5, fontWeight: '700', flex: 1 }} numberOfLines={1}>{n.app}</RNText>
-                      <RNText style={{ color: K.sub, fontSize: 11.5 }}>{clock(n.at)}</RNText>
+                <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 12 }}>
+                  {live.length === 0 ? (
+                    <View style={{ alignItems: 'center', paddingVertical: 36 }}>
+                      <View style={{ width: 58, height: 58, borderRadius: 20, backgroundColor: 'rgba(255,255,255,.3)', alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}><Icon name="up" size={24} color={K.sub} /></View>
+                      <RNText style={{ color: K.sub, fontSize: 14.5 }}>{tr('No notifications.')}</RNText>
                     </View>
-                    {!!n.title && <RNText style={{ color: K.text, fontSize: 15.5, fontWeight: '700' }} numberOfLines={1}>{n.title}</RNText>}
-                    {!!n.text && <RNText style={{ color: K.text, fontSize: 14, opacity: 0.82, marginTop: 3, lineHeight: 20 }} numberOfLines={3}>{n.text}</RNText>}
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-            {live.length > 0 ? (
-              <Pressable onPress={() => setGone(live.map((n, i) => (n.pkg || '') + '|' + (n.at || 0) + '|' + i))} style={({ pressed }) => [{ alignItems: 'center', justifyContent: 'center', minHeight: 52, borderRadius: 18, backgroundColor: K.card, marginTop: 4 }, pressed && { opacity: 0.8 }]}>
-                <RNText style={{ color: K.accent, fontSize: 15.5, fontWeight: '700' }}>{tr('Clear all')}</RNText>
-              </Pressable>
-            ) : null}
-            <RNText style={{ color: K.sub, fontSize: 11.5, marginTop: 10, textAlign: 'center' }}>{tr('Your parent decides which apps can show notifications here.')}</RNText>
-          </View>
-        </View>
+                  ) : live.map((n, i) => {
+                    const key = (n.pkg || '') + '|' + (n.at || 0) + '|' + i;
+                    const from = Math.min(0.6, i * 0.14);
+                    const op = noteIn.interpolate({ inputRange: [from, from + 0.4], outputRange: [0, 1], extrapolate: 'clamp' });
+                    const ty = noteIn.interpolate({ inputRange: [from, from + 0.4], outputRange: [18, 0], extrapolate: 'clamp' });
+                    return (
+                      <Animated.View key={key} style={{ opacity: op, transform: [{ translateY: ty }] }}>
+                        <APress onPress={() => setGone((cur) => cur.concat([key]))} style={{ backgroundColor: 'rgba(255,255,255,.34)', borderRadius: 22, paddingVertical: 13, paddingHorizontal: 15, marginBottom: 10, minHeight: 74, borderWidth: 1, borderColor: 'rgba(255,255,255,.42)' }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                            <View style={{ width: 26, height: 26, borderRadius: 9, backgroundColor: K.accent, alignItems: 'center', justifyContent: 'center' }}>
+                              <RNText style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{String(n.app || '?').charAt(0)}</RNText>
+                            </View>
+                            <RNText style={{ color: K.sub, fontSize: 12.5, fontWeight: '700', flex: 1 }} numberOfLines={1}>{n.app}</RNText>
+                            <RNText style={{ color: K.sub, fontSize: 11.5 }}>{clock(n.at)}</RNText>
+                          </View>
+                          {!!n.title && <RNText style={{ color: K.text, fontSize: 15.5, fontWeight: '700' }} numberOfLines={1}>{n.title}</RNText>}
+                          {!!n.text && <RNText style={{ color: K.text, fontSize: 14, opacity: 0.82, marginTop: 3, lineHeight: 20 }} numberOfLines={3}>{n.text}</RNText>}
+                        </APress>
+                      </Animated.View>
+                    );
+                  })}
+                </ScrollView>
+              </KGlass>
+
+              <APress onPress={closeShade} onPressIn={hdIn} onPressOut={hdOut} style={{ alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 40, transform: [{ scale: hdSc }] }}>
+                <View style={{ width: 134, height: 5, borderRadius: 3, backgroundColor: K.border }} />
+              </APress>
+            </View>
+          </Animated.View>
+        </Animated.View>
       )}
     </View>
   );
