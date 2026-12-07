@@ -192,7 +192,7 @@ function Btn({ title, onPress, kind, small, disabled }) {
 const fmtMin = (sec) => `${Math.floor(sec / 60)}m`;
 
 // ---------- PIN pad ----------
-function PinPad({ title, subtitle, onDone, onCancel, error }) {
+function PinPad({ title, subtitle, onDone, onCancel, error, tone }) {
   const [v, setV] = useState('');
   const press = (k) => {
     if (k === '<') return setV((x) => x.slice(0, -1));
@@ -207,22 +207,40 @@ function PinPad({ title, subtitle, onDone, onCancel, error }) {
     if (WEB) Animated.timing(rise, { toValue: 0, duration: 280, useNativeDriver: false }).start();
     else Animated.spring(rise, { toValue: 0, useNativeDriver: true, speed: 14, bounciness: 6 }).start();
   }, []);
-  return (
-    <Animated.View style={[s.pinWrap, { transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [0, 360] }) }], opacity: rise.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}>
-      <Icon name="lock" size={34} color={T.text} />
-      <Text style={s.pinTitle}>{title}</Text>
-      <Text style={[s.sub, { textAlign: 'center' }]}>{subtitle}</Text>
-      <View style={s.dots}>{[0, 1, 2, 3].map((i) => <View key={i} style={[s.dot, i < v.length && { backgroundColor: T.text }]} />)}</View>
+  // The child shell asks in its own palette: warm cream glass over whatever is behind it,
+  // not the parent app's dark sheet. Same pad, same PIN, one system.
+  const kid = tone === 'kid';
+  const ink = kid ? '#3A2A2A' : T.text;
+  const subInk = kid ? '#8A7370' : T.sub;
+  const keyBg = kid ? 'rgba(255,255,255,.92)' : T.fill;
+  const keyEdge = kid ? 'rgba(58,42,42,.10)' : 'transparent';
+  const pad = (
+    <Animated.View style={[s.pinWrap, kid && { padding: 24 }, { transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [0, 360] }) }], opacity: rise.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}>
+      <Icon name="lock" size={34} color={ink} />
+      <Text style={[s.pinTitle, { color: ink }]}>{title}</Text>
+      <Text style={[s.sub, { textAlign: 'center', color: subInk }]}>{subtitle}</Text>
+      <View style={s.dots}>{[0, 1, 2, 3].map((i) => <View key={i} style={[s.dot, { borderColor: ink }, i < v.length && { backgroundColor: ink }]} />)}</View>
       {!!error && <Text style={s.err}>{error}</Text>}
       <View style={s.pad}>
         {keys.map((k, i) => (
-          <Pressable key={i} disabled={!k} onPress={() => press(k)} style={({ pressed }) => [s.key, !k && { opacity: 0 }, k === '<' && { backgroundColor: 'transparent' }, pressed && { opacity: 0.5 }]}>
-            {k === '<' ? <Icon name="del" size={26} color={T.text} /> : <Text style={s.keyText}>{k}</Text>}
+          <Pressable key={i} disabled={!k} onPress={() => press(k)} style={({ pressed }) => [s.key, { backgroundColor: k === '<' ? 'transparent' : keyBg, borderWidth: kid ? 1 : 0, borderColor: keyEdge }, !k && { opacity: 0 }, pressed && { opacity: 0.55, transform: [{ scale: 0.96 }] }]}>
+            {k === '<' ? <Icon name="del" size={26} color={ink} /> : <Text style={[s.keyText, { color: ink }]}>{k}</Text>}
           </Pressable>
         ))}
       </View>
-      {onCancel && <Btn title="Cancel" kind="ghost" small onPress={onCancel} />}
+      {onCancel && (kid
+        ? <Pressable onPress={onCancel} style={({ pressed }) => [{ paddingHorizontal: 22, paddingVertical: 11, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.85)', borderWidth: 1, borderColor: 'rgba(58,42,42,.12)' }, pressed && { opacity: 0.7 }]}><Text style={{ color: ink, fontSize: 15, fontWeight: '600' }}>{tr('Cancel')}</Text></Pressable>
+        : <Btn title={tr('Cancel')} kind="ghost" small onPress={onCancel} />)}
     </Animated.View>
+  );
+  if (!kid) return pad;
+  return (
+    <View style={{ flex: 1 }}>
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,247,240,.38)' }]} />
+      {!WEB && <BlurView intensity={44} tint="light" style={StyleSheet.absoluteFill} />}
+      {WEB ? <View style={[StyleSheet.absoluteFill, { backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)' }]} /> : null}
+      {pad}
+    </View>
   );
 }
 
@@ -291,6 +309,9 @@ function WebApp() {
   const [authUser, setAuthUser] = useState(undefined);
   const unseenN = useUnseenCount(authUser ? authUser.uid : null);
   const [splash, setSplash] = useState(true);
+  const [kidPin, setKidPin] = useState(null);
+  const [kidErr, setKidErr] = useState('');
+  const kidNeedParent = (fn) => { setKidErr(''); setKidPin(() => fn); };
   useEffect(() => { const t = setTimeout(() => setSplash(false), 1700); const u = ChatStore.onAuth((x) => setAuthUser(x || null)); return () => { clearTimeout(t); u && u(); }; }, []);
   useEffect(() => {
     if (!authUser) return undefined;
@@ -315,7 +336,14 @@ function WebApp() {
   if (splash || authUser === undefined) return <Shell theme={theme} hideTools><Splash /></Shell>;
   if (!authUser) return <Shell theme={theme} onToggleTheme={toggleTheme} lang={lang} onToggleLang={toggleLang}><View style={{ flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' }}><AuthScreen /></View></Shell>;
   if (childHome) {
-    const leave = () => needParent(() => { SG.setChildHome(false); SG.stopKiosk(); SG.setImmersive(false); setChildHome(false); setChildTab(null); });
+    const leave = () => kidNeedParent(() => { SG.setChildHome(false); SG.stopKiosk(); SG.setImmersive(false); setChildHome(false); setChildTab(null); });
+    const gate = !!kidPin ? (
+      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 300, elevation: 300 }}>
+        <PinPad tone="kid" title={tr('Parent PIN')} subtitle={tr('Enter the PIN to change settings.')} error={kidErr}
+          onCancel={() => setKidPin(null)}
+          onDone={(p) => { if (SG.checkPin(p)) { const fn = kidPin; setKidPin(null); setKidErr(''); setTimeout(fn, 50); } else setKidErr(tr('Wrong PIN')); }} />
+      </View>
+    ) : null;
     if (childTab) {
       return (
         <View style={s.root}>
@@ -324,14 +352,16 @@ function WebApp() {
             <Pressable onPress={() => setChildTab(null)} style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: T.fill, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={20} color={T.text} /></Pressable>
             <Text style={s.h2}>{childTab === 'chat' ? tr('Chat and groups') : brand()}</Text>
           </View>
-          <View style={{ flex: 1 }}>{childTab === 'chat' && <Chat needParent={needParent} onRoom={() => { }} sec="chats" onHome={() => setChildTab(null)} />}</View>
+          <View style={{ flex: 1 }}>{childTab === 'chat' && <Chat needParent={kidNeedParent} onRoom={() => { }} sec="chats" onHome={() => setChildTab(null)} />}</View>
+          {gate}
         </View>
       );
     }
     return (
       <View style={{ flex: 1 }}>
         <StatusBar hidden />
-        <ChildHome info={info} needParent={needParent} lang={lang} onLang={toggleLang} theme={theme} onTheme={toggleTheme} onOpen={(t) => setChildTab(t)} onExit={leave} />
+        <ChildHome info={info} needParent={kidNeedParent} lang={lang} onLang={toggleLang} theme={theme} onTheme={toggleTheme} onOpen={(t) => setChildTab(t)} onExit={leave} />
+        {gate}
       </View>
     );
   }
