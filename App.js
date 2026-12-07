@@ -5,7 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import * as Clipboard from 'expo-clipboard';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, Ellipse, Path, Rect, G } from 'react-native-svg';
 import { containsProfanity } from './src/filters';
 import { Sticker, STICKERS } from './src/stickers';
 import { Meme } from './src/memes';
@@ -249,7 +249,7 @@ function ChildSync() {
   useEffect(() => (Platform.OS === 'web' || !SG.available ? undefined : Sync.watchChild()), []);
   return null;
 }
-export default function Root() { return <DesignHost>{() => <>{Platform.OS === 'web' ? <MessageNotifier /> : null}<ChildSync /><Toast /><ProfileHost />{Platform.OS === 'web' ? <WebApp /> : <NativeWebApp />}</>}</DesignHost>; }
+export default function Root() return <DesignHost>{() => <>{Platform.OS === 'web' ? <MessageNotifier /> : null}<ChildSync /><Toast /><ProfileHost />{Platform.OS === 'web' ? <WebApp /> : <NativeWebApp />}</>}</DesignHost>; }
 
 function WebApp() {
   const [tab, setTab] = useState('home');
@@ -892,12 +892,135 @@ function KidBtn({ title, onPress, kind }) {
 const KIDC = ['#5E5CE6', '#FF6B5B', '#30B27A', '#BF5AF2', '#FF9F0A', '#32ADE6', '#FF375F', '#27D3B5'];
 const SKIP_PKGS = ['com.android.settings', 'com.android.systemui', 'com.android.vending', 'com.google.android.gms', 'com.google.android.gsf', 'com.android.packageinstaller', 'com.google.android.packageinstaller'];
 
+// ---------- Drawn child icons ----------
+// Every app the shell renders gets a little character instead of a letter: a teddy, a bear
+// phone, a monster for games, a bag for the store. Pure vector, so it stays sharp at any size.
+const KIDKIND = [
+  [/whatsapp|chat|message|messenger|telegram|signal|sms/i, 'teddy'],
+  [/phone|dialer|call|contacts/i, 'phone'],
+  [/game|clash|minecraft|roblox|pubg|among|toca|subway|brawl|candy|puzzle|sonic|mario/i, 'monster'],
+  [/store|shop|market|amazon|noon/i, 'bag'],
+  [/settings|gear|tool/i, 'gear'],
+  [/youtube|video|netflix|tv|player|shahid/i, 'play'],
+  [/music|spotify|sound|audio|podcast|anghami/i, 'note'],
+  [/camera|photo|gallery|snap|insta/i, 'camera'],
+  [/chrome|browser|internet|firefox|safari|opera/i, 'globe'],
+  [/book|duolingo|learn|school|khan|read|story/i, 'owl'],
+];
+const kidKind = (label, pkg) => {
+  const t = String(label || '') + ' ' + String(pkg || '');
+  for (let i = 0; i < KIDKIND.length; i++) if (KIDKIND[i][0].test(t)) return KIDKIND[i][1];
+  return 'teddy';
+};
+const KF = '#FFF6EE';   // cream body
+const KD = '#3A2A2A';   // face ink
+const KM = '#FFE3D2';   // muzzle / belly
+const KY = '#F5B301';   // amber accent
+const KE = (cx, cy, r) => <Circle cx={cx} cy={cy} r={r} fill={KD} />;
+const SMILE = (d) => <Path d={d} stroke={KD} strokeWidth={2} strokeLinecap="round" fill="none" />;
+const CHEEK = (cx, cy) => <Circle cx={cx} cy={cy} r={2.6} fill="#FF9C8A" opacity={0.45} />;
+
+function KidFace({ kind, size = 54 }) {
+  const k = kind || 'teddy';
+  const v = 48;
+  let body = null;
+  if (k === 'teddy') {
+    body = (<G>
+      <Circle cx={12} cy={13} r={6.5} fill={KF} /><Circle cx={36} cy={13} r={6.5} fill={KF} />
+      <Circle cx={12} cy={13} r={3.2} fill={KY} opacity={0.55} /><Circle cx={36} cy={13} r={3.2} fill={KY} opacity={0.55} />
+      <Circle cx={24} cy={26} r={15} fill={KF} />
+      <Circle cx={24} cy={31} r={7.5} fill={KM} />
+      {KE(18.5, 23, 2.1)}{KE(29.5, 23, 2.1)}
+      <Ellipse cx={24} cy={28.5} rx={2.6} ry={2} fill={KD} />
+      {SMILE('M20 32.5 q4 3.4 8 0')}
+      {CHEEK(14, 28)}{CHEEK(34, 28)}
+    </G>);
+  } else if (k === 'phone') {
+    body = (<G>
+      <Rect x={13} y={8} width={22} height={32} rx={7} fill={KF} />
+      <Rect x={16.5} y={12} width={15} height={17} rx={3.5} fill={KM} />
+      {KE(21, 19, 2)}{KE(27, 19, 2)}
+      {SMILE('M21 24 q3 2.6 6 0')}
+      <Rect x={20} y={33} width={8} height={3} rx={1.5} fill={KD} opacity={0.55} />
+      <Path d="M35 12 q4 2 3 7" stroke={KF} strokeWidth={3} strokeLinecap="round" fill="none" />
+    </G>);
+  } else if (k === 'monster') {
+    body = (<G>
+      <Path d="M14 16 L18 22 L10 22 Z" fill={KF} /><Path d="M34 16 L38 22 L30 22 Z" fill={KF} />
+      <Circle cx={24} cy={27} r={13.5} fill={KF} />
+      <Circle cx={24} cy={25} r={5.4} fill={KM} />
+      {KE(24, 25, 2.4)}
+      {SMILE('M17 32 q7 5 14 0')}
+      <Path d="M22 34.6 l1.6 2.6 1.6 -2.6 z" fill={KF} />
+      {CHEEK(13, 30)}{CHEEK(35, 30)}
+    </G>);
+  } else if (k === 'bag') {
+    body = (<G>
+      <Path d="M19 17 v-2.5 a5 5 0 0 1 10 0 V17" stroke={KF} strokeWidth={3} fill="none" strokeLinecap="round" />
+      <Rect x={12} y={17} width={24} height={22} rx={6} fill={KF} />
+      {KE(19.5, 25, 2)}{KE(28.5, 25, 2)}
+      {SMILE('M19.5 30 q4.5 3.6 9 0')}
+      {CHEEK(15, 29)}{CHEEK(33, 29)}
+    </G>);
+  } else if (k === 'gear') {
+    body = (<G>
+      {[[24, 6], [24, 42], [6, 24], [42, 24], [11, 11], [37, 37], [11, 37], [37, 11]].map((c, i) => <Circle key={i} cx={c[0]} cy={c[1]} r={4.6} fill={KF} />)}
+      <Circle cx={24} cy={24} r={13} fill={KF} />
+      {KE(20, 22, 2)}{KE(28, 22, 2)}
+      {SMILE('M20 28 q4 3 8 0')}
+    </G>);
+  } else if (k === 'play') {
+    body = (<G>
+      <Circle cx={24} cy={24} r={14} fill={KF} />
+      <Path d="M21 17.5 L31 24 L21 30.5 Z" fill={KY} />
+      {CHEEK(16, 28)}{CHEEK(32, 28)}
+    </G>);
+  } else if (k === 'note') {
+    body = (<G>
+      <Rect x={22} y={12} width={4.5} height={20} rx={2} fill={KF} />
+      <Path d="M26.5 13 q9 2 8.5 10" stroke={KF} strokeWidth={4.5} strokeLinecap="round" fill="none" />
+      <Circle cx={18} cy={32} r={6.5} fill={KF} />
+      {KE(16.5, 31, 1.9)}
+      {SMILE('M15 34.5 q3 2.4 6 0')}
+    </G>);
+  } else if (k === 'camera') {
+    body = (<G>
+      <Rect x={18} y={10} width={12} height={7} rx={3} fill={KF} />
+      <Rect x={9} y={15} width={30} height={23} rx={7} fill={KF} />
+      <Circle cx={24} cy={26.5} r={7} fill={KM} />
+      <Circle cx={24} cy={26.5} r={3.2} fill={KD} />
+      <Circle cx={24} cy={24.6} r={1} fill="#fff" opacity={0.9} />
+      {CHEEK(14, 32)}{CHEEK(34, 32)}
+    </G>);
+  } else if (k === 'globe') {
+    body = (<G>
+      <Circle cx={24} cy={24} r={14} fill={KF} />
+      <Path d="M10.5 24 h27" stroke={KD} strokeWidth={1.6} opacity={0.28} />
+      <Path d="M24 10 q9 14 0 28 q-9 -14 0 -28" stroke={KD} strokeWidth={1.6} opacity={0.28} fill="none" />
+      {KE(19.5, 20, 2)}{KE(28.5, 20, 2)}
+      {SMILE('M19.5 26 q4.5 3.4 9 0')}
+    </G>);
+  } else if (k === 'owl') {
+    body = (<G>
+      <Path d="M15 12 l2 6 -6 -1 z" fill={KF} /><Path d="M33 12 l-2 6 6 -1 z" fill={KF} />
+      <Circle cx={24} cy={26} r={13.5} fill={KF} />
+      <Circle cx={18.5} cy={23} r={5.6} fill={KM} /><Circle cx={29.5} cy={23} r={5.6} fill={KM} />
+      {KE(18.5, 23, 2.3)}{KE(29.5, 23, 2.3)}
+      <Path d="M24 27 l2.6 3.4 -5.2 0 z" fill={KY} />
+      {CHEEK(13, 31)}{CHEEK(35, 31)}
+    </G>);
+  }
+  return (
+    <Svg width={Math.round(size * 0.66)} height={Math.round(size * 0.66)} viewBox={`0 0 ${v} ${v}`}>{body}</Svg>
+  );
+}
+
 function KidTile({ app, color, onPress, size = 54 }) {
   const K = KID_T || KIDPAL.light;
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [{ alignItems: 'center', paddingVertical: 8 }, pressed && { opacity: 0.65 }]}>
-      <View style={{ width: size, height: size, borderRadius: Math.round(size / 3.2), backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
-        <RNText style={{ color: '#fff', fontSize: Math.round(size * 0.42), fontWeight: '800' }}>{String(app.label || '?').trim().charAt(0)}</RNText>
+      <View style={{ width: size, height: size, borderRadius: Math.round(size / 3.1), backgroundColor: color, alignItems: 'center', justifyContent: 'center', shadowColor: '#7A4A32', shadowOpacity: 0.18, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 3 }}>
+        <KidFace kind={kidKind(app.label, app.pkg)} size={size} />
       </View>
       <RNText numberOfLines={1} style={{ color: K.text, fontSize: 11.5, marginTop: 6, maxWidth: size + 22, textAlign: 'center' }}>{app.label}</RNText>
     </Pressable>
