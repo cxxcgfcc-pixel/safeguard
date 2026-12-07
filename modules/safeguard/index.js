@@ -62,3 +62,17 @@ export const callNumber = safe('callNumber', false);
 export const grantCallPerms = safe('grantCallPerms', 0);
 export const startCallGuard = safe('startCallGuard', undefined);
 export const stopCallGuard = safe('stopCallGuard', undefined);
+
+export const shellInfo = safe('shellInfo', '{}');
+export const setVolume = safe('setVolume', false);
+export const setTorch = safe('setTorch', false);
+export const lockScreen = safe('lockScreen', false);
+export const setBrightness = safe('setBrightness', false);
+export const askWriteSettings = safe('askWriteSettings', false);
+export const openPanel = safe('openPanel', false);
+export const getWallpaper = safe('getWallpaper', 'stars');
+export const setWallpaper = safe('setWallpaper', false);
+export const wallAllowed = safe('wallAllowed', true);
+export const setWallAllowed = safe('setWallAllowed', false);
+export const getHiddenTiles = safe('getHiddenTiles', '');
+export const setHiddenTiles = safe('setHiddenTiles', false);

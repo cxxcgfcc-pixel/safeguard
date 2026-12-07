@@ -341,6 +341,9 @@ object DeviceOwner {
       o.put("accountsLocked", Store.accountsLocked(ctx))
       o.put("notifAccess", (android.provider.Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners") ?: "").contains(ctx.packageName))
       o.put("callGuard", Store.callGuard(ctx))
+      o.put("wallAllowed", Store.wallAllowed(ctx))
+      o.put("hiddenTiles", org.json.JSONArray(Store.hiddenTiles(ctx).toList()))
+      o.put("wallpaper", Store.wallpaper(ctx))
       o.put("pkg", ctx.packageName)
       o.put("adminComponent", ctx.packageName + "/" + SafeGuardAdmin::class.java.name)
     } catch (e: Throwable) { }

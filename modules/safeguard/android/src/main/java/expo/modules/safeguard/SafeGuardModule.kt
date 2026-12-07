@@ -115,5 +115,21 @@ class SafeGuardModule : Module() {
     Function("grantCallPerms") { Calls.grantPerms(ctx) }
     Function("startCallGuard") { Calls.startGuard(ctx) }
     Function("stopCallGuard") { Calls.stopGuard() }
+    Function("shellInfo") { Shell.info(ctx) }
+    Function("setVolume") { v: Int -> Shell.volume(ctx, v) }
+    Function("setTorch") { on: Boolean -> Shell.torch(ctx, on) }
+    Function("lockScreen") { Shell.lockNow(ctx) }
+    Function("setBrightness") { v: Int ->
+      Shell.brightnessWindow(this@SafeGuardModule, v)
+      Shell.brightnessSystem(ctx, v)
+    }
+    Function("askWriteSettings") { Shell.askWriteSettings(ctx) }
+    Function("openPanel") { kind: String -> Shell.openPanel(ctx, kind) }
+    Function("getWallpaper") { Store.wallpaper(ctx) }
+    Function("setWallpaper") { w: String -> Store.setWallpaper(ctx, w) }
+    Function("wallAllowed") { Store.wallAllowed(ctx) }
+    Function("setWallAllowed") { on: Boolean -> Store.setWallAllowed(ctx, on) }
+    Function("getHiddenTiles") { Store.hiddenTiles(ctx).joinToString(",") }
+    Function("setHiddenTiles") { s: String -> Store.setHiddenTiles(ctx, s.split(",").filter { it.isNotBlank() }) }
   }
 }

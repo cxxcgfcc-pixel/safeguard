@@ -13,3 +13,17 @@ export const releaseDeviceOwner = () => false, allowAdminRemoval = () => false;
 export const setApprovedApps = () => false, installWindow = () => false, closeInstallWindow = () => 0, sweepStore = n, lockAccounts = () => false;
 export const statusInfo = () => '{}', getNotifications = () => '[]', setNotifMuted = n, notifAccess = () => false, openNotifAccess = n;
 export const callsInfo = () => '{}', setContacts = () => false, callNumber = () => false, grantCallPerms = () => 0, startCallGuard = n, stopCallGuard = n;
+
+export const shellInfo = () => '{}';
+export const setVolume = () => false;
+export const setTorch = () => false;
+export const lockScreen = () => false;
+export const setBrightness = () => false;
+export const askWriteSettings = () => false;
+export const openPanel = () => false;
+export const getWallpaper = () => 'stars';
+export const setWallpaper = () => false;
+export const wallAllowed = () => true;
+export const setWallAllowed = () => false;
+export const getHiddenTiles = () => '';
+export const setHiddenTiles = () => false;

@@ -1016,7 +1016,9 @@ function CcTile({ icon, on, onPress, dim, size = 54 }) {
     </Pressable>
   );
 }
-function ControlCentre({ onClose, sys, brightness, setBrightness, volume, setVolume, torch, setTorch, onPanel, onLock }) {
+function ControlCentre({ onClose, sys, brightness, setBrightness, volume, setVolume, torch, setTorch, onPanel, onLock, shell, hidden, tip }) {
+  const hid = hidden || [];
+  const show = (k) => hid.indexOf(k) === -1;
   const ink = '#FFF6EE';
   const glass = 'rgba(58,42,42,.34)';
   return (
@@ -1091,17 +1093,18 @@ function ControlCentre({ onClose, sys, brightness, setBrightness, volume, setVol
           ))}
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 14, justifyContent: 'space-between' }}>
-          <CcTile icon="torch" on={torch} onPress={() => setTorch(!torch)} size={62} />
-          <CcTile icon="timer" dim onPress={() => onPanel('clock')} size={62} />
-          <CcTile icon="calc" dim onPress={() => onPanel('calc')} size={62} />
-          <CcTile icon="cam" dim onPress={() => onPanel('camera')} size={62} />
-          <CcTile icon="scan" dim onPress={() => onPanel('scan')} size={62} />
-          <CcTile icon="mirror" dim onPress={() => onPanel('cast')} size={62} />
-          <CcTile icon="battery" dim onPress={() => onPanel('battery')} size={62} />
-          <CcTile icon="record" dim onPress={() => onPanel('record')} size={62} />
-          <CcTile icon="scan" dim onPress={() => onPanel('qr')} size={62} />
-          <CcTile icon="lock" on onPress={onLock} size={62} />
+          {show('torch') && <CcTile icon="torch" on={torch} dim={!!shell && shell.torch === false} onPress={() => setTorch(!torch)} size={62} />}
+          {show('timer') && <CcTile icon="timer" dim onPress={() => onPanel('clock')} size={62} />}
+          {show('calc') && <CcTile icon="calc" dim onPress={() => onPanel('calc')} size={62} />}
+          {show('camera') && <CcTile icon="cam" dim onPress={() => onPanel('camera')} size={62} />}
+          {show('scan') && <CcTile icon="scan" dim onPress={() => onPanel('scan')} size={62} />}
+          {show('mirror') && <CcTile icon="mirror" dim onPress={() => onPanel('cast')} size={62} />}
+          {show('battery') && <CcTile icon="battery" dim onPress={() => onPanel('battery')} size={62} />}
+          {show('record') && <CcTile icon="record" dim onPress={() => onPanel('record')} size={62} />}
+          {show('qr') && <CcTile icon="scan" dim onPress={() => onPanel('qr')} size={62} />}
+          {show('lock') && <CcTile icon="lock" on onPress={onLock} size={62} />}
         </View>
+        {!!tip && <RNText style={{ color: '#FFD9C9', fontSize: 12.5, marginTop: 12, textAlign: 'center' }}>{tip}</RNText>}
         <RNText style={{ color: 'rgba(255,246,238,.75)', fontSize: 11.5, marginTop: 14, textAlign: 'center' }}>
           {tr('Wi-Fi, Bluetooth and Airplane open the Android panel. Brightness, volume, flashlight and lock work here.')}
         </RNText>
@@ -1235,6 +1238,10 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
   const [bright, setBright] = useState(0.65);
   const [vol, setVol] = useState(0.5);
   const [torch, setTorch] = useState(false);
+  const [shell, setShell] = useState({});
+  const [hid, setHid] = useState([]);
+  const [tip, setTip] = useState('');
+  const [wall, setWall] = useState('stars');
   const [recent, setRecent] = useState([]);
   const [calls, setCalls] = useState({});
   const [now, setNow] = useState(Date.now());
@@ -1254,6 +1261,9 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
     const read = () => {
       try { setSt(JSON.parse(SG.deviceOwnerInfo() || '{}')); } catch (e) { }
       try { setSys(JSON.parse(SG.statusInfo() || '{}')); } catch (e) { }
+      try { setShell(JSON.parse(SG.shellInfo() || '{}')); } catch (e) { }
+      try { setWall(SG.getWallpaper() || 'stars'); } catch (e) { }
+      try { setHid(String(SG.getHiddenTiles() || '').split(',').filter(Boolean)); } catch (e) { }
       try { setNotes(JSON.parse(SG.getNotifications() || '[]')); } catch (e) { }
       try { setCalls(JSON.parse(SG.callsInfo() || '{}')); } catch (e) { }
       setNow(Date.now());
@@ -1319,6 +1329,7 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
 
   return (
     <View style={{ flex: 1, backgroundColor: K.bg }}>
+      {screen === 'home' ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}><KidWall kind={wall} dark={theme === 'dark'} /></View> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: SAFE_TOP + 6, paddingHorizontal: 16, paddingBottom: 4 }}>
         <RNText style={{ color: K.text, fontSize: 12.5, fontWeight: '700' }}>{hhmm2}</RNText>
         <View style={{ flex: 1 }} />
@@ -1407,6 +1418,16 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
             <View style={[KIDST.rowBetween, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Screen time left today')}</Text><Text style={KIDST.p}>{fmtMin(left)}</Text></View>
             <View style={[KIDST.rowBetween, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Daily limit')}</Text><Text style={KIDST.p}>{fmtMin(info.allowed || 0)}</Text></View>
             <View style={[KIDST.rowBetween, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Notifications')}</Text><Text style={KIDST.p}>{st.notifAccess ? '● ' + tr('On') : '○ ' + tr('Off')}</Text></View>
+            {SG.wallAllowed() ? (<>
+              <Text style={[KIDST.p, { marginTop: 16, fontWeight: '700' }]}>{tr('Wallpaper')}</Text>
+              <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
+                {KIDWALLS.map((w) => (
+                  <Pressable key={w} onPress={() => { setWall(w); try { SG.setWallpaper(w); } catch (e) { } }} style={({ pressed }) => [{ width: 54, height: 54, borderRadius: 18, overflow: 'hidden', borderWidth: wall === w ? 3 : 1, borderColor: wall === w ? K.accent : K.border }, pressed && { opacity: 0.8 }]}>
+                    <KidWall kind={w} dark={theme === 'dark'} />
+                  </Pressable>
+                ))}
+              </View>
+            </>) : null}
             <Text style={[KIDST.sub, { marginTop: 12 }]}>{tr('To change any of this, ask your parent for the PIN.')}</Text>
           </ScrollView>
         </>)}
@@ -1482,12 +1503,14 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
       {cc && (
         <ControlCentre
           sys={sys}
-          brightness={bright} setBrightness={setBright}
-          volume={vol} setVolume={setVol}
-          torch={torch} setTorch={setTorch}
-          onPanel={() => { }}
-          onLock={() => { try { SG.lockScreen(); } catch (e) { } setCc(false); }}
-          onClose={() => setCc(false)}
+          shell={shell} hidden={hid}
+          brightness={bright} setBrightness={(v) => { setBright(v); try { SG.setBrightness(Math.round(v * 100)); } catch (e) { } }}
+          volume={vol} setVolume={(v) => { setVol(v); if (!SG.setVolume(Math.round(v * 100))) setTip(tr('Volume did not change on this device.')); }}
+          torch={torch} setTorch={(v) => { if (SG.setTorch(v)) setTorch(v); else setTip(tr('This device has no flashlight.')); }}
+          onPanel={(k) => { if (!SG.openPanel(k)) setTip(tr('This device has no panel for that.')); }}
+          onLock={() => { if (SG.lockScreen()) setCc(false); else setTip(tr('Screen lock needs SafeGuard as device owner.')); }}
+          tip={tip}
+          onClose={() => { setCc(false); setTip(''); }}
         />
       )}
       {shade && (
@@ -1702,6 +1725,26 @@ function KidExtraCard({ needParent }) {
         <Btn small title={calls.guard ? tr('Stop call guard') : tr('Start call guard')} onPress={() => needParent(() => { if (calls.guard) SG.stopCallGuard(); else SG.startCallGuard(); read(); })} />
       </View>
       <Text style={s.sub}>{tr('Blocking an incoming call from a number that is not on the list is best-effort: Android lets the phone ring first, and some phones do not allow it at all.')}</Text>
+
+      <View style={{ height: 14 }} />
+      <Text style={[s.p, { fontWeight: '700' }]}>{tr('Child home')}</Text>
+      <View style={s.rowBetween}><Text style={s.p}>{tr('Child can change the wallpaper')}</Text><Switch value={!!own.wallAllowed} onValueChange={(v) => needParent(() => { SG.setWallAllowed(v); read(); })} /></View>
+      <Text style={s.sub}>{tr('Tiles the child can use in the control centre')}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
+        {[['torch', 'Flashlight'], ['lock', 'Lock'], ['timer', 'Timer'], ['calc', 'Calculator'], ['camera', 'Camera'], ['scan', 'Scan'], ['mirror', 'Mirror'], ['battery', 'Low power'], ['record', 'Record'], ['qr', 'QR']].map(([k, label]) => {
+          const on = (own.hiddenTiles || []).indexOf(k) === -1;
+          return (
+            <Pressable key={k} onPress={() => needParent(() => {
+              const cur = own.hiddenTiles || [];
+              const next = on ? cur.concat([k]) : cur.filter((x) => x !== k);
+              SG.setHiddenTiles(next.join(','));
+              read();
+            })} style={({ pressed }) => [{ paddingHorizontal: 12, minHeight: 38, borderRadius: 14, justifyContent: 'center', backgroundColor: on ? T.accent : T.fill, opacity: pressed ? 0.7 : 1 }]}>
+              <Text style={{ color: on ? '#fff' : T.sub, fontSize: 13, fontWeight: '600' }}>{tr(label)}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
 
       <View style={{ height: 14 }} />
       <Text style={[s.p, { fontWeight: '700' }]}>{tr('Notification shade')}</Text>

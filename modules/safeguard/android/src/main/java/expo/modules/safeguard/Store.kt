@@ -129,6 +129,15 @@ object Store {
       p(ctx).edit().putString("declined", keep.toString()).apply()
     } catch (e: Throwable) { }
   }
+
+  // ---- child shell: wallpaper and the tiles the parent allows ----
+  fun wallpaper(ctx: Context): String = p(ctx).getString("wall", "stars") ?: "stars"
+  fun setWallpaper(ctx: Context, v: String) = p(ctx).edit().putString("wall", v).apply()
+  fun wallAllowed(ctx: Context): Boolean = p(ctx).getBoolean("wallAllowed", true)
+  fun setWallAllowed(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("wallAllowed", v).apply()
+  fun hiddenTiles(ctx: Context): Set<String> = p(ctx).getStringSet("hiddenTiles", emptySet()) ?: emptySet()
+  fun setHiddenTiles(ctx: Context, v: List<String>) = p(ctx).edit().putStringSet("hiddenTiles", v.toSet()).apply()
+
   fun callGuard(ctx: Context): Boolean = p(ctx).getBoolean("callGuard", false)
   fun setCallGuard(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("callGuard", v).apply()
 }
