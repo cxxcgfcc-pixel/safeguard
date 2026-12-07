@@ -177,5 +177,12 @@ http.createServer(async (req, res) => {
   if (!f.startsWith(root)) { res.statusCode = 403; return res.end(); }
   if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(root, 'index.html');
   res.setHeader('Content-Type', types[path.extname(f)] || 'application/octet-stream');
+  // The bundle name carries a content hash, so it never changes for a given URL: cache it for a
+  // year and never revalidate. index.html and the service worker must revalidate so a deploy is
+  // picked up on the next open. Everything else gets a day.
+  const rel = path.relative(root, f).split(path.sep).join('/');
+  if (rel.indexOf('_expo/') === 0) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  else if (rel === 'index.html' || rel === 'sw.js') res.setHeader('Cache-Control', 'no-cache');
+  else res.setHeader('Cache-Control', 'public, max-age=86400');
   fs.createReadStream(f).on('error', () => { res.statusCode = 500; res.end('Run npm run build:web first'); }).pipe(res);
 }).listen(process.env.PORT || 8080, () => console.log('web on http://localhost:' + (process.env.PORT || 8080)));
