@@ -1698,6 +1698,7 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
                         <View style={{ flex: 1 }}>
                           <Text style={{ color: K.text, fontSize: 15.5, fontWeight: '600' }} numberOfLines={1}>{catName(c, a, lang)}</Text>
                           <Text style={{ color: K.sub, fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>{a.pkg}</Text>
+                          {(st.blocked || []).indexOf(a.pkg) > -1 ? <Text style={{ color: K.accent, fontSize: 11, marginTop: 3, fontWeight: '700' }} numberOfLines={2}>{L('Blocked by your parent', 'مقفول من ولي أمرك')}</Text> : null}
                         </View>
                         <KidBtn title={L('Install', 'تثبيت')} onPress={() => needParent(() => SG.installWindow(a.pkg, 5))} />
                       </View>
@@ -1978,7 +1979,7 @@ function DeviceOwnerCard({ needParent }) {
         <View style={s.rowBetween}><Text style={s.p}>{tr('Locked home for the child')}</Text><Text style={s.p}>{st.childHome ? '● ' + tr('On') : '○ ' + tr('Off')}</Text></View>
         <View style={s.rowBetween}><Text style={s.p}>{tr('Kiosk lock')}</Text><Text style={s.p}>{st.lockTask ? '● ' + tr('Locked') : '○ ' + tr('Open')}</Text></View>
         <View style={[s.row, { marginTop: 10 }]}>
-          <Btn small title={st.childHome ? tr('Turn child home off') : tr('Turn child home on')} onPress={() => needParent(() => { SG.setChildHome(!st.childHome); read(); })} />
+          <Btn small title={st.childHome ? tr('Turn child home off') : tr('Turn child home on')} onPress={() => needParent(() => { const was = st.childHome; SG.setChildHome(!was); if (!was) seedBlockedDefaults(); read(); })} />
         </View>
         <View style={[s.row, { marginTop: 8 }]}>
           <Btn small kind="ghost" title={tr('Start kiosk')} onPress={() => needParent(() => { SG.startKiosk(sel); read(); })} />
@@ -2000,6 +2001,22 @@ function DeviceOwnerCard({ needParent }) {
     </Glass>
   );
 }
+
+
+// The one default Ahmed asked for: TikTok is blocked until a parent allows it.
+// Written into the real block list (which hides the app through device owner), once.
+const TIKTOK_PKG = 'com.zhiliaoapp.musically';
+const seedBlockedDefaults = async () => {
+  try {
+    const done = await AsyncStorage.getItem('sg_block_seed_v1');
+    if (done) return;
+    let cur = [];
+    try { cur = JSON.parse(SG.getBlockedApps() || '[]'); } catch (e) { cur = []; }
+    if (!Array.isArray(cur)) cur = [];
+    if (cur.indexOf(TIKTOK_PKG) === -1) SG.setBlockedApps(cur.concat([TIKTOK_PKG]));
+    await AsyncStorage.setItem('sg_block_seed_v1', '1');
+  } catch (e) { }
+};
 
 // ---------- Store, calls, notifications (parent side, Protect tab) ----------
 function KidExtraCard({ needParent }) {
