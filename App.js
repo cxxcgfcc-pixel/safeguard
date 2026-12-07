@@ -204,7 +204,8 @@ function PinPad({ title, subtitle, onDone, onCancel, error }) {
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '<'];
   const rise = useRef(new Animated.Value(1)).current;
   useEffect(() => {
-    Animated.spring(rise, { toValue: 0, useNativeDriver: !WEB, speed: 14, bounciness: 6 }).start();
+    if (WEB) Animated.timing(rise, { toValue: 0, duration: 280, useNativeDriver: false }).start();
+    else Animated.spring(rise, { toValue: 0, useNativeDriver: true, speed: 14, bounciness: 6 }).start();
   }, []);
   return (
     <Animated.View style={[s.pinWrap, { transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [0, 360] }) }], opacity: rise.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}>
