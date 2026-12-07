@@ -999,6 +999,8 @@ const CCI = {
   vol: 'M4 9.5h3.5L12 5.5v13L7.5 14.5H4zM15.5 9a4.4 4.4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11',
   cell: 'M4 17v-3M9 17v-6M14 17v-9M19 17V6',
   lock: 'M6.5 10.5h11v10h-11zM8.8 10.5V7.6a3.2 3.2 0 0 1 6.4 0v2.9',
+  battery: 'M3 8.5h14a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2M21.5 11v2M5 10.5h8v3H5z',
+  record: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7',
 };
 function CcIcon({ name, size = 22, color }) {
   return (
@@ -1018,7 +1020,7 @@ function ControlCentre({ onClose, sys, brightness, setBrightness, volume, setVol
   const ink = '#FFF6EE';
   const glass = 'rgba(58,42,42,.34)';
   return (
-    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(20,12,8,.82)' }}>
+    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(20,12,8,.92)', zIndex: 60, elevation: 60 }}>
       <BlurView intensity={38} tint="dark" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       <Pressable onPress={onClose} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 24 }}>
@@ -1080,9 +1082,9 @@ function ControlCentre({ onClose, sys, brightness, setBrightness, volume, setVol
             </Pressable>
           </View>
           {[['sun', brightness, setBrightness, 'Brightness'], ['vol', volume, setVolume, 'Volume']].map(([ic, val, set, lbl]) => (
-            <View key={lbl} style={{ width: 62, height: 140, borderRadius: 26, overflow: 'hidden', backgroundColor: glass, borderWidth: 1, borderColor: 'rgba(255,246,238,.16)' }}>
-              <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: Math.max(12, Math.round(140 * val)), backgroundColor: '#FF7A59' }} />
-              <Pressable onPress={() => set(Math.min(1, Math.round((val + 0.25) * 100) / 100))} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 12 }}>
+            <View key={lbl} style={{ width: 62, height: 122, borderRadius: 31, overflow: 'hidden', backgroundColor: glass, borderWidth: 1, borderColor: 'rgba(255,246,238,.16)' }}>
+              <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: Math.max(34, Math.round(122 * val)), backgroundColor: '#FF7A59' }} />
+              <Pressable onPress={() => set(Math.min(1, Math.round((val + 0.25) * 100) / 100))} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 10 }}>
                 <CcIcon name={ic} size={22} color="#fff" />
               </Pressable>
             </View>
@@ -1095,8 +1097,10 @@ function ControlCentre({ onClose, sys, brightness, setBrightness, volume, setVol
           <CcTile icon="cam" dim onPress={() => onPanel('camera')} size={62} />
           <CcTile icon="scan" dim onPress={() => onPanel('scan')} size={62} />
           <CcTile icon="mirror" dim onPress={() => onPanel('cast')} size={62} />
+          <CcTile icon="battery" dim onPress={() => onPanel('battery')} size={62} />
+          <CcTile icon="record" dim onPress={() => onPanel('record')} size={62} />
+          <CcTile icon="scan" dim onPress={() => onPanel('qr')} size={62} />
           <CcTile icon="lock" on onPress={onLock} size={62} />
-          <CcTile icon="moon" dim onPress={() => onPanel('focus')} size={62} />
         </View>
         <RNText style={{ color: 'rgba(255,246,238,.75)', fontSize: 11.5, marginTop: 14, textAlign: 'center' }}>
           {tr('Wi-Fi, Bluetooth and Airplane open the Android panel. Brightness, volume, flashlight and lock work here.')}
