@@ -944,6 +944,35 @@ function KidBtn({ title, onPress, kind }) {
 // Status strip, home with a dock, app drawer, store, settings, its own shade and its own
 // back / home / recents bar. Nothing here can reach Android settings.
 const KIDC = ['#5E5CE6', '#FF6B5B', '#30B27A', '#BF5AF2', '#FF9F0A', '#32ADE6', '#FF375F', '#27D3B5'];
+// The app catalogue: the apps a child asks for, with their Arabic names, a drawn icon
+// and a group, so the store and the drawer look like one system instead of a package list.
+const CATALOG = [
+  { pkg: 'com.zhiliaoapp.musically', en: 'TikTok', ar: 'تيك توك', cat: 'social', kind: 'play', note: 'locked' },
+  { pkg: 'com.google.android.youtube', en: 'YouTube', ar: 'يوتيوب', cat: 'video', kind: 'play' },
+  { pkg: 'com.google.android.apps.youtube.kids', en: 'YouTube Kids', ar: 'يوتيوب كيدز', cat: 'video', kind: 'play' },
+  { pkg: 'com.instagram.android', en: 'Instagram', ar: 'إنستجرام', cat: 'social', kind: 'camera' },
+  { pkg: 'com.snapchat.android', en: 'Snapchat', ar: 'سناب شات', cat: 'social', kind: 'camera' },
+  { pkg: 'com.facebook.katana', en: 'Facebook', ar: 'فيسبوك', cat: 'social', kind: 'groups' },
+  { pkg: 'org.telegram.messenger', en: 'Telegram', ar: 'تليجرام', cat: 'chat', kind: 'chats' },
+  { pkg: 'com.whatsapp', en: 'WhatsApp', ar: 'واتساب', cat: 'chat', kind: 'chats' },
+  { pkg: 'com.discord', en: 'Discord', ar: 'ديسكورد', cat: 'chat', kind: 'chats' },
+  { pkg: 'com.roblox.client', en: 'Roblox', ar: 'روبلوكس', cat: 'games', kind: 'teddy' },
+  { pkg: 'com.mojang.minecraftpe', en: 'Minecraft', ar: 'ماين كرافت', cat: 'games', kind: 'teddy' },
+  { pkg: 'com.tencent.ig', en: 'PUBG', ar: 'ببجي', cat: 'games', kind: 'play' },
+  { pkg: 'com.dts.freefireth', en: 'Free Fire', ar: 'فري فاير', cat: 'games', kind: 'play' },
+  { pkg: 'com.miHoYo.GenshinImpact', en: 'Genshin', ar: 'جينشين', cat: 'games', kind: 'stars' },
+  { pkg: 'com.netflix.mediaclient', en: 'Netflix', ar: 'نتفليكس', cat: 'video', kind: 'play' },
+  { pkg: 'com.spotify.music', en: 'Spotify', ar: 'سبوتيفاي', cat: 'music', kind: 'note' },
+  { pkg: 'com.android.chrome', en: 'Chrome', ar: 'كروم', cat: 'learn', kind: 'globe' },
+  { pkg: 'org.khanacademy.android', en: 'Khan Academy', ar: 'خان أكاديمي', cat: 'learn', kind: 'owl' },
+  { pkg: 'com.duolingo', en: 'Duolingo', ar: 'دولينجو', cat: 'learn', kind: 'owl' },
+  { pkg: 'com.prodigygame.prodigy', en: 'Prodigy', ar: 'بروديجي', cat: 'learn', kind: 'owl' },
+];
+const CAT_ORDER = ['learn', 'games', 'video', 'music', 'chat', 'social'];
+const CAT_LABEL = { learn: ['Learning', 'تعليم'], games: ['Games', 'ألعاب'], video: ['Video', 'فيديو'], music: ['Music', 'موسيقى'], chat: ['Chat', 'شات'], social: ['Social', 'تواصل'] };
+const catFor = (pkg) => CATALOG.find((c) => c.pkg === pkg) || null;
+const catName = (c, a, lang) => (c ? (lang === 'ar' ? c.ar : c.en) : (a && a.label) || (a && a.pkg) || '');
+const catKind = (c, a) => (c && c.kind) || kidKind(a && a.label, a && a.pkg);
 const SKIP_PKGS = ['com.android.settings', 'com.android.systemui', 'com.android.vending', 'com.google.android.gms', 'com.google.android.gsf', 'com.android.packageinstaller', 'com.google.android.packageinstaller'];
 
 // ---------- Drawn child icons ----------
@@ -1277,15 +1306,15 @@ function KidFace({ kind, size = 54 }) {
   );
 }
 
-function KidTile({ app, color, onPress, size = 54 }) {
+function KidTile({ app, color, onPress, size = 54, name, kind }) {
   const K = KID_T || KIDPAL.light;
   const [tlSc, tlIn, tlOut] = useTap(0.96);
   return (
     <APress onPress={onPress} onPressIn={tlIn} onPressOut={tlOut} style={{ alignItems: 'center', paddingVertical: 8, transform: [{ scale: tlSc }] }}>
       <View style={{ width: size, height: size, borderRadius: Math.round(size / 3.1), backgroundColor: color, alignItems: 'center', justifyContent: 'center', shadowColor: '#7A4A32', shadowOpacity: 0.18, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 3 }}>
-        <KidFace kind={kidKind(app.label, app.pkg)} size={size} />
+        <KidFace kind={kind || kidKind(app.label, app.pkg)} size={size} />
       </View>
-      <RNText numberOfLines={1} style={{ color: K.text, fontSize: 11.5, marginTop: 6, maxWidth: size + 22, textAlign: 'center' }}>{app.label}</RNText>
+      <RNText numberOfLines={1} style={{ color: K.text, fontSize: 11.5, marginTop: 6, maxWidth: size + 22, textAlign: 'center' }}>{name || app.label}</RNText>
     </APress>
   );
 }
@@ -1328,6 +1357,7 @@ function NavItem({ icon, K, onPress }) {
 function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onExit, start }) {
   const K = theme === 'dark' ? KIDPAL.dark : KIDPAL.light;
   const KIDST = kidStyles(K);
+  const L = (en, ar) => (lang === 'ar' ? ar : en);
   KID_T = K;
   const [apps, setApps] = useState([]);
   const [st, setSt] = useState({});
@@ -1528,7 +1558,7 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
               {apps.slice(0, 8).map((a, i) => (
-                <View key={a.pkg} style={{ width: '25%' }}><KidTile app={a} color={KIDC[i % KIDC.length]} onPress={() => openApp(a.pkg)} /></View>
+                <View key={a.pkg} style={{ width: '25%' }}><KidTile app={a} color={KIDC[i % KIDC.length]} name={catName(catFor(a.pkg), a, lang)} kind={catKind(catFor(a.pkg), a)} onPress={() => openApp(a.pkg)} /></View>
               ))}
             </View>
             <View style={{ height: 10 }} />
@@ -1543,7 +1573,7 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
           <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 18 }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
               {apps.map((a, i) => (
-                <View key={a.pkg} style={{ width: '25%' }}><KidTile app={a} color={KIDC[i % KIDC.length]} onPress={() => openApp(a.pkg)} /></View>
+                <View key={a.pkg} style={{ width: '25%' }}><KidTile app={a} color={KIDC[i % KIDC.length]} name={catName(catFor(a.pkg), a, lang)} kind={catKind(catFor(a.pkg), a)} onPress={() => openApp(a.pkg)} /></View>
               ))}
             </View>
             {apps.length === 0 ? <Text style={[KIDST.sub, { padding: 12 }]}>{tr('No other apps on this phone.')}</Text> : null}
@@ -1551,23 +1581,36 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
         </>)}
 
         {screen === 'store' && (<>
-          {header(tr('Store'), true)}
+          {header(L('Store', 'المتجر'), true)}
           <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 18 }}>
-            <Text style={KIDST.sub}>{tr('Apps your parent allowed. Installing needs the parent PIN.')}</Text>
-            <View style={{ height: 12 }} />
-            {storeItems.length === 0 ? <Text style={KIDST.sub}>{tr('Nothing waiting. Ask your parent to add an app.')}</Text> : storeItems.map((a) => (
-              <View key={a.pkg} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: K.card, borderRadius: 18, padding: 12, marginBottom: 10, minHeight: 64 }}>
-                <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: K.accent, alignItems: 'center', justifyContent: 'center' }}>
-                  <RNText style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>{String(a.name || '?').charAt(0)}</RNText>
+            <Text style={KIDST.sub}>{L('Apps your parent allowed. Installing needs the parent PIN.', 'التطبيقات اللي ولي الأمر سامح بيها. التثبيت محتاج رمز ولي الأمر.')}</Text>
+            <View style={{ height: 6 }} />
+            {storeItems.length === 0 ? <Text style={KIDST.sub}>{L('Nothing waiting. Ask your parent to add an app.', 'مفيش حاجة مستنية. اطلب من ولي أمرك يضيف تطبيق.')}</Text> : CAT_ORDER.concat(['other']).map((cat) => {
+              const rows = storeItems.filter((a) => (catFor(a.pkg) ? catFor(a.pkg).cat : 'other') === cat);
+              if (!rows.length) return null;
+              return (
+                <View key={cat}>
+                  <Text style={[KIDST.p, { fontWeight: '800', marginTop: 14, marginBottom: 8 }]}>{cat === 'other' ? L('Other', 'تاني') : (lang === 'ar' ? CAT_LABEL[cat][1] : CAT_LABEL[cat][0])}</Text>
+                  {rows.map((a) => {
+                    const c = catFor(a.pkg);
+                    return (
+                      <View key={a.pkg} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: K.card, borderRadius: 18, padding: 12, marginBottom: 10, minHeight: 64 }}>
+                        <View style={{ width: 44, height: 44, borderRadius: 15, backgroundColor: KIDC[CATALOG.findIndex((x) => x.pkg === a.pkg) % KIDC.length] || K.accent, alignItems: 'center', justifyContent: 'center' }}>
+                          <KidFace kind={catKind(c, a)} size={32} />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ color: K.text, fontSize: 15.5, fontWeight: '600' }} numberOfLines={1}>{catName(c, a, lang)}</Text>
+                          <Text style={{ color: K.sub, fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>{a.pkg}</Text>
+                          {c && c.note === 'locked' ? <Text style={{ color: K.accent, fontSize: 11, marginTop: 3, fontWeight: '700' }} numberOfLines={2}>{L('Blocked until you allow it', 'مقفول لحد ما تسمح بيه')}</Text> : null}
+                        </View>
+                        <KidBtn title={L('Install', 'تثبيت')} onPress={() => needParent(() => SG.installWindow(a.pkg, 5))} />
+                      </View>
+                    );
+                  })}
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: K.text, fontSize: 15.5, fontWeight: '600' }} numberOfLines={1}>{a.name || a.pkg}</Text>
-                  <Text style={{ color: K.sub, fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>{a.pkg}</Text>
-                </View>
-                <KidBtn title={tr('Install')} onPress={() => needParent(() => SG.installWindow(a.pkg, 5))} />
-              </View>
-            ))}
-            {approved.length > storeItems.length ? <Text style={[KIDST.sub, { marginTop: 8 }]}>{tr('Apps already on this phone are in the app list.')}</Text> : null}
+              );
+            })}
+            {approved.length > storeItems.length ? <Text style={[KIDST.sub, { marginTop: 8 }]}>{L('Apps already on this phone are in the app list.', 'التطبيقات اللي على الموبايل موجودة في قايمة التطبيقات.')}</Text> : null}
           </ScrollView>
         </>)}
 
