@@ -1446,6 +1446,13 @@ function DockItem({ icon, label, K, onPress }) {
     </APress>
   );
 }
+function KidSwitch({ on, K }) {
+  return (
+    <View style={{ width: 48, height: 29, borderRadius: 15, backgroundColor: on ? K.accent : K.card2, borderWidth: on ? 0 : 1, borderColor: K.border, justifyContent: 'center', alignItems: on ? 'flex-end' : 'flex-start', paddingHorizontal: 3 }}>
+      <View style={{ width: 23, height: 23, borderRadius: 12, backgroundColor: on ? '#fff' : K.sub }} />
+    </View>
+  );
+}
 function NavItem({ icon, K, onPress, flip }) {
   const [sc, onIn, onOut] = useTap(0.9);
   return (
@@ -1467,6 +1474,14 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
     return v ? x.replace(t, v) : x;
   };
   KID_T = K;
+  const ARD = '٠١٢٣٤٥٦٧٨٩';
+  const arNum = (n) => String(n).replace(/[0-9]/g, (d) => ARD[+d]);
+  // Time reads in the language of the screen: 80m in English, ١ س ٢٠ د in Arabic.
+  const kidDur = (sec) => {
+    const mins = Math.max(0, Math.round((sec || 0) / 60));
+    if (lang !== 'ar') return mins + 'm';
+    return arNum(mins) + ' دقيقة';
+  };
   const [apps, setApps] = useState([]);
   const [st, setSt] = useState({});
   const [sys, setSys] = useState({});
@@ -1771,11 +1786,11 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
           <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 18 }}>
             <Text style={KIDST.sub}>{tr('Only what your parent allows. Protection cannot be switched off here.')}</Text>
             <View style={{ height: 14 }} />
-            <View style={[KIDST.rowBetween, rtl && { flexDirection: 'row-reverse' }, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Language')}</Text><KidBtn kind="ghost" title={lang === 'ar' ? 'English' : 'العربية'} onPress={onLang} /></View>
+            <View style={[KIDST.rowBetween, rtl && { flexDirection: 'row-reverse' }, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Language')}</Text><View style={{ flexDirection: rtl ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}><Text style={[KIDST.p, { fontWeight: '700' }]}>{lang === 'ar' ? 'العربي' : 'English'}</Text><KidBtn kind="ghost" title={L('Change', 'غيّر')} onPress={onLang} /></View></View>
             <View style={[KIDST.rowBetween, rtl && { flexDirection: 'row-reverse' }, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Look')}</Text><KidBtn kind="ghost" title={theme === 'dark' ? tr('Light') : tr('Dark')} onPress={onTheme} /></View>
-            <View style={[KIDST.rowBetween, rtl && { flexDirection: 'row-reverse' }, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Screen time left today')}</Text><Text style={KIDST.p}>{fmtMin(left)}</Text></View>
-            <View style={[KIDST.rowBetween, rtl && { flexDirection: 'row-reverse' }, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Daily limit')}</Text><Text style={KIDST.p}>{fmtMin(info.allowed || 0)}</Text></View>
-            <View style={[KIDST.rowBetween, rtl && { flexDirection: 'row-reverse' }, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Notifications')}</Text><Text style={KIDST.p}>{st.notifAccess ? '● ' + tr('On') : '○ ' + tr('Off')}</Text></View>
+            <View style={[KIDST.rowBetween, rtl && { flexDirection: 'row-reverse' }, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Screen time left today')}</Text><Text style={KIDST.p}>{kidDur(left)}</Text></View>
+            <View style={[KIDST.rowBetween, rtl && { flexDirection: 'row-reverse' }, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Daily limit')}</Text><Text style={KIDST.p}>{kidDur(info.allowed || 0)}</Text></View>
+            <View style={[KIDST.rowBetween, rtl && { flexDirection: 'row-reverse' }, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Notifications')}</Text><View style={{ flexDirection: rtl ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 }}><Text style={[KIDST.p, { color: K.sub }]}>{st.notifAccess ? tr('On') : tr('Off')}</Text><KidSwitch on={!!st.notifAccess} K={K} /></View></View>
             {SG.wallAllowed() ? (<>
               <Text style={[KIDST.p, { marginTop: 16, fontWeight: '700' }]}>{tr('Wallpaper')}</Text>
               <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
