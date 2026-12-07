@@ -938,10 +938,11 @@ let KID_T = null;
 function KidBtn({ title, onPress, kind, muted }) {
   const K = KID_T || KIDPAL.light;
   const ghost = kind === 'ghost';
+  const outline = kind === 'outline';
   const [btSc, btIn, btOut] = useTap(0.96);
   return (
-    <APress onPress={onPress} onPressIn={btIn} onPressOut={btOut} style={[{ minHeight: 50, paddingHorizontal: 20, borderRadius: 18, alignItems: 'center', justifyContent: 'center', transform: [{ scale: btSc }], backgroundColor: muted ? K.card2 : (ghost ? K.card : K.accent), borderWidth: muted ? 1 : 0, borderColor: K.border }]}>
-      <RNText style={{ color: muted ? K.sub : (ghost ? K.text : '#fff'), fontSize: muted ? 14 : 15.5, fontWeight: '800' }}>{title}</RNText>
+    <APress onPress={onPress} onPressIn={btIn} onPressOut={btOut} style={[{ minHeight: 50, paddingHorizontal: 20, borderRadius: 18, alignItems: 'center', justifyContent: 'center', transform: [{ scale: btSc }], backgroundColor: muted ? K.card2 : (ghost ? K.card : (outline ? K.card : K.accent)), borderWidth: outline ? 2 : (muted ? 1 : 0), borderColor: outline ? K.accent : K.border }]}>
+      <RNText style={{ color: muted ? K.sub : (ghost ? K.text : (outline ? K.accent : '#fff')), fontSize: muted ? 14 : 15.5, fontWeight: '800' }}>{title}</RNText>
     </APress>
   );
 }
@@ -1608,6 +1609,20 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
     if (approvedList.indexOf(pkg) > -1) return 'install';
     return 'ask';
   };
+  // Package names are long and ugly. Show them without the com. and cut on a dot so a
+  // name never breaks in the middle of a word.
+  const shortPkg = (p) => {
+    const x = String(p || '').replace(/^com\./, '');
+    if (x.length <= 24) return x;
+    const parts = x.split('.');
+    let out = parts[parts.length - 1];
+    for (let i = parts.length - 2; i >= 0; i--) {
+      const next = parts[i] + '.' + out;
+      if (next.length > 23) break;
+      out = next;
+    }
+    return '…' + out;
+  };
   const storeRowsFor = (cat) => {
     const base = CATALOG.filter((c) => c.cat === cat).map((c) => ({ pkg: c.pkg, name: c.en, c }));
     if (cat !== 'other') return base;
@@ -1636,9 +1651,10 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
     ['globe', tr('Store'), () => setScreen('store')],
   ];
 
+  const rtl = lang === 'ar';
   const header = (title, back) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingBottom: 8 }}>
-      {back ? <Pressable onPress={() => setScreen('home')} style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: K.card, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={20} color={K.text} /></Pressable> : null}
+    <View style={{ flexDirection: rtl ? 'row-reverse' : 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingBottom: 8 }}>
+      {back ? <Pressable onPress={() => setScreen('home')} style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: K.card, alignItems: 'center', justifyContent: 'center' }}><View style={{ transform: [{ scaleX: rtl ? -1 : 1 }] }}><Icon name="back" size={20} color={K.text} /></View></Pressable> : null}
       <Text style={KIDST.h2}>{title}</Text>
     </View>
   );
@@ -1716,22 +1732,22 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
                     const state = storeState(a.pkg);
                     const msg = storeMsg && storeMsg.pkg === a.pkg ? storeMsg.kind : '';
                     return (
-                      <View key={a.pkg} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: K.card, borderRadius: 18, padding: 12, marginBottom: 10, minHeight: 64 }}>
+                      <View key={a.pkg} style={{ flexDirection: rtl ? 'row-reverse' : 'row', alignItems: 'center', gap: 12, backgroundColor: K.card, borderRadius: 18, padding: 12, marginBottom: 10, minHeight: 64 }}>
                         <View style={{ width: 44, height: 44, borderRadius: 15, backgroundColor: KIDC[CATALOG.findIndex((x) => x.pkg === a.pkg) % KIDC.length] || K.accent, alignItems: 'center', justifyContent: 'center' }}>
                           <AppMark pkg={a.pkg} label={catName(c, a, lang)} size={30} />
                         </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={{ color: K.text, fontSize: 15.5, fontWeight: '600' }} numberOfLines={1}>{catName(c, a, lang)}</Text>
-                          <Text style={{ color: K.sub, fontSize: 11.5, marginTop: 2, flexShrink: 1 }} numberOfLines={2}>{a.pkg}</Text>
+                        <View style={{ flex: 1, alignItems: rtl ? 'flex-end' : 'flex-start' }}>
+                          <Text style={{ color: K.text, fontSize: 15.5, fontWeight: '600', textAlign: rtl ? 'right' : 'left' }} numberOfLines={1}>{catName(c, a, lang)}</Text>
+                          <Text style={{ color: K.sub, fontSize: 11.5, marginTop: 2, flexShrink: 1, textAlign: rtl ? 'right' : 'left' }} numberOfLines={1}>{shortPkg(a.pkg)}</Text>
                           {state === 'blocked' ? <Text style={{ color: K.accent, fontSize: 11, marginTop: 3, fontWeight: '700' }} numberOfLines={2}>{L('Blocked by your parent', 'مقفول من ولي أمرك')}</Text> : null}
                           {msg === 'opened' ? <Text style={{ color: K.sub, fontSize: 11.5, marginTop: 3 }} numberOfLines={2}>{L('Play Store is open. Install it there within 5 minutes.', 'المتجر اتفتح. ثبّته من هناك في خلال ٥ دقايق.')}</Text> : null}
                           {msg === 'cannot' ? <Text style={{ color: K.sub, fontSize: 11.5, marginTop: 3 }} numberOfLines={2}>{L('This phone is not set up as the child phone yet, so installing cannot work.', 'الموبايل ده لسه مش متظبط كموبايل الطفل، فالتثبيت مش هيشتغل.')}</Text> : null}
                           {msg === 'ask' ? <Text style={{ color: K.sub, fontSize: 11.5, marginTop: 3 }} numberOfLines={2}>{L('Ask your parent to allow it.', 'اطلب من ولي أمرك يسمح بيه.')}</Text> : null}
                         </View>
                         {state === 'blocked' ? <KidBtn muted title={L('Blocked', 'مقفول')} onPress={() => setStoreMsg({ pkg: a.pkg, kind: 'ask' })} />
-                          : state === 'installed' ? <KidBtn muted title={L('Open', 'افتح')} onPress={() => { try { SG.launchApp(a.pkg); } catch (e) { } }} />
+                          : state === 'installed' ? <KidBtn title={L('Open', 'افتح')} onPress={() => { try { SG.launchApp(a.pkg); } catch (e) { } }} />
                             : state === 'install' ? <KidBtn title={L('Install', 'تثبيت')} onPress={() => askInstall(a.pkg)} />
-                              : <KidBtn muted title={L('Ask parent', 'اطلب')} onPress={() => setStoreMsg({ pkg: a.pkg, kind: 'ask' })} />}
+                              : <KidBtn kind="outline" title={L('Ask parent', 'اطلب سماح')} onPress={() => setStoreMsg({ pkg: a.pkg, kind: 'ask' })} />}
                       </View>
                     );
                   })}
