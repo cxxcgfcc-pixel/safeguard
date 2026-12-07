@@ -5,7 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import * as Clipboard from 'expo-clipboard';
-import Svg, { Circle, Ellipse, Path, Rect, G } from 'react-native-svg';
+import Svg, { Circle, Ellipse, Path, Rect, G, Defs, LinearGradient as SvgGradient, Stop } from 'react-native-svg';
 import { containsProfanity } from './src/filters';
 import { Sticker, STICKERS } from './src/stickers';
 import { Meme } from './src/memes';
@@ -919,6 +919,67 @@ const KY = '#F5B301';   // amber accent
 const KE = (cx, cy, r) => <Circle cx={cx} cy={cy} r={r} fill={KD} />;
 const SMILE = (d) => <Path d={d} stroke={KD} strokeWidth={2} strokeLinecap="round" fill="none" />;
 const CHEEK = (cx, cy) => <Circle cx={cx} cy={cy} r={2.6} fill="#FF9C8A" opacity={0.45} />;
+
+// ---------- Drawn child wallpapers ----------
+const KIDWALLS = ['stars', 'clouds', 'teddy', 'balloons', 'night'];
+function KidWall({ kind = 'stars', dark }) {
+  const k = kind === 'night' || dark ? (kind === 'stars' || kind === 'night' ? 'night' : kind) : kind;
+  const id = 'g' + k;
+  const stops = k === 'night' ? ['#1B1426', '#2C2140', '#3B2A52']
+    : k === 'clouds' ? ['#FFF7F0', '#E8F3FF', '#D8EAFF']
+      : k === 'teddy' ? ['#FFF7F0', '#FFE9D6', '#FFD9BE']
+        : k === 'balloons' ? ['#FFF7F0', '#FFEAF2', '#FFE0E8']
+          : ['#FFF7F0', '#FFEFE0', '#FFE0C6'];
+  const star = k === 'night' ? '#FFF6EE' : '#F5B301';
+  const SP = [[40, 120, 5], [96, 60, 3], [330, 90, 4], [300, 180, 3], [70, 300, 3.4], [350, 320, 4.6], [24, 430, 3], [250, 60, 2.6], [140, 210, 2.4], [200, 140, 3]];
+  return (
+    <Svg width="100%" height="100%" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" style={{ position: 'absolute', top: 0, left: 0 }}>
+      <Defs>
+        <SvgGradient id={id} x1="0" y1="0" x2="0.3" y2="1">
+          <Stop offset="0" stopColor={stops[0]} /><Stop offset="0.55" stopColor={stops[1]} /><Stop offset="1" stopColor={stops[2]} />
+        </SvgGradient>
+      </Defs>
+      <Rect x={0} y={0} width={390} height={844} fill={'url(#' + id + ')'} />
+      {(k === 'stars' || k === 'night') && (
+        <G>
+          {SP.map((p, i) => (
+            <Path key={i} d={'M' + p[0] + ' ' + (p[1] - p[2]) + ' l' + (p[2] * 0.34) + ' ' + (p[2] * 0.66) + ' l' + (p[2] * 0.66) + ' ' + (p[2] * 0.34) + ' l-' + (p[2] * 0.66) + ' ' + (p[2] * 0.34) + ' l-' + (p[2] * 0.34) + ' ' + (p[2] * 0.66) + ' l-' + (p[2] * 0.34) + ' -' + (p[2] * 0.66) + ' l-' + (p[2] * 0.66) + ' -' + (p[2] * 0.34) + ' l' + (p[2] * 0.66) + ' -' + (p[2] * 0.34) + ' z'} fill={star} opacity={0.85} />
+          ))}
+          <Circle cx={320} cy={120} r={26} fill={'#FFF6EE'} opacity={k === 'night' ? 0.95 : 0.7} />
+          <Circle cx={310} cy={112} r={22} fill={stops[0]} opacity={k === 'night' ? 1 : 0.55} />
+        </G>
+      )}
+      {k === 'clouds' && (
+        <G fill="#FFFFFF" opacity={0.85}>
+          {[[70, 170, 44], [120, 160, 34], [40, 300, 30], [300, 240, 40], [340, 250, 30], [210, 420, 26], [90, 520, 34], [320, 560, 30]].map((c, i) => <Circle key={i} cx={c[0]} cy={c[1]} r={c[2]} />)}
+          <Ellipse cx={95} cy={185} rx={70} ry={28} /><Ellipse cx={320} cy={255} rx={64} ry={24} />
+        </G>
+      )}
+      {k === 'teddy' && (
+        <G>
+          <Path d="M0 700 q100 -70 200 -10 q110 66 190 -6 V844 H0 Z" fill="#FFD9BE" opacity={0.9} />
+          <G opacity={0.9}>
+            <Circle cx={300} cy={690} r={54} fill="#FFF6EE" /><Circle cx={272} cy={648} r={20} fill="#FFF6EE" /><Circle cx={328} cy={648} r={20} fill="#FFF6EE" />
+            <Circle cx={300} cy={700} r={26} fill="#FFE3D2" />
+            <Circle cx={288} cy={682} r={4.5} fill="#3A2A2A" /><Circle cx={312} cy={682} r={4.5} fill="#3A2A2A" />
+            <Circle cx={300} cy={698} r={5} fill="#3A2A2A" />
+            <Path d="M292 708 q8 7 16 0" stroke="#3A2A2A" strokeWidth={3} fill="none" strokeLinecap="round" />
+          </G>
+        </G>
+      )}
+      {k === 'balloons' && (
+        <G>
+          {[[80, 180, '#FF7A59'], [130, 120, '#F5B301'], [310, 160, '#FF9C8A'], [260, 90, '#5E5CE6'], [200, 240, '#30B27A']].map((b, i) => (
+            <G key={i}>
+              <Ellipse cx={b[0]} cy={b[1]} rx={26} ry={32} fill={b[2]} opacity={0.85} />
+              <Path d={'M' + b[0] + ' ' + (b[1] + 32) + ' q6 26 -4 48'} stroke={b[2]} strokeWidth={1.6} fill="none" opacity={0.5} />
+            </G>
+          ))}
+        </G>
+      )}
+    </Svg>
+  );
+}
 
 function KidFace({ kind, size = 54 }) {
   const k = kind || 'teddy';
