@@ -981,6 +981,133 @@ function KidWall({ kind = 'stars', dark }) {
   );
 }
 
+// ---------- Control centre ----------
+const CCI = {
+  wifi: 'M3.5 9.2a15 15 0 0 1 17 0M6.8 12.8a10 10 0 0 1 10.4 0M10.2 16.4a4.6 4.6 0 0 1 3.6 0',
+  bt: 'M8.5 7.5l7 9-3.5 3V4.5l3.5 3-7 9',
+  plane: 'M2.5 13.2l19-6.2-5.4 6.4 1 6.6-3.8-3-3.8 3 1-6.6z',
+  torch: 'M9.5 3h5v3.6l-1.7 2.6v11.2h-1.6V9.2L9.5 6.6z',
+  timer: 'M12 7.5v5l3 2M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16M9.5 2.5h5',
+  calc: 'M6 3h12v18H6zM9 7h6',
+  cam: 'M3.5 8.5h3l1.6-2h7.8l1.6 2h3v11h-17zM12 13.5a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8',
+  scan: 'M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M8.5 12h7',
+  mirror: 'M3.5 5.5h11v9h-11zM9.5 18.5h11v-9h-2',
+  power: 'M12 4v8M7.8 6.6a7.5 7.5 0 1 0 8.4 0',
+  plus: 'M12 5v14M5 12h14',
+  moon: 'M20 14.5A8.2 8.2 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z',
+  sun: 'M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4',
+  vol: 'M4 9.5h3.5L12 5.5v13L7.5 14.5H4zM15.5 9a4.4 4.4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11',
+  cell: 'M4 17v-3M9 17v-6M14 17v-9M19 17V6',
+  lock: 'M6.5 10.5h11v10h-11zM8.8 10.5V7.6a3.2 3.2 0 0 1 6.4 0v2.9',
+};
+function CcIcon({ name, size = 22, color }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+      <Path d={CCI[name]} />
+    </Svg>
+  );
+}
+function CcTile({ icon, on, onPress, dim, size = 54 }) {
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? '#FFF6EE' : 'rgba(255,246,238,.16)', borderWidth: 1, borderColor: 'rgba(255,246,238,.22)' }, pressed && { opacity: 0.7 }]}>
+      <CcIcon name={icon} size={Math.round(size * 0.44)} color={on ? '#B4482C' : (dim ? 'rgba(255,246,238,.45)' : '#FFF6EE')} />
+    </Pressable>
+  );
+}
+function ControlCentre({ onClose, sys, brightness, setBrightness, volume, setVolume, torch, setTorch, onPanel, onLock }) {
+  const ink = '#FFF6EE';
+  const glass = 'rgba(58,42,42,.34)';
+  return (
+    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(24,16,12,.55)' }}>
+      <Pressable onPress={onClose} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 24 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Pressable onPress={onLock} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,246,238,.16)', alignItems: 'center', justifyContent: 'center' }}>
+            <CcIcon name="power" size={20} color={ink} />
+          </Pressable>
+          <Pressable onPress={onClose} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,246,238,.16)', alignItems: 'center', justifyContent: 'center' }}>
+            <CcIcon name="plus" size={20} color={ink} />
+          </Pressable>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, marginBottom: 12 }}>
+          <RNText style={{ color: ink, fontSize: 14, fontWeight: '700' }}>{String(sys.battery == null ? 78 : sys.battery) + '%'}</RNText>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <RNText style={{ color: ink, fontSize: 13, fontWeight: '600' }}>{(sys.net === 'wifi' ? 'Wi-Fi' : sys.net === 'off' ? 'Offline' : '5G') + ' SafeGuard'}</RNText>
+            <CcIcon name="cell" size={16} color={ink} />
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          <View style={{ flex: 1, borderRadius: 26, padding: 10, backgroundColor: glass, borderWidth: 1, borderColor: 'rgba(255,246,238,.16)' }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <CcTile icon="wifi" on onPress={() => onPanel('wifi')} />
+              <CcTile icon="plane" dim onPress={() => onPanel('airplane')} />
+            </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
+              <View style={{ gap: 10 }}>
+                <CcTile icon="bt" dim size={40} onPress={() => onPanel('bluetooth')} />
+                <CcTile icon="cell" on size={40} onPress={() => onPanel('data')} />
+              </View>
+              <Pressable onPress={() => onPanel('wifi')} style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: '#FF7A59', alignItems: 'center', justifyContent: 'center' }}>
+                <CcIcon name="wifi" size={34} color="#fff" />
+              </Pressable>
+            </View>
+          </View>
+          <View style={{ flex: 1, borderRadius: 26, padding: 10, backgroundColor: glass, borderWidth: 1, borderColor: 'rgba(255,246,238,.16)' }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <CcTile icon="vol" on onPress={() => onPanel('wifi')} />
+              <CcTile icon="moon" dim onPress={() => onPanel('focus')} />
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', marginTop: 18 }}>
+              <CcIcon name="back" size={20} color={ink} />
+              <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,246,238,.22)', alignItems: 'center', justifyContent: 'center' }}>
+                <RNText style={{ color: ink, fontSize: 14 }}>{'\u25B6'}</RNText>
+              </View>
+              <CcIcon name="next" size={20} color={ink} />
+            </View>
+            <RNText style={{ color: 'rgba(255,246,238,.7)', fontSize: 11.5, textAlign: 'center', marginTop: 8 }}>Media</RNText>
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
+          <View style={{ flex: 1, gap: 10 }}>
+            <Pressable onPress={() => onPanel('wifi')} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 22, paddingHorizontal: 14, minHeight: 56, backgroundColor: glass, borderWidth: 1, borderColor: 'rgba(255,246,238,.16)' }}>
+              <RNText style={{ color: ink, fontSize: 14, fontWeight: '600' }}>Wi-Fi</RNText>
+              <CcIcon name="wifi" size={20} color={ink} />
+            </Pressable>
+            <Pressable onPress={() => onPanel('focus')} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 22, paddingHorizontal: 14, minHeight: 56, backgroundColor: glass, borderWidth: 1, borderColor: 'rgba(255,246,238,.16)' }}>
+              <RNText style={{ color: ink, fontSize: 14, fontWeight: '600' }}>Focus</RNText>
+              <CcIcon name="moon" size={20} color={ink} />
+            </Pressable>
+          </View>
+          {[['sun', brightness, setBrightness, 'Brightness'], ['vol', volume, setVolume, 'Volume']].map(([ic, val, set, lbl]) => (
+            <View key={lbl} style={{ width: 62, height: 140, borderRadius: 26, overflow: 'hidden', backgroundColor: glass, borderWidth: 1, borderColor: 'rgba(255,246,238,.16)' }}>
+              <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: Math.max(12, Math.round(140 * val)), backgroundColor: '#FF7A59' }} />
+              <Pressable onPress={() => set(Math.min(1, Math.round((val + 0.25) * 100) / 100))} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 12 }}>
+                <CcIcon name={ic} size={22} color="#fff" />
+              </Pressable>
+            </View>
+          ))}
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 14, justifyContent: 'space-between' }}>
+          <CcTile icon="torch" on={torch} onPress={() => setTorch(!torch)} size={62} />
+          <CcTile icon="timer" dim onPress={() => onPanel('clock')} size={62} />
+          <CcTile icon="calc" dim onPress={() => onPanel('calc')} size={62} />
+          <CcTile icon="cam" dim onPress={() => onPanel('camera')} size={62} />
+          <CcTile icon="scan" dim onPress={() => onPanel('scan')} size={62} />
+          <CcTile icon="mirror" dim onPress={() => onPanel('cast')} size={62} />
+          <CcTile icon="lock" on onPress={onLock} size={62} />
+          <CcTile icon="moon" dim onPress={() => onPanel('focus')} size={62} />
+        </View>
+        <RNText style={{ color: 'rgba(255,246,238,.75)', fontSize: 11.5, marginTop: 14, textAlign: 'center' }}>
+          {tr('Wi-Fi, Bluetooth and Airplane open the Android panel. Brightness, volume, flashlight and lock work here.')}
+        </RNText>
+        <View style={{ alignItems: 'center', marginTop: 14 }}>
+          <Pressable onPress={onClose} style={{ width: 120, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,246,238,.5)' }} />
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
 function KidFace({ kind, size = 54 }) {
   const k = kind || 'teddy';
   const v = 48;
@@ -1099,6 +1226,10 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
   const [gone, setGone] = useState([]);
   const [screen, setScreen] = useState('home');
   const [shade, setShade] = useState(false);
+  const [cc, setCc] = useState(false);
+  const [bright, setBright] = useState(0.65);
+  const [vol, setVol] = useState(0.5);
+  const [torch, setTorch] = useState(false);
   const [recent, setRecent] = useState([]);
   const [calls, setCalls] = useState({});
   const [now, setNow] = useState(Date.now());
@@ -1343,6 +1474,17 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
       )}
 
       {/* Notification shade: rounded grouped cards over a soft blurred backdrop, big touch targets. */}
+      {cc && (
+        <ControlCentre
+          sys={sys}
+          brightness={bright} setBrightness={setBright}
+          volume={vol} setVolume={setVol}
+          torch={torch} setTorch={setTorch}
+          onPanel={() => { }}
+          onLock={() => { try { SG.lockScreen(); } catch (e) { } setCc(false); }}
+          onClose={() => setCc(false)}
+        />
+      )}
       {shade && (
         <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
           <Pressable onPress={() => setShade(false)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(12,16,26,.42)' }}>
@@ -1351,7 +1493,7 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
           <View style={{ position: 'absolute', top: 0, left: 0, right: 0, maxHeight: '78%', backgroundColor: K.bg, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, paddingTop: SAFE_TOP + 14, paddingHorizontal: 16, paddingBottom: 16, borderBottomWidth: 1, borderColor: K.border }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
               <View style={{ flex: 1 }}>
-                <RNText style={{ color: K.text, fontSize: 26, fontWeight: '800' }}>{tr('Notifications')}</RNText>
+                <RNText style={{ color: K.text, fontSize: 26, fontWeight: '800' }}>{tr('Notifications')}</RNText><Pressable onPress={() => { setShade(false); setCc(true); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, minHeight: 40, borderRadius: 20, backgroundColor: K.card }}><CcIcon name="wifi" size={16} color={K.accent} /><RNText style={{ color: K.accent, fontSize: 12.5, fontWeight: '700' }}>{tr('Controls')}</RNText></Pressable>
                 <RNText style={{ color: K.sub, fontSize: 13, marginTop: 2 }}>{d.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</RNText>
               </View>
               <Pressable onPress={() => setShade(false)} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: K.card, alignItems: 'center', justifyContent: 'center' }}>
