@@ -321,7 +321,7 @@ function WebApp() {
           <StatusBar hidden />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: SAFE_TOP + 10, paddingHorizontal: 14, paddingBottom: 6 }}>
             <Pressable onPress={() => setChildTab(null)} style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: T.fill, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={20} color={T.text} /></Pressable>
-            <Text style={s.h2}>{childTab === 'chat' ? 'Chat and groups' : brand()}</Text>
+            <Text style={s.h2}>{childTab === 'chat' ? tr('Chat and groups') : brand()}</Text>
           </View>
           <View style={{ flex: 1 }}>{childTab === 'chat' && <Chat needParent={needParent} onRoom={() => { }} sec="chats" onHome={() => setChildTab(null)} />}</View>
         </View>
