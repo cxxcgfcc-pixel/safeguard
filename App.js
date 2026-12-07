@@ -22,6 +22,7 @@ import { unzipText } from './src/unzip';
 
 const AR = {"Home": "الرئيسية", "Chat and groups": "الشات والمجموعات", "Chats, groups and status with your friends": "محادثات ومجموعات وحالات مع أصدقائك", "Block adult sites on this device": "حجب المواقع الإباحية على الجهاز", "Profanity protection": "حماية من الألفاظ السيئة", "Bad words are blocked in chat. Parents can read their children's chats.": "الألفاظ السيئة ممنوعة في الشات. أولياء الأمور يقدروا يقرأوا شات أطفالهم.", "Always on": "شغالة دايماً", "‹ Home": "‹ الرئيسية", "Cancel": "إلغاء", "Parent PIN": "رمز ولي الأمر", "Enter the PIN to change settings.": "أدخل الرمز لتغيير الإعدادات.", "Wrong PIN": "الرمز غلط", "Time is up": "الوقت خلص", "Ask a parent to enter the PIN for 15 more minutes.": "اطلب من ولي الأمر إدخال الرمز لإضافة 15 دقيقة.", "Repeat the PIN": "أعد الرمز", "Enter the same 4 digits again.": "أدخل نفس الأرقام الأربعة مرة تانية.", "Create parent PIN": "إنشاء رمز ولي الأمر", "Choose 4 digits. Only the parent should know it.": "اختر 4 أرقام. ولي الأمر بس هو اللي يعرفها.", "PINs did not match, start again": "الرمزان غير متطابقين، ابدأ من جديد", "Install the APK": "ثبّت التطبيق", "This app needs its Android part. Open it from the installed APK, not Expo Go.": "التطبيق محتاج الجزء الخاص بأندرويد. افتحه من الـ APK المثبّت مش من Expo Go.", "PIN changed": "تم تغيير الرمز", "Time": "الوقت", "Chat": "الشات", "DNS": "DNS", "Protect": "الحماية", "🔓 Lock now": "🔓 قفل الآن", "🔒 Parent": "🔒 ولي الأمر", "left today": "متبقي اليوم", "● Protection on": "● الحماية شغالة", "● Protection off, see Protect tab": "● الحماية متوقفة، شوف تبويب الحماية", "Daily limit": "الحد اليومي", "When time is up the phone shows a PIN screen. Only the parent PIN adds time.": "لما الوقت يخلص التليفون بيعرض شاشة الرمز. رمز ولي الأمر بس هو اللي يزود الوقت.", "Reset today's usage": "تصفير استخدام اليوم", "Harmful pages blocked": "صفحات ضارة تم حجبها", "🔒 PIN needed": "🔒 يلزم الرمز", "Family chat": "شات العائلة", "Your name": "اسمك", "Family code (same on every phone)": "كود العائلة (نفسه على كل تليفون)", "Enter your name.": "اكتب اسمك.", "Choose a different name.": "اختر اسم تاني.", "The family code needs at least 6 letters or numbers.": "كود العائلة لازم يكون 6 حروف أو أرقام على الأقل.", "Join chat": "دخول الشات", "Everyone who types the same code is in the same chat. The parent joins with the same code and can read everything. Pick a code that is hard to guess.": "كل اللي يكتب نفس الكود يبقى في نفس الشات. ولي الأمر يدخل بنفس الكود ويقدر يقرأ كل حاجة. اختار كود صعب التخمين.", "No connection to the chat server.": "مفيش اتصال بسيرفر الشات.", "Loading...": "جاري التحميل...", "Try again": "حاول تاني", "🔒 Leave chat": "🔒 خروج من الشات", "Everyone with the family code, including the parent, can read this chat.": "كل من معه كود العائلة، ومنهم ولي الأمر، يقدر يقرأ الشات.", "Not sent. Check the internet.": "لم يُرسل. تأكد من الإنترنت.", "Not sent: bad language is not allowed here.": "لم يُرسل: الألفاظ السيئة ممنوعة هنا.", "Photo is too big. Pick a smaller one.": "الصورة كبيرة. اختر أصغر.", "File is too big (limit about 500 KB).": "الملف كبير (الحد حوالي 500 كيلوبايت).", "Send": "إرسال", "Choose what to send": "اختر ما ترسله", "Photo": "صورة", "File": "ملف", "Message": "رسالة", "Saved": "تم الحفظ", "Could not save the file": "تعذر حفظ الملف", "DNS filter": "فلتر DNS", "Block adult sites": "حجب المواقع الإباحية", "Works in Chrome, Google, Facebook and every app. About one minute.": "يشتغل في كروم وجوجل وفيسبوك وكل التطبيقات. حوالي دقيقة.", "Copy the filter address": "انسخ عنوان الفلتر", "Copy address": "نسخ العنوان", "Open the network settings": "افتح إعدادات الشبكة", "Find \"Private DNS\" (search for it if needed), choose \"Private DNS provider hostname\".": "دور على \"Private DNS\" (ابحث عنه لو لزم) واختار \"Private DNS provider hostname\".", "Open settings": "فتح الإعدادات", "Paste and Save": "الصق واحفظ", "Long-press the box, tap Paste, then Save.": "اضغط مطولاً على الخانة، اختر لصق، ثم حفظ.", "Check it works": "اتأكد إنه شغال", "Test now": "اختبر الآن", "Tap to test.": "اضغط للاختبار.", "Testing…": "جاري الاختبار…", "No internet, try again when connected.": "مفيش إنترنت، جرب لما تتصل.", "Working: an adult test site was blocked.": "شغال: تم حجب موقع اختبار إباحي.", "Not working yet: the test site still loads. Check steps 2 and 3.": "لسه مش شغال: موقع الاختبار لسه بيفتح. راجع الخطوتين 2 و3.", "Copied": "تم النسخ", "Address copied. Now tap \"Open settings\".": "تم نسخ العنوان. دوس الآن \"فتح الإعدادات\".", "1. Screen monitor": "1. مراقب الشاشة", "Reads on-screen text in all apps and goes back when adult words show up. Also counts screen time everywhere.": "يقرأ النص على الشاشة في كل التطبيقات ويرجع لو ظهرت كلمات إباحية. وكمان بيحسب وقت الشاشة في كل مكان.", "● On": "● شغال", "● Off": "● متوقف", "Android 13 and newer hides this switch for apps installed from a file. First tap \"App info\", the three dots, then \"Allow restricted settings\". After that tap \"Open Accessibility\" and turn on SafeGuard protection.": "أندرويد 13 وأحدث بيخفي المفتاح ده للتطبيقات المثبتة من ملف. اضغط أولاً \"معلومات التطبيق\"، النقاط التلاتة، ثم \"السماح بالإعدادات المقيدة\". بعدها اضغط \"فتح إمكانية الوصول\" وشغّل حماية SafeGuard.", "App info": "معلومات التطبيق", "Open Accessibility": "فتح إمكانية الوصول", "It cannot see pictures or video, so an image-only page can get through, and a normal page may be blocked by mistake.": "مبيشوفش الصور أو الفيديو، فممكن صفحة صور بس تعدي، وممكن صفحة عادية تتحجب بالغلط.", "2. Stop uninstall": "2. منع الحذف", "Makes Android ask for \"deactivate admin\" before SafeGuard can be removed.": "بيخلي أندرويد يطلب \"إلغاء تفعيل المشرف\" قبل ما يتشال SafeGuard.", "Turn on": "تفعيل", "Change PIN": "تغيير الرمز", "A child can still switch things off in Android Settings. Google Family Link on top is the strongest setup.": "الطفل ممكن يطفي حاجات من إعدادات أندرويد. استخدام Google Family Link فوق ده هو الأقوى.", "Sign in": "تسجيل الدخول", "Create account": "إنشاء حساب", "Username (letters, numbers, _)": "اسم المستخدم (حروف وأرقام و _)", "Password": "كلمة المرور", "Phone number (not verified, kept private)": "رقم الهاتف (غير موثّق، يظل خاصاً)", "I am a child": "أنا طفل", "I am a parent": "أنا ولي أمر", "Parent's username (parent signs up first)": "اسم مستخدم ولي الأمر (ولي الأمر يسجّل أولاً)", "Your parent can see your chats. This cannot be changed later.": "ولي أمرك يقدر يشوف شاتك. ده مينفعش يتغير بعدين.", "As a parent you can read the chats of children linked to you.": "كولي أمر تقدر تقرأ شات الأطفال المرتبطين بك.", "New here? Create an account": "جديد هنا؟ أنشئ حساب", "I have an account": "عندي حساب", "Forgot your password? It cannot be reset. Create a new account.": "نسيت كلمة المرور؟ مينفعش تتسترجع. أنشئ حساب جديد.", "Username: 3 to 20 letters, numbers or _.": "اسم المستخدم: من 3 إلى 20 حرف أو رقم أو _.", "Password must be at least 6 characters.": "كلمة المرور 6 أحرف على الأقل.", "Choose a different name or username.": "اختر اسم أو اسم مستخدم تاني.", "Enter your phone number.": "اكتب رقم هاتفك.", "Enter your parent's username.": "اكتب اسم مستخدم ولي أمرك.", "This username is taken.": "اسم المستخدم ده مأخوذ.", "Wrong username or password.": "اسم المستخدم أو كلمة المرور غلط.", "No parent account with that username. The parent must sign up first.": "مفيش حساب ولي أمر بالاسم ده. ولي الأمر لازم يسجّل أولاً.", "No internet connection.": "مفيش إنترنت.", "Something went wrong. Try again.": "حصل خطأ. حاول تاني.", "Chats": "المحادثات", "Monitor": "المراقبة", "Log out": "خروج", "‹ Back": "‹ رجوع", "Your parent can see your chats.": "ولي أمرك يقدر يشوف شاتك.", "Friend's exact username": "اسم مستخدم صديقك بالظبط", "Add": "إضافة", "That is you.": "ده انت.", "No user with exactly this username.": "مفيش مستخدم بالاسم ده بالظبط.", "Friend request sent.": "تم إرسال طلب الصداقة.", "Could not open the chat.": "تعذر فتح المحادثة.", "No chats yet. Type a friend's username above to send a request.": "مفيش محادثات لسه. اكتب اسم مستخدم صديقك فوق لإرسال طلب.", "sent you a friend request": "أرسل لك طلب صداقة", "Accept": "قبول", "Decline": "رفض", "Friend request sent, waiting for a reply": "تم إرسال الطلب، في انتظار الرد", "Waiting for the friend request to be accepted.": "في انتظار قبول طلب الصداقة.", "Read only. You are viewing as a parent.": "للقراءة فقط. أنت تشاهد كولي أمر.", "No chats from your children yet.": "مفيش شات من أطفالك لسه.", "Children linked to you:": "الأطفال المرتبطون بك:", "none yet": "لا أحد بعد", "Message hidden: bad language": "رسالة محجوبة: ألفاظ سيئة", "Groups": "المجموعات", "Status": "الحالة", "New group": "مجموعة جديدة", "Group name": "اسم المجموعة", "Create group": "إنشاء مجموعة", "No groups yet.": "مفيش مجموعات لسه.", "Enter a group name.": "اكتب اسم المجموعة.", "Pick at least one friend.": "اختر صديق واحد على الأقل.", "A group can have 20 people at most.": "المجموعة 20 شخص كحد أقصى.", "Could not create the group.": "تعذر إنشاء المجموعة.", "Pick friends (members cannot be added later):": "اختر الأصدقاء (مينفعش إضافة أعضاء بعد كده):", "Add friends first. Only accepted friends can join a group.": "ضيف أصدقاء الأول. الأصدقاء المقبولين بس يقدروا يدخلوا المجموعة.", "Parents of every child in a group can read it.": "أولياء أمور كل طفل في المجموعة يقدروا يقرأوها.", "Write a status (text only)": "اكتب حالتك (نص فقط)", "Post status": "نشر الحالة", "Text only. Disappears after 24 hours. Your accepted friends and your parent can see it.": "نص فقط. بتختفي بعد 24 ساعة. أصدقاؤك المقبولين وولي أمرك يقدروا يشوفوها.", "No status from friends in the last 24 hours.": "مفيش حالات من الأصدقاء في آخر 24 ساعة.", "Not posted: bad language is not allowed here.": "لم تُنشر: الألفاظ السيئة ممنوعة هنا.", "Not posted. Check the internet.": "لم تُنشر. تأكد من الإنترنت.", "You": "أنت", "Status posts (24h)": "حالات (24 ساعة)"};
 Object.assign(AR, {"Filter every device (router)": "فلترة كل الأجهزة (الراوتر)", "Set this once on the Wi-Fi router and every phone, TV, console and laptop on the network is filtered.": "اضبطها مرة واحدة على راوتر الواي فاي وكل موبايل وتلفزيون وجهاز ألعاب ولابتوب على الشبكة يتفلتر.", "Open the router page": "افتح صفحة الراوتر", "Connect to the home Wi-Fi, open http://192.168.1.1 or http://192.168.0.1 in a browser and log in. The password is often on the router sticker.": "اتصل بواي فاي البيت وافتح http://192.168.1.1 أو http://192.168.0.1 في المتصفح وسجل دخول. الباسورد غالبًا مكتوب على ملصق الراوتر.", "Find the DNS settings": "ادخل على إعدادات DNS", "Look under DNS, WAN, Internet or DHCP. Change Automatic to Manual.": "دور في DNS أو WAN أو Internet أو DHCP وغير Automatic إلى Manual.", "Enter the IPv4 addresses": "اكتب عناوين IPv4", "Enter the IPv6 addresses": "اكتب عناوين IPv6", "If your router has no IPv6 DNS field, turn IPv6 off on the router. Otherwise devices can skip the filter.": "لو الراوتر ما فيه خانة IPv6 DNS، اقفل IPv6 من الراوتر، وإلا الأجهزة تتجاوز الفلتر.", "Lock it": "أقفلها", "Change the router admin password. If the router can, block other DNS servers (ports 53 and 853) so devices cannot use their own.": "غير باسورد دخول الراوتر. ولو الراوتر يسمح، امنع أي DNS تاني (المنفذين 53 و853) عشان الأجهزة ما تستخدم DNS خاص بيها.", "Restart the router and check": "أعد تشغيل الراوتر وجرب", "Phones on mobile data are not covered by the router. Keep the Private DNS step on the phone too.": "الموبايل على بيانات الإنترنت ما يمر على الراوتر. خلي خطوة Private DNS على الموبايل كمان.", "Copy": "نسخ", "Copied": "تم النسخ"});
+Object.assign(AR, {"Phone owner": "مالك التليفون", "Notification access": "الوصول للإشعارات", "Today per app": "النهارده لكل تطبيق", "Time used today against the limit you set for each app.": "الوقت المستخدم النهارده مقابل الحد اللي حددته لكل تطبيق."});
 Object.assign(AR, {"Requests": "الطلبات", "Your child asked for these. Allowing an app puts it in their store with an Install button.": "طفلك طلب الحاجات دي. لو سمحت لتطبيق، هيظهر في المتجر بتاعه بزرار تثبيت.", "More time": "وقت زيادة", "An app": "تطبيق", "Allow": "اسمح", "Not now": "مش دلوقتي"});
 Object.assign(AR, {"Apps": "التطبيقات", "Settings": "الإعدادات", "Language": "اللغة", "Look": "الشكل", "Dark": "غامق", "Light": "فاتح", "Screen time left today": "الوقت المتبقي النهارده", "Daily limit": "الحد اليومي", "Notifications": "الإشعارات", "On": "شغال", "Off": "متوقف", "Wallpaper": "الخلفية", "Only what your parent allows. Protection cannot be switched off here.": "بس اللي ولي أمرك مسموح بيه. الحماية مينفعش تتقفل من هنا.", "To change any of this, ask your parent for the PIN.": "عشان تغير أي حاجة من دي، اطلب من ولي أمرك الرمز.", "Phone": "التليفون", "Emergency": "طوارئ", "Call": "اتصل", "Call this number now?": "تتصل بالرقم ده دلوقتي؟", "No contacts yet. Ask your parent to add them.": "مفيش أرقام لسه. اطلب من ولي أمرك يضيفهم.", "Only the contacts your parent allowed. Emergency numbers always work.": "بس الأرقام اللي ولي أمرك سمح بيها. أرقام الطوارئ شغالة دايماً.", "Recent apps": "التطبيقات الأخيرة", "Nothing opened yet.": "لسه مفيش حاجة اتفتحت.", "Clear": "مسح", "No other apps on this phone.": "مفيش تطبيقات تانية على التليفون ده.", "Store": "المتجر", "Offline": "من غير نت", "No notifications.": "مفيش إشعارات.", "Controls": "التحكم", "Battery": "البطارية", "Clear sky": "سما صافية", "This device has no flashlight.": "التليفون ده مفيهوش كشاف.", "Volume did not change on this device.": "الصوت م اتغيرش على التليفون ده.", "Screen lock needs SafeGuard as device owner.": "قفل الشاشة محتاج SafeGuard يكون مالك الجهاز.", "This phone has no panel for that.": "التليفون ده مفيهوش لوحة للحاجة دي.", "Not in this build yet.": "لسه مش موجود في النسخة دي."});
 Object.assign(AR, {"Family": "العيلة", "Sign in from the Chat tab to manage your family.": "سجل دخول من تبويب الشات عشان تدير العيلة.", "Open Chat": "افتح الشات", "Your parent manages the limits, bedtime and blocked sites for this phone.": "ولي أمرك هو اللي يدير الحدود ووقت النوم والمواقع المحجوبة على الموبايل ده.", "No children linked yet. A child signs up with your username as parent.": "مفيش أطفال مرتبطين لسه. الطفل يسجل حساب ويكتب اسم مستخدمك كولي أمر.", "Child's phone": "موبايل الطفل", "Protection": "الحماية", "Uninstall lock": "قفل الحذف", "Used today": "المستخدم اليوم", "Blocked today": "المحجوب اليوم", "Not reported yet": "لسه ما بعت تقرير", "Daily limit": "الحد اليومي", "Off": "إيقاف", "Bedtime": "وقت النوم", "Start": "البداية", "End": "النهاية", "Phone locks during these hours. A parent PIN gives 30 more minutes.": "الموبايل يتقفل في الساعات دي. PIN ولي الأمر يدي 30 دقيقة زيادة.", "App limits": "حدود التطبيقات", "Search apps": "دور على تطبيق", "Pick an app to set its daily limit.": "اختار تطبيق عشان تحدد وقته اليومي.", "Blocked sites": "مواقع محجوبة", "Allowed sites": "مواقع مسموحة", "Add a site or word": "أضف موقع أو كلمة", "Add": "إضافة", "Allowed sites are never blocked even if a blocked word shows up.": "المواقع المسموحة ما تتحجب حتى لو ظهرت كلمة ممنوعة.", "Child PIN": "PIN الطفل", "New 4-digit PIN": "PIN جديد من 4 أرقام", "Set PIN on child's phone": "غيّر PIN موبايل الطفل", "PIN must be 4 digits.": "الـ PIN لازم يكون 4 أرقام.", "PIN sent to the child phone.": "تم إرسال الـ PIN لموبايل الطفل.", "Weekly report": "التقرير الأسبوعي", "Screen time": "وقت الشاشة", "Daily average": "المتوسط اليومي", "Pages blocked": "صفحات محجوبة", "Most used apps": "أكثر التطبيقات استخدامًا", "No data yet. The child phone reports while SafeGuard is running.": "لسه مفيش بيانات. موبايل الطفل يبعت وSafeGuard شغال.", "Not saved. Check the internet.": "ما اتحفظش. تأكد من الإنترنت.", "Phone not heard from for": "الموبايل ساكت من", "h": "س", "Ask a parent to enter the PIN for 30 more minutes.": "اطلب من ولي الأمر يكتب الـ PIN عشان 30 دقيقة زيادة."});
@@ -193,8 +194,38 @@ function Btn({ title, onPress, kind, small, disabled }) {
 }
 const fmtMin = (sec) => `${Math.floor(sec / 60)}m`;
 
+// The signed-in uid, so a lock screen can send a request without threading it through.
+let MY_UID = '';
+
+// On the lock screen the child has no way out except the PIN, so give them one honest path:
+// ask the parent for more time. A failed send says so instead of looking like it worked.
+function AskMore({ minutes }) {
+  const [state, setState] = useState('');
+  const mins = minutes || 15;
+  return (
+    <View style={{ alignItems: 'center', marginTop: 14 }}>
+      <Pressable
+        onPress={async () => {
+          if (state === 'sending' || state === 'sent') return;
+          setState('sending');
+          try {
+            if (!MY_UID) throw new Error('no user');
+            await ChatStore.askParent(MY_UID, { id: 't' + Date.now(), kind: 'time', minutes: mins, pkg: '', name: mins + ' minutes' });
+            setState('sent');
+          } catch (e) { setState('failed'); }
+        }}
+        style={({ pressed }) => [{ paddingHorizontal: 20, paddingVertical: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.92)', borderWidth: 1, borderColor: 'rgba(58,42,42,.14)' }, pressed && { opacity: 0.75 }]}>
+        <Text style={{ color: '#3A2A2A', fontSize: 15, fontWeight: '700' }}>Ask your parent for {mins} more minutes</Text>
+      </Pressable>
+      {state === 'sending' ? <Text style={{ color: '#8A7370', fontSize: 13, marginTop: 8 }}>Sending…</Text> : null}
+      {state === 'sent' ? <Text style={{ color: '#1F8A5B', fontSize: 13, marginTop: 8 }}>Sent. Your parent will see it.</Text> : null}
+      {state === 'failed' ? <Text style={{ color: '#E5484D', fontSize: 13, marginTop: 8 }}>Not sent. Check the internet.</Text> : null}
+    </View>
+  );
+}
+
 // ---------- PIN pad ----------
-function PinPad({ title, subtitle, onDone, onCancel, error, tone }) {
+function PinPad({ title, subtitle, onDone, onCancel, error, tone, extra }) {
   const [v, setV] = useState('');
   const press = (k) => {
     if (k === '<') return setV((x) => x.slice(0, -1));
@@ -233,6 +264,7 @@ function PinPad({ title, subtitle, onDone, onCancel, error, tone }) {
       {onCancel && (kid
         ? <Pressable onPress={onCancel} style={({ pressed }) => [{ paddingHorizontal: 22, paddingVertical: 11, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.85)', borderWidth: 1, borderColor: 'rgba(58,42,42,.12)' }, pressed && { opacity: 0.7 }]}><Text style={{ color: ink, fontSize: 15, fontWeight: '600' }}>{tr('Cancel')}</Text></Pressable>
         : <Btn title={tr('Cancel')} kind="ghost" small onPress={onCancel} />)}
+      {extra || null}
     </Animated.View>
   );
   if (!kid) return pad;
@@ -317,6 +349,7 @@ function WebApp() {
   const kidNeedParent = (fn) => { setKidErr(''); setKidPin(() => fn); };
   useEffect(() => { const t = setTimeout(() => setSplash(false), 1700); const u = ChatStore.onAuth((x) => setAuthUser(x || null)); return () => { clearTimeout(t); u && u(); }; }, []);
   useEffect(() => {
+    MY_UID = authUser ? authUser.uid : '';
     if (!authUser) return undefined;
     let prof = null; let busy = false;
     const key = 'sg_sched_' + authUser.uid;
@@ -726,7 +759,7 @@ function NativeWebApp() {
   if (!hasPin && SG.available) { LANG = 'en'; T = PAL.light; s = STYLES.light; return <Shell><SetupPin onSet={(p) => { SG.setPin(p); setHasPin(true); }} /></Shell>; }
   if (locked) {
     LANG = 'en'; T = PAL.light; s = STYLES.light;
-    return <Shell><PinPad title={bed ? 'Bedtime' : 'Time is up'} subtitle={bed ? 'Ask a parent to enter the PIN for 30 more minutes.' : 'Ask a parent to enter the PIN for 15 more minutes.'} error={pinErr}
+    return <Shell><PinPad title={bed ? 'Bedtime' : 'Time is up'} subtitle={bed ? 'The phone rests during bedtime. A parent PIN gives 30 more minutes.' : 'The daily limit is used up. A parent PIN gives 15 more minutes.'} error={pinErr} extra={<AskMore minutes={bed ? 30 : 15} />}
       onDone={(p) => { if (SG.checkPin(p)) { if (bed) SG.addBedtimePass(30); else SG.addBonusMinutes(15); setPinErr(''); } else setPinErr('Wrong PIN'); }} /></Shell>;
   }
   const pre = 'window.__SGAPP=true;window.__SGSTATE=' + JSON.stringify({ native: SG.available }) + ';true;';
@@ -805,7 +838,7 @@ function NativeApp() {
     const bed = info.lock === 'bedtime';
     return (
       <Shell>
-        <PinPad title={bed ? 'Bedtime' : 'Time is up'} subtitle={bed ? 'Ask a parent to enter the PIN for 30 more minutes.' : 'Ask a parent to enter the PIN for 15 more minutes.'} error={pinErr}
+        <PinPad title={bed ? 'Bedtime' : 'Time is up'} subtitle={bed ? 'The phone rests during bedtime. A parent PIN gives 30 more minutes.' : 'The daily limit is used up. A parent PIN gives 15 more minutes.'} error={pinErr} extra={<AskMore minutes={bed ? 30 : 15} />}
           onDone={(p) => { if (SG.checkPin(p)) { if (bed) SG.addBedtimePass(30); else SG.addBonusMinutes(15); setPinErr(''); } else setPinErr('Wrong PIN'); }} />
       </Shell>
     );
@@ -1566,6 +1599,9 @@ function ChildHome({ info, uid, needParent, lang, onLang, theme, onTheme, onOpen
         if (answered.current[id]) return;
         answered.current[id] = true;
         const a = ans[id] || {};
+        if (a.answer === 'yes' && a.kind === 'time') {
+          try { SG.addBonusMinutes(a.minutes || 15); } catch (e) { }
+        }
         if (a.answer === 'yes' && a.pkg) {
           let cur = [];
           try { cur = JSON.parse(SG.deviceOwnerInfo() || '{}').approved || []; } catch (e) { cur = []; }
@@ -1695,9 +1731,11 @@ function ChildHome({ info, uid, needParent, lang, onLang, theme, onTheme, onOpen
   const askFor = (pkg) => {
     const c = CATALOG.filter((x) => x.pkg === pkg)[0];
     const name = (c && c.en) || pkg;
-    setStoreMsg({ pkg, kind: 'sent' });
-    if (!uid) { setStoreMsg({ pkg, kind: 'ask' }); return; }
-    ChatStore.askParent(uid, { id: 'a' + Date.now() + Math.random().toString(36).slice(2, 6), kind: 'app', pkg, name }).catch(() => setStoreMsg({ pkg, kind: 'ask' }));
+    if (!uid) { setStoreMsg({ pkg, kind: 'failed' }); return; }
+    setStoreMsg({ pkg, kind: 'sending' });
+    ChatStore.askParent(uid, { id: 'a' + Date.now() + Math.random().toString(36).slice(2, 6), kind: 'app', pkg, name })
+      .then(() => setStoreMsg({ pkg, kind: 'sent' }))
+      .catch(() => setStoreMsg({ pkg, kind: 'failed' }));
   };
   const askInstall = (pkg) => {
     needParent(() => {
@@ -1815,7 +1853,9 @@ function ChildHome({ info, uid, needParent, lang, onLang, theme, onTheme, onOpen
                           {msg === 'opened' ? <Text style={{ color: K.sub, fontSize: 11.5, marginTop: 3 }} numberOfLines={2}>{L('Play Store is open. Install it there within 5 minutes.', 'المتجر اتفتح. ثبّته من هناك في خلال ٥ دقايق.')}</Text> : null}
                           {msg === 'cannot' ? <Text style={{ color: K.sub, fontSize: 11.5, marginTop: 3 }} numberOfLines={2}>{L('This phone is not set up as the child phone yet, so installing cannot work.', 'الموبايل ده لسه مش متظبط كموبايل الطفل، فالتثبيت مش هيشتغل.')}</Text> : null}
                           {msg === 'ask' ? <Text style={{ color: K.sub, fontSize: 11.5, marginTop: 3 }} numberOfLines={2}>{L('Ask your parent to allow it.', 'اطلب من ولي أمرك يسمح بيه.')}</Text> : null}
+                          {msg === 'sending' ? <Text style={{ color: K.sub, fontSize: 11.5, marginTop: 3 }} numberOfLines={2}>{L('Sending…', 'بيبعت…')}</Text> : null}
                           {msg === 'sent' ? <Text style={{ color: K.sub, fontSize: 11.5, marginTop: 3 }} numberOfLines={2}>{L('Sent. Your parent will see it.', 'اتبعت. ولي أمرك هيشوف الطلب.')}</Text> : null}
+                          {msg === 'failed' ? <Text style={{ color: K.accent, fontSize: 11.5, marginTop: 3, fontWeight: '700' }} numberOfLines={2}>{L('Not sent. Check the internet and try again.', 'ماتبعتش. اتأكد من النت وجرب تاني.')}</Text> : null}
                           {msg === 'yes' ? <Text style={{ color: '#1F8A5B', fontSize: 11.5, marginTop: 3, fontWeight: '700' }} numberOfLines={2}>{L('Your parent allowed it.', 'ولي أمرك سمح بيه.')}</Text> : null}
                           {msg === 'no' ? <Text style={{ color: K.accent, fontSize: 11.5, marginTop: 3, fontWeight: '700' }} numberOfLines={2}>{L('Your parent said not now.', 'ولي أمرك قال مش دلوقتي.')}</Text> : null}
                         </View>
@@ -3854,6 +3894,9 @@ function Family({ onGo }) {
   const topApps = Object.entries(agg).sort((a, b) => b[1] - a[1]).slice(0, 5);
   // What the child asked for, waiting on this screen. Answering writes to controls/{childUid}
   // and the child phone applies it; the ask disappears once it has been read there.
+  // Today per app: the limit the parent set, against what the phone counted today.
+  const usageToday = (dev && dev.usage) || {};
+  const limApps = Object.keys(lims).map((p) => ({ p, lim: lims[p], used: usageToday[p] || 0, l: ((apps.filter((a) => a.p === p)[0] || {}).l) || p })).sort((a, b) => b.used - a.used);
   const asks = Object.keys((dev && dev.asks) || {}).map((id) => ({ id, ...(dev.asks[id] || {}) })).filter((a) => a && a.pkg);
   const ok = (v) => <View style={[s.badge, !v && s.badgeRed, { alignSelf: 'flex-start', marginTop: 0 }]}><Text style={s.badgeText}>{v ? '● On' : '● Off'}</Text></View>;
   const tagRow = (key, list) => (
@@ -3893,9 +3936,22 @@ function Family({ onGo }) {
                 <Text style={s.sub}>{a.kind === 'time' ? tr('More time') : tr('An app')} · {a.pkg}</Text>
               </View>
               <View style={s.row}>
-                <Btn small title={tr('Allow')} onPress={() => ChatStore.answerAsk(kid, a.id, 'yes', a.pkg, a.name)} />
-                <Btn small kind="ghost" title={tr('Not now')} onPress={() => ChatStore.answerAsk(kid, a.id, 'no', a.pkg, a.name)} />
+                <Btn small title={tr('Allow')} onPress={() => ChatStore.answerAsk(kid, a.id, 'yes', a)} />
+                <Btn small kind="ghost" title={tr('Not now')} onPress={() => ChatStore.answerAsk(kid, a.id, 'no', a)} />
               </View>
+            </View>
+          ))}
+        </Glass>
+      ) : null}
+
+      {limApps.length ? (
+        <Glass>
+          <Text style={s.h2}>{tr('Today per app')}</Text>
+          <Text style={s.sub}>{tr('Time used today against the limit you set for each app.')}</Text>
+          {limApps.map((x) => (
+            <View key={x.p} style={[s.rowBetween, { marginTop: 8 }]}>
+              <Text style={[s.p, { flex: 1 }]} numberOfLines={1}>{x.l}</Text>
+              <Text style={s.p}>{Math.floor(x.used / 60)}m / {x.lim}m</Text>
             </View>
           ))}
         </Glass>
@@ -3906,6 +3962,8 @@ function Family({ onGo }) {
         {dev ? (<>
           <View style={s.rowBetween}><Text style={s.p}>Protection</Text>{ok(dev.svc)}</View>
           <View style={s.rowBetween}><Text style={s.p}>Uninstall lock</Text>{ok(dev.admin)}</View>
+          <View style={s.rowBetween}><Text style={s.p}>{tr('Phone owner')}</Text>{ok(dev.owner)}</View>
+          <View style={s.rowBetween}><Text style={s.p}>{tr('Notification access')}</Text>{ok(dev.notif)}</View>
           <View style={s.rowBetween}><Text style={s.p}>Used today</Text><Text style={s.h2}>{fmtHM(dev.used || 0)}</Text></View>
           {ageH !== null && ageH > 3 && <Text style={s.err}>Phone not heard from for {Math.floor(ageH)}h</Text>}
         </>) : <Text style={s.sub}>Not reported yet</Text>}

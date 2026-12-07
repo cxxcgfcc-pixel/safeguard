@@ -30,7 +30,14 @@ async function beat(profile, apps, withApps) {
   const raw = await AsyncStorage.getItem('bb:' + day);
   let base = raw === null ? null : Number(raw);
   if (base === null || base > blockedNow) { base = blockedNow; await AsyncStorage.setItem('bb:' + day, String(base)); }
-  const info = { name: profile.name, svc: SG.isServiceEnabled(), admin: SG.isAdminActive(), used: SG.getUsedSeconds(), limit: SG.getLimitMinutes(), blocked: blockedNow, lock: SG.getLockReason(), top };
+  // Extra phone state so a parent can see why installing or blocking is not working.
+  let own = {};
+  try { own = JSON.parse(SG.deviceOwnerInfo() || '{}'); } catch (e) { own = {}; }
+  const info = {
+    name: profile.name, svc: SG.isServiceEnabled(), admin: SG.isAdminActive(),
+    used: SG.getUsedSeconds(), limit: SG.getLimitMinutes(), blocked: blockedNow, lock: SG.getLockReason(), top,
+    owner: !!own.owner, notif: !!own.notifAccess, usage,
+  };
   if (withApps) info.apps = apps;
   await ChatStore.writeHeartbeat(profile.uid, profile.parentUid, info, day, { used: info.used, blocked: blockedNow - base, top });
 }

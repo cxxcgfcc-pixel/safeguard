@@ -252,8 +252,10 @@ export const askParent = (childUid, ask) =>
   setDoc(doc(db, 'devices', childUid), { ['asks.' + ask.id]: { ...ask, at: Date.now() } }, { merge: true });
 export const clearAsk = (childUid, id) =>
   setDoc(doc(db, 'devices', childUid), { ['asks.' + id]: deleteField() }, { merge: true });
-export const answerAsk = (childUid, id, answer, pkg, name) =>
-  setDoc(doc(db, 'controls', childUid), { ['askAnswers.' + id]: { answer, pkg: pkg || '', name: name || '', at: Date.now() } }, { merge: true });
+export const answerAsk = (childUid, id, answer, ask) => {
+  const a = ask || {};
+  return setDoc(doc(db, 'controls', childUid), { ['askAnswers.' + id]: { answer, pkg: a.pkg || '', name: a.name || '', kind: a.kind || 'app', minutes: a.minutes || 0, at: Date.now() } }, { merge: true });
+};
 
 // ---- reactions and "delete for everyone" (needs the rules in firestore-rules-additions.txt)
 export const reactMessage = (chatId, kind, id, uid, emoji, remove) =>
