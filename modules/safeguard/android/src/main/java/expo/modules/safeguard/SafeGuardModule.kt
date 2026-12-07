@@ -77,5 +77,21 @@ class SafeGuardModule : Module() {
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       ctx.startActivity(i)
     }
+
+    // ---- Device Owner: the child home, kiosk, app blocking. All of it no-ops without device owner.
+    Function("deviceOwnerInfo") { DeviceOwner.info(ctx) }
+    Function("isDeviceOwner") { DeviceOwner.isOwner(ctx) }
+    Function("setChildHome") { on: Boolean -> DeviceOwner.applyChildHome(ctx, appContext.currentActivity, on) }
+    Function("startKiosk") { allow: List<String> -> DeviceOwner.startKiosk(ctx, appContext.currentActivity, allow) }
+    Function("stopKiosk") { DeviceOwner.stopKiosk(ctx, appContext.currentActivity) }
+    Function("setBlockedApps") { pkgs: List<String> -> DeviceOwner.hideApps(ctx, pkgs) }
+    Function("getBlockedApps") { org.json.JSONArray(Store.blockedPkgs(ctx).sorted()).toString() }
+    Function("launchApp") { pkg: String -> DeviceOwner.launchApp(ctx, pkg) }
+    Function("setImmersive") { on: Boolean -> DeviceOwner.immersive(appContext.currentActivity, on) }
+    Function("setStatusBarOff") { on: Boolean -> DeviceOwner.setStatusBarOff(ctx, on) }
+    Function("setKeyguardOff") { on: Boolean -> DeviceOwner.setKeyguardOff(ctx, on) }
+    Function("setUninstallBlocked") { on: Boolean -> DeviceOwner.setUninstallBlocked(ctx, on) }
+    Function("releaseDeviceOwner") { DeviceOwner.release(ctx, appContext.currentActivity) }
+    Function("allowAdminRemoval") { DeviceOwner.allowAdminRemoval(ctx) }
   }
 }

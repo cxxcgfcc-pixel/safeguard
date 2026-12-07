@@ -30,3 +30,19 @@ export const getAppUsageJson = safe('getAppUsageJson', '{}');
 export const setAllowedWords = safe('setAllowedWords', undefined);
 export const setPinHash = safe('setPinHash', undefined);
 export const getLaunchableApps = safe('getLaunchableApps', '[]');
+
+// ---- Device Owner (Android only; every call returns a harmless default without it)
+export const deviceOwnerInfo = safe('deviceOwnerInfo', '{}');
+export const isDeviceOwner = safe('isDeviceOwner', false);
+export const setChildHome = safe('setChildHome', false);
+export const startKiosk = safe('startKiosk', false);
+export const stopKiosk = safe('stopKiosk', false);
+export const setBlockedApps = safe('setBlockedApps', 0);
+export const getBlockedApps = safe('getBlockedApps', '[]');
+export const launchApp = safe('launchApp', false);
+export const setImmersive = safe('setImmersive', undefined);
+export const setStatusBarOff = safe('setStatusBarOff', false);
+export const setKeyguardOff = safe('setKeyguardOff', false);
+export const setUninstallBlocked = safe('setUninstallBlocked', false);
+export const releaseDeviceOwner = safe('releaseDeviceOwner', false);
+export const allowAdminRemoval = safe('allowAdminRemoval', false);

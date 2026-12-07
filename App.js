@@ -207,6 +207,28 @@ function WebApp() {
   }, [authUser]);
   if (splash || authUser === undefined) return <Shell theme={theme} hideTools><Splash /></Shell>;
   if (!authUser) return <Shell theme={theme} onToggleTheme={toggleTheme} lang={lang} onToggleLang={toggleLang}><View style={{ flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' }}><AuthScreen /></View></Shell>;
+  if (childHome) {
+    const leave = () => needParent(() => { SG.setChildHome(false); SG.stopKiosk(); SG.setImmersive(false); setChildHome(false); setChildTab(null); });
+    if (childTab) {
+      return (
+        <View style={s.root}>
+          <StatusBar hidden />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: SAFE_TOP + 10, paddingHorizontal: 14, paddingBottom: 6 }}>
+            <Pressable onPress={() => setChildTab(null)} style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: T.fill, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={20} color={T.text} /></Pressable>
+            <Text style={s.h2}>{childTab === 'chat' ? 'Chat and groups' : brand()}</Text>
+          </View>
+          <View style={{ flex: 1 }}>{childTab === 'chat' && <Chat needParent={needParent} onRoom={() => { }} sec="chats" onHome={() => setChildTab(null)} />}</View>
+        </View>
+      );
+    }
+    return (
+      <View style={{ flex: 1 }}>
+        <StatusBar hidden />
+        <ChildHome info={info} onOpen={(t) => setChildTab(t)} onExit={leave} />
+      </View>
+    );
+  }
+
   return (
     <Shell theme={theme} onToggleTheme={toggleTheme} lang={lang} onToggleLang={toggleLang} hideTools={inRoom && tab === 'chat'}>
       <View style={{ flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
@@ -521,7 +543,12 @@ function NativeWebApp() {
   const [key, setKey] = useState(0);
   const [info, setInfo] = useState({ used: 0, allowed: 3600, limit: 60, svc: false, admin: false, blocked: 0, lock: '' });
   const [pinErr, setPinErr] = useState('');
-  useEffect(() => { setHasPin(SG.hasPin()); setReady(true); }, []);
+  useEffect(() => {
+    setHasPin(SG.hasPin());
+    setReady(true);
+    // A phone provisioned as SafeGuard's own opens straight into the child home.
+    try { const d = JSON.parse(SG.deviceOwnerInfo() || '{}'); if (d && d.owner && d.childHome) setChildHome(true); } catch (e) { }
+  }, []);
   useEffect(() => {
     const read = () => ({ used: SG.getUsedSeconds(), allowed: SG.getAllowedSeconds(), limit: SG.getLimitMinutes(), svc: SG.isServiceEnabled(), admin: SG.isAdminActive(), blocked: SG.getBlockedCount(), lock: SG.getLockReason(), native: SG.available });
     const push = () => { const st = read(); setInfo(st); if (ref.current) ref.current.injectJavaScript('window.__SGSTATE=' + JSON.stringify(st) + ';window.dispatchEvent(new Event("sgstate"));true;'); };
@@ -593,6 +620,8 @@ function NativeApp() {
   const [now, setNow] = useState(Date.now());
   const [changing, setChanging] = useState(false);
   const [inRoom, setInRoom] = useState(false);
+  const [childHome, setChildHome] = useState(false);
+  const [childTab, setChildTab] = useState(null);
   const [theme, setTheme] = useState(WEB ? 'light' : 'dark');
   const [lang, setLang] = useState('en');
   LANG = lang;
@@ -747,6 +776,177 @@ function SetupPin({ onSet }) {
         else if (p === first) onSet(p);
         else { setErr('PINs did not match, start again'); setFirst(null); }
       }} />
+  );
+}
+
+// ---------- Child home (device owner) ----------
+// On a phone provisioned with SafeGuard as its owner, this replaces the tab shell for the child:
+// its own clock, its own app grid, its own look, and no way into settings.
+const KIDC = ['#5E5CE6', '#FF6B5B', '#30B27A', '#BF5AF2', '#FF9F0A', '#32ADE6', '#FF375F', '#27D3B5'];
+const SKIP_PKGS = ['com.android.settings', 'com.android.systemui', 'com.android.vending', 'com.google.android.gms', 'com.google.android.gsf', 'com.android.packageinstaller', 'com.google.android.packageinstaller'];
+
+function ChildHome({ info, onOpen, onExit }) {
+  const [apps, setApps] = useState([]);
+  const [now, setNow] = useState(Date.now());
+  const taps = useRef([]);
+  useEffect(() => {
+    try {
+      const list = JSON.parse(SG.getLaunchableApps() || '[]').filter((a) => a && a.pkg && a.pkg !== 'com.safeguard.app' && SKIP_PKGS.indexOf(a.pkg) < 0);
+      list.sort((a, b) => String(a.label || '').localeCompare(String(b.label || ''), 'ar'));
+      setApps(list);
+    } catch (e) { setApps([]); }
+    try { SG.setImmersive(true); } catch (e) { }
+  }, []);
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(id); }, []);
+  const d = new Date(now);
+  const left = Math.max(0, (info.allowed || 0) - (info.used || 0));
+  const pct = Math.min(1, (info.used || 0) / Math.max(1, info.allowed || 1));
+  // Five quick taps on the name is the parent's way in. It then asks for the PIN.
+  const tapBrand = () => {
+    const t = Date.now();
+    taps.current = taps.current.filter((x) => t - x < 4000).concat([t]);
+    if (taps.current.length >= 5) { taps.current = []; onExit(); }
+  };
+  const R = 30, C = 2 * Math.PI * R;
+  return (
+    <View style={{ flex: 1, backgroundColor: T.bg }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingTop: SAFE_TOP + 16, paddingBottom: 24 }}>
+        <View style={{ alignItems: 'center', marginBottom: 4 }}>
+          <Text style={{ color: T.text, fontSize: 52, fontWeight: '800' }}>{String(d.getHours()).padStart(2, '0')}:{String(d.getMinutes()).padStart(2, '0')}</Text>
+          <Text style={{ color: T.sub, fontSize: 13, marginTop: 2 }}>{d.toLocaleDateString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: T.fill, borderRadius: 20, padding: 14, marginBottom: 14 }}>
+          <View style={{ width: 68, height: 68, alignItems: 'center', justifyContent: 'center' }}>
+            <Svg width={68} height={68} style={{ transform: [{ rotate: '-90deg' }] }}>
+              <Circle cx={34} cy={34} r={R} stroke={T.ring} strokeWidth={7} fill="none" />
+              <Circle cx={34} cy={34} r={R} stroke={T.ringOn} strokeWidth={7} fill="none" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - pct)} />
+            </Svg>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: T.text, fontSize: 17, fontWeight: '700' }}>{fmtMin(left)}</Text>
+            <Text style={{ color: T.sub, fontSize: 12, marginTop: 2 }}>{tr('left today')}</Text>
+          </View>
+          <View style={{ backgroundColor: T.fill, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4 }}><Text style={{ color: T.ok, fontSize: 11, fontWeight: '800' }}>SafeGuard</Text></View>
+        </View>
+        <Pressable onPress={() => onOpen('chat')} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: T.fab, borderRadius: 20, padding: 16, marginBottom: 18 }, pressed && { opacity: 0.92 }]}>
+          <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><Icon name="chat" size={22} color="#fff" /></View>
+          <View style={{ flex: 1 }}>
+            <RNText style={{ color: '#fff', fontSize: 16, fontWeight: '800' }}>{tr('Chat')}</RNText>
+            <RNText style={{ color: 'rgba(255,255,255,.85)', fontSize: 12, marginTop: 2 }}>{tr('Chat and groups')}</RNText>
+          </View>
+          <Icon name="next" size={18} color="#fff" />
+        </Pressable>
+        <Text style={{ color: T.sub, fontSize: 12, fontWeight: '700', marginBottom: 8, letterSpacing: 0.4 }}>{tr('Apps')}</Text>
+        {apps.length === 0
+          ? <Text style={{ color: T.sub, fontSize: 13 }}>{tr('No other apps on this phone.')}</Text>
+          : <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+            {apps.map((a, i) => (
+              <Pressable key={a.pkg} onPress={() => SG.launchApp(a.pkg)} style={({ pressed }) => [{ width: '25%', alignItems: 'center', paddingVertical: 10 }, pressed && { opacity: 0.7 }]}>
+                <View style={{ width: 54, height: 54, borderRadius: 17, backgroundColor: KIDC[i % KIDC.length], alignItems: 'center', justifyContent: 'center' }}>
+                  <RNText style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>{String(a.label || '?').trim().charAt(0)}</RNText>
+                </View>
+                <RNText numberOfLines={1} style={{ color: T.text, fontSize: 11, marginTop: 6, maxWidth: 74, textAlign: 'center' }}>{a.label}</RNText>
+              </Pressable>
+            ))}
+          </View>}
+      </ScrollView>
+      <Pressable onPress={tapBrand} style={{ alignItems: 'center', paddingBottom: 14 }}>
+        <RNText style={{ color: T.sub, fontSize: 11, fontWeight: '700', letterSpacing: 0.6 }}>{brand()}</RNText>
+      </Pressable>
+    </View>
+  );
+}
+
+// ---------- Device Owner card (parent side, Protect tab) ----------
+function DeviceOwnerCard({ needParent }) {
+  const [st, setSt] = useState(null);
+  const [pick, setPick] = useState(false);
+  const [apps, setApps] = useState([]);
+  const [sel, setSel] = useState([]);
+  const [note, setNote] = useState('');
+  const read = () => { try { setSt(JSON.parse(SG.deviceOwnerInfo() || '{}')); } catch (e) { setSt({}); } };
+  useEffect(() => {
+    read();
+    try { setSel(JSON.parse(SG.getBlockedApps() || '[]')); } catch (e) { }
+    const id = setInterval(read, 2500);
+    return () => clearInterval(id);
+  }, []);
+  const ownerNow = !!(st && st.owner);
+  // A device owner admin is not removable by default; allow it so adb can also drop it.
+  useEffect(() => { if (ownerNow) SG.allowAdminRemoval(); }, [ownerNow]);
+  if (!SG.available) return null;
+  const owner = ownerNow;
+  const cmd = 'adb shell dpm set-device-owner ' + ((st && st.adminComponent) || 'com.safeguard.app/expo.modules.safeguard.SafeGuardAdmin');
+  const copy = () => { Clipboard.setStringAsync(cmd).then(() => setNote(tr('Copied'))).catch(() => { }); };
+  const openPick = () => {
+    try {
+      const list = JSON.parse(SG.getLaunchableApps() || '[]').filter((a) => a && a.pkg && a.pkg !== 'com.safeguard.app');
+      list.sort((a, b) => String(a.label || '').localeCompare(String(b.label || ''), 'ar'));
+      setApps(list);
+    } catch (e) { setApps([]); }
+    setPick(true);
+  };
+  const toggle = (pkg) => setSel((cur) => (cur.indexOf(pkg) > -1 ? cur.filter((x) => x !== pkg) : cur.concat([pkg])));
+
+  if (pick) {
+    return (
+      <Glass>
+        <Text style={s.h2}>{tr('Apps the child cannot open')}</Text>
+        <Text style={s.sub}>{tr('Picked apps disappear from the phone. Untick to give one back.')}</Text>
+        <View style={{ height: 8 }} />
+        {apps.map((a) => (
+          <Pressable key={a.pkg} onPress={() => toggle(a.pkg)} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9 }, pressed && { opacity: 0.7 }]}>
+            <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: sel.indexOf(a.pkg) > -1 ? T.accent : T.border2, backgroundColor: sel.indexOf(a.pkg) > -1 ? T.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+              {sel.indexOf(a.pkg) > -1 ? <Icon name="check" size={13} color="#fff" sw={3} /> : null}
+            </View>
+            <Text style={{ color: T.text, fontSize: 15, flex: 1 }} numberOfLines={1}>{a.label}</Text>
+          </Pressable>
+        ))}
+        <View style={[s.row, { marginTop: 10 }]}>
+          <Btn small kind="ghost" title={tr('Cancel')} onPress={() => setPick(false)} />
+          <Btn small title={tr('Save')} onPress={() => needParent(() => { SG.setBlockedApps(sel); setPick(false); read(); })} />
+        </View>
+      </Glass>
+    );
+  }
+
+  return (
+    <Glass>
+      <Text style={s.h2}>{tr('3. Locked home (Device Owner)')}</Text>
+      <Text style={s.sub}>{tr('Turns SafeGuard into the phone itself for the child: its own home screen and app grid, no stock Android shell, no uninstall, and no way out without the parent PIN.')}</Text>
+      <View style={[s.badge, !owner && s.badgeRed, { alignSelf: 'flex-start', marginVertical: 8 }]}><Text style={s.badgeText}>{owner ? '● ' + tr('Device owner') : '● ' + tr('Not set up')}</Text></View>
+      {!owner ? (<>
+        <Text style={s.p}>{tr('This is a one-time setup on a freshly reset phone, from a computer with adb. The app cannot give itself this power, by design.')}</Text>
+        <View style={{ backgroundColor: T.fill, borderRadius: 12, padding: 10, marginVertical: 8 }}>
+          <Text style={{ color: T.text, fontSize: 11.5, fontFamily: Platform.OS === 'android' ? 'monospace' : undefined }}>{cmd}</Text>
+        </View>
+        <View style={s.row}><Btn small kind="ghost" title={tr('Copy')} onPress={copy} /><Btn small kind="ghost" title={tr('App info')} onPress={() => SG.openAppInfo()} /></View>
+        {!!note && <Text style={s.sub}>{note}</Text>}
+      </>) : (<>
+        <View style={s.rowBetween}><Text style={s.p}>{tr('Home app')}</Text><Text style={s.p}>{st.home ? '● ' + tr('Yes') : '○ ' + tr('No')}</Text></View>
+        <View style={s.rowBetween}><Text style={s.p}>{tr('Locked home for the child')}</Text><Text style={s.p}>{st.childHome ? '● ' + tr('On') : '○ ' + tr('Off')}</Text></View>
+        <View style={s.rowBetween}><Text style={s.p}>{tr('Kiosk lock')}</Text><Text style={s.p}>{st.lockTask ? '● ' + tr('Locked') : '○ ' + tr('Open')}</Text></View>
+        <View style={[s.row, { marginTop: 10 }]}>
+          <Btn small title={st.childHome ? tr('Turn child home off') : tr('Turn child home on')} onPress={() => needParent(() => { SG.setChildHome(!st.childHome); read(); })} />
+        </View>
+        <View style={[s.row, { marginTop: 8 }]}>
+          <Btn small kind="ghost" title={tr('Start kiosk')} onPress={() => needParent(() => { SG.startKiosk(sel); read(); })} />
+          <Btn small kind="ghost" title={tr('Stop kiosk')} onPress={() => needParent(() => { SG.stopKiosk(); read(); })} />
+        </View>
+        <View style={[s.row, { marginTop: 8 }]}>
+          <Btn small kind="ghost" title={tr('Apps to block') + ' (' + (st.blocked || []).length + ')'} onPress={() => needParent(openPick)} />
+        </View>
+        <Text style={s.sub}>{tr('The device lock screen itself cannot be replaced without a custom ROM; this can only switch it off so the child lands straight in SafeGuard.')}</Text>
+        <View style={[s.row, { marginTop: 10 }]}>
+          <Btn small kind="ghost" title={tr('Remove device owner')} onPress={() => needParent(() => {
+            Alert.alert(tr('Remove device owner?'), tr('The phone goes back to normal Android and the child home stops. You can set it up again later.'), [
+              { text: tr('Cancel'), style: 'cancel' },
+              { text: tr('Remove'), style: 'destructive', onPress: () => { SG.releaseDeviceOwner(); read(); } },
+            ]);
+          })} />
+        </View>
+      </>)}
+    </Glass>
   );
 }
 
@@ -2519,6 +2719,8 @@ function Protect({ info, parent, needParent, onChangePin }) {
         <View style={[s.badge, !info.admin && s.badgeRed, { alignSelf: 'flex-start', marginVertical: 8 }]}><Text style={s.badgeText}>{info.admin ? '● On' : '● Off'}</Text></View>
         {!info.admin && <Btn small title="Turn on" onPress={() => needParent(() => SG.requestAdmin())} />}
       </Glass>
+
+      <DeviceOwnerCard needParent={needParent} />
 
       <Glass>
         <Text style={s.h2}>Parent PIN</Text>

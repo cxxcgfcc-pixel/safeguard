@@ -5,3 +5,8 @@ export const getUsedSeconds = () => 0, getAllowedSeconds = () => 3600, getLimitM
 export const openAccessibilitySettings = n, openAppInfo = n, setLimitMinutes = n, setExtraKeywords = n, addBonusMinutes = n, resetUsage = n, setPin = n, requestAdmin = n;
 export const setBedtime = n, addBedtimePass = n, setAppLimits = n, setAllowedWords = n, setPinHash = n;
 export const getLockReason = () => '', getAppUsageJson = () => '{}', getLaunchableApps = () => '[]';
+
+export const deviceOwnerInfo = () => '{}', isDeviceOwner = () => false, setChildHome = () => false;
+export const startKiosk = () => false, stopKiosk = () => false, setBlockedApps = () => 0, getBlockedApps = () => '[]';
+export const launchApp = () => false, setImmersive = n, setStatusBarOff = () => false, setKeyguardOff = () => false, setUninstallBlocked = () => false;
+export const releaseDeviceOwner = () => false, allowAdminRemoval = () => false;

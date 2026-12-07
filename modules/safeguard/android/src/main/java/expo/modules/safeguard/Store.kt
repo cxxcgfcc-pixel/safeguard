@@ -88,4 +88,12 @@ object Store {
   fun setAllowedWords(ctx: Context, v: List<String>) = p(ctx).edit().putStringSet("allowedWords", v.toSet()).apply()
 
   fun setPinHash(ctx: Context, h: String) = p(ctx).edit().putString("pinHash", h).apply()
+
+  // ---- device owner state: the child home, the apps to block, the apps we hid ----
+  fun childHome(ctx: Context): Boolean = p(ctx).getBoolean("childHome", false)
+  fun setChildHome(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("childHome", v).apply()
+  fun blockedPkgs(ctx: Context): Set<String> = p(ctx).getStringSet("blockedPkgs", emptySet()) ?: emptySet()
+  fun setBlockedPkgs(ctx: Context, v: List<String>) = p(ctx).edit().putStringSet("blockedPkgs", v.toSet()).apply()
+  fun hiddenPkgs(ctx: Context): Set<String> = p(ctx).getStringSet("hiddenPkgs", emptySet()) ?: emptySet()
+  fun setHiddenPkgs(ctx: Context, v: List<String>) = p(ctx).edit().putStringSet("hiddenPkgs", v.toSet()).apply()
 }
