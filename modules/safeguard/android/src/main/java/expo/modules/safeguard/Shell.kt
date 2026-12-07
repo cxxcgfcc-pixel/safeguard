@@ -50,31 +50,37 @@ object Shell {
 
   fun hasTorch(ctx: Context): Boolean = cameraWithFlash(ctx) != null
 
-  fun torch(ctx: Context, on: Boolean): Boolean = try {
-    val id = torchId ?: cameraWithFlash(ctx) ?: return false
-    torchId = id
-    val cm = ctx.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-    cm.setTorchMode(id, on)
-    true
-  } catch (e: Throwable) { false }
+  fun torch(ctx: Context, on: Boolean): Boolean {
+    return try {
+      val id = torchId ?: cameraWithFlash(ctx) ?: return false
+      torchId = id
+      val cm = ctx.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+      cm.setTorchMode(id, on)
+      true
+    } catch (e: Throwable) { false }
+  }
 
-  fun lockNow(ctx: Context): Boolean = try {
-    val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
-    if (!dpm.isDeviceOwnerApp(ctx.packageName)) return false
-    dpm.lockNow()
-    true
-  } catch (e: Throwable) { false }
+  fun lockNow(ctx: Context): Boolean {
+    return try {
+      val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+      if (!dpm.isDeviceOwnerApp(ctx.packageName)) return false
+      dpm.lockNow()
+      true
+    } catch (e: Throwable) { false }
+  }
 
   /** Screen brightness for SafeGuard's own window. Works without any permission. */
-  fun brightnessWindow(m: Module, percent: Int): Boolean = try {
-    val a = m.appContext.currentActivity ?: return false
-    a.runOnUiThread {
-      val lp = a.window.attributes
-      lp.screenBrightness = (percent.coerceIn(5, 100) / 100f)
-      a.window.attributes = lp
-    }
-    true
-  } catch (e: Throwable) { false }
+  fun brightnessWindow(m: Module, percent: Int): Boolean {
+    return try {
+      val a = m.appContext.currentActivity ?: return false
+      a.runOnUiThread {
+        val lp = a.window.attributes
+        lp.screenBrightness = (percent.coerceIn(5, 100) / 100f)
+        a.window.attributes = lp
+      }
+      true
+    } catch (e: Throwable) { false }
+  }
 
   /** Whole-phone brightness. Needs the one-time "modify system settings" grant. */
   fun brightnessSystem(ctx: Context, percent: Int): Boolean = try {

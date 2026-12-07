@@ -146,6 +146,11 @@ const ICONS = {
   'Start call guard': 'شغّل حماية المكالمات',
   'Blocking an incoming call from a number that is not on the list is best-effort: Android lets the phone ring first, and some phones do not allow it at all.': 'منع مكالمة جاية من رقم مش في القائمة بيحصل على قد ما نقدر: أندرويد بيخلي الموبايل يرن الأول، وفيه موبايلات مش بتسمح بيها خالص.',
   'Notification shade': 'لوحة الإشعارات',
+  'This device has no flashlight.': 'الجهاز ده مفيش فيه كشاف.',
+  'This phone has no panel for that.': 'التليفون ده مفيش فيه لوحة لكده.',
+  'Not in this build yet.': 'لسه مش موجود في النسخة دي.',
+  'Screen lock needs SafeGuard as device owner.': 'قفل الشاشة محتاج SafeGuard يكون مالك الجهاز.',
+  'Volume did not change on this device.': 'الصوت متغيرش على الجهاز ده.',
   'Connected. The child sees notifications inside SafeGuard.': 'متوصلة. الطفل بيشوف الإشعارات جوه SafeGuard.',
   'Not connected yet. Turn on SafeGuard in notification access so the shade shows real notifications.': 'مش متوصلة لسه. فعّل SafeGuard في صلاحية الوصول للإشعارات عشان اللوحة تعرض إشعارات حقيقية.',
   'Open notification access': 'افتح صلاحية الإشعارات',
@@ -1507,7 +1512,11 @@ function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onE
           brightness={bright} setBrightness={(v) => { setBright(v); try { SG.setBrightness(Math.round(v * 100)); } catch (e) { } }}
           volume={vol} setVolume={(v) => { setVol(v); if (!SG.setVolume(Math.round(v * 100))) setTip(tr('Volume did not change on this device.')); }}
           torch={torch} setTorch={(v) => { if (SG.setTorch(v)) setTorch(v); else setTip(tr('This device has no flashlight.')); }}
-          onPanel={(k) => { if (!SG.openPanel(k)) setTip(tr('This device has no panel for that.')); }}
+          onPanel={(k) => {
+            if (SG.openPanel(k)) return;
+            const hasPanel = ['wifi', 'bluetooth', 'airplane', 'data', 'volume', 'nfc', 'battery', 'focus', 'camera', 'clock', 'settings'].indexOf(k) >= 0;
+            setTip(tr(hasPanel ? 'This phone has no panel for that.' : 'Not in this build yet.'));
+          }}
           onLock={() => { if (SG.lockScreen()) setCc(false); else setTip(tr('Screen lock needs SafeGuard as device owner.')); }}
           tip={tip}
           onClose={() => { setCc(false); setTip(''); }}
