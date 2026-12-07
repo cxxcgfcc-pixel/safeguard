@@ -925,13 +925,13 @@ const KIDWALLS = ['stars', 'clouds', 'teddy', 'balloons', 'night'];
 function KidWall({ kind = 'stars', dark }) {
   const k = kind === 'night' || dark ? (kind === 'stars' || kind === 'night' ? 'night' : kind) : kind;
   const id = 'g' + k;
-  const stops = k === 'night' ? ['#1B1426', '#2C2140', '#3B2A52']
-    : k === 'clouds' ? ['#FFF7F0', '#E8F3FF', '#D8EAFF']
-      : k === 'teddy' ? ['#FFF7F0', '#FFE9D6', '#FFD9BE']
-        : k === 'balloons' ? ['#FFF7F0', '#FFEAF2', '#FFE0E8']
-          : ['#FFF7F0', '#FFEFE0', '#FFE0C6'];
+  const stops = k === 'night' ? ['#150F1F', '#2A1E3E', '#3E2C58']
+    : k === 'clouds' ? ['#FFF3E3', '#DCEDFF', '#BBDCFF']
+      : k === 'teddy' ? ['#FFF3E3', '#FFDCBE', '#FFC29A']
+        : k === 'balloons' ? ['#FFF3E3', '#FFD9E6', '#FFC2D6']
+          : ['#FFF3E3', '#FFDCC2', '#FFC49E'];
   const star = k === 'night' ? '#FFF6EE' : '#F5B301';
-  const SP = [[40, 120, 5], [96, 60, 3], [330, 90, 4], [300, 180, 3], [70, 300, 3.4], [350, 320, 4.6], [24, 430, 3], [250, 60, 2.6], [140, 210, 2.4], [200, 140, 3]];
+  const SP = [[40, 120, 8], [96, 60, 5], [330, 90, 6.5], [300, 180, 5], [70, 300, 5.5], [350, 320, 7], [24, 430, 5], [250, 60, 4.5], [140, 210, 4], [200, 140, 5], [180, 330, 4], [60, 520, 5]];
   return (
     <Svg width="100%" height="100%" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" style={{ position: 'absolute', top: 0, left: 0 }}>
       <Defs>
@@ -943,10 +943,10 @@ function KidWall({ kind = 'stars', dark }) {
       {(k === 'stars' || k === 'night') && (
         <G>
           {SP.map((p, i) => (
-            <Path key={i} d={'M' + p[0] + ' ' + (p[1] - p[2]) + ' l' + (p[2] * 0.34) + ' ' + (p[2] * 0.66) + ' l' + (p[2] * 0.66) + ' ' + (p[2] * 0.34) + ' l-' + (p[2] * 0.66) + ' ' + (p[2] * 0.34) + ' l-' + (p[2] * 0.34) + ' ' + (p[2] * 0.66) + ' l-' + (p[2] * 0.34) + ' -' + (p[2] * 0.66) + ' l-' + (p[2] * 0.66) + ' -' + (p[2] * 0.34) + ' l' + (p[2] * 0.66) + ' -' + (p[2] * 0.34) + ' z'} fill={star} opacity={0.85} />
+            <Path key={i} d={'M' + p[0] + ' ' + (p[1] - p[2]) + ' l' + (p[2] * 0.34) + ' ' + (p[2] * 0.66) + ' l' + (p[2] * 0.66) + ' ' + (p[2] * 0.34) + ' l-' + (p[2] * 0.66) + ' ' + (p[2] * 0.34) + ' l-' + (p[2] * 0.34) + ' ' + (p[2] * 0.66) + ' l-' + (p[2] * 0.34) + ' -' + (p[2] * 0.66) + ' l-' + (p[2] * 0.66) + ' -' + (p[2] * 0.34) + ' l' + (p[2] * 0.66) + ' -' + (p[2] * 0.34) + ' z'} fill={star} opacity={0.95} />
           ))}
-          <Circle cx={320} cy={120} r={26} fill={'#FFF6EE'} opacity={k === 'night' ? 0.95 : 0.7} />
-          <Circle cx={310} cy={112} r={22} fill={stops[0]} opacity={k === 'night' ? 1 : 0.55} />
+          <Circle cx={318} cy={118} r={34} fill={k === 'night' ? '#FFF6EE' : '#FFB86B'} opacity={k === 'night' ? 0.95 : 0.55} />
+          <Circle cx={306} cy={108} r={29} fill={stops[0]} opacity={k === 'night' ? 1 : 0.9} />
         </G>
       )}
       {k === 'clouds' && (
