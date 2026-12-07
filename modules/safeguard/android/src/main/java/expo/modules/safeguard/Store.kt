@@ -96,4 +96,39 @@ object Store {
   fun setBlockedPkgs(ctx: Context, v: List<String>) = p(ctx).edit().putStringSet("blockedPkgs", v.toSet()).apply()
   fun hiddenPkgs(ctx: Context): Set<String> = p(ctx).getStringSet("hiddenPkgs", emptySet()) ?: emptySet()
   fun setHiddenPkgs(ctx: Context, v: List<String>) = p(ctx).edit().putStringSet("hiddenPkgs", v.toSet()).apply()
+
+  // ---- store: apps the parent approved, and the short install window ----
+  fun approvedJson(ctx: Context): String = p(ctx).getString("approved", "[]") ?: "[]"
+  fun setApprovedJson(ctx: Context, v: String) = p(ctx).edit().putString("approved", v).apply()
+  fun windowUntil(ctx: Context): Long = p(ctx).getLong("windowUntil", 0L)
+  fun setWindowUntil(ctx: Context, v: Long) = p(ctx).edit().putLong("windowUntil", v).apply()
+  fun installBefore(ctx: Context): Set<String> = p(ctx).getStringSet("installBefore", emptySet()) ?: emptySet()
+  fun setInstallBefore(ctx: Context, v: Set<String>) = p(ctx).edit().putStringSet("installBefore", v).apply()
+  fun lastBlockedJson(ctx: Context): String = p(ctx).getString("lastBlocked", "[]") ?: "[]"
+  fun setLastBlockedJson(ctx: Context, v: String) = p(ctx).edit().putString("lastBlocked", v).apply()
+  fun accountsLocked(ctx: Context): Boolean = p(ctx).getBoolean("accountsLocked", false)
+  fun setAccountsLocked(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("accountsLocked", v).apply()
+
+  // ---- notifications mirrored for SafeGuard's own shade ----
+  fun notifJson(ctx: Context): String = p(ctx).getString("notifJson", "[]") ?: "[]"
+  fun setNotifJson(ctx: Context, v: String) = p(ctx).edit().putString("notifJson", v).apply()
+  fun notifMuted(ctx: Context): Set<String> = p(ctx).getStringSet("notifMuted", emptySet()) ?: emptySet()
+  fun setNotifMuted(ctx: Context, v: List<String>) = p(ctx).edit().putStringSet("notifMuted", v.toSet()).apply()
+
+  // ---- calls: the allowed contacts and the numbers SafeGuard declined ----
+  fun contactsJson(ctx: Context): String = p(ctx).getString("contacts", "[]") ?: "[]"
+  fun setContactsJson(ctx: Context, v: String) = p(ctx).edit().putString("contacts", v).apply()
+  fun declinedJson(ctx: Context): String = p(ctx).getString("declined", "[]") ?: "[]"
+  fun addDeclined(ctx: Context, n: String) {
+    try {
+      val arr = org.json.JSONArray(declinedJson(ctx))
+      arr.put(org.json.JSONObject().put("number", n).put("at", System.currentTimeMillis()))
+      val keep = org.json.JSONArray()
+      val from = if (arr.length() > 50) arr.length() - 50 else 0
+      for (i in from until arr.length()) keep.put(arr.get(i))
+      p(ctx).edit().putString("declined", keep.toString()).apply()
+    } catch (e: Throwable) { }
+  }
+  fun callGuard(ctx: Context): Boolean = p(ctx).getBoolean("callGuard", false)
+  fun setCallGuard(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("callGuard", v).apply()
 }

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Animated, PanResponder, FlatList, Image, Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text as RNText,
-  TextInput, View, Modal, KeyboardAvoidingView, StatusBar as RNStatusBar, Switch } from 'react-native';
+  TextInput, View, Modal, KeyboardAvoidingView, StatusBar as RNStatusBar, Switch, BackHandler } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
@@ -224,7 +224,7 @@ function WebApp() {
     return (
       <View style={{ flex: 1 }}>
         <StatusBar hidden />
-        <ChildHome info={info} onOpen={(t) => setChildTab(t)} onExit={leave} />
+        <ChildHome info={info} needParent={needParent} lang={lang} onLang={toggleLang} theme={theme} onTheme={toggleTheme} onOpen={(t) => setChildTab(t)} onExit={leave} />
       </View>
     );
   }
@@ -779,80 +779,350 @@ function SetupPin({ onSet }) {
   );
 }
 
-// ---------- Child home (device owner) ----------
-// On a phone provisioned with SafeGuard as its owner, this replaces the tab shell for the child:
-// its own clock, its own app grid, its own look, and no way into settings.
+// Warm, child-facing palette. The parent side keeps the app palette on purpose, so the two
+// sides feel deliberately different: one is made for a kid, the other for a grown-up.
+const KIDPAL = {
+  light: { bg: '#FFF7F0', card: '#FFFFFF', card2: '#FFEFE3', text: '#3A2A2A', sub: '#8A7370', accent: '#FF7A59', accent2: '#F5B301', ring: '#F2E2D6', border: 'rgba(58,42,42,.08)' },
+  dark: { bg: '#1B1426', card: '#2A2036', card2: '#332742', text: '#FFF4EC', sub: '#C9B9C6', accent: '#FF8A5B', accent2: '#FFC24B', ring: '#3A2E4A', border: 'rgba(255,244,236,.10)' },
+};
+const kidStyles = (K) => ({
+  h2: { fontSize: 22, fontWeight: '800', color: K.text },
+  p: { fontSize: 16, color: K.text },
+  sub: { fontSize: 14, lineHeight: 21, color: K.sub },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+});
+let KID_T = null;
+function KidBtn({ title, onPress, kind }) {
+  const K = KID_T || KIDPAL.light;
+  const ghost = kind === 'ghost';
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [{ minHeight: 50, paddingHorizontal: 20, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: ghost ? K.card : K.accent }, pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] }]}>
+      <RNText style={{ color: ghost ? K.text : '#fff', fontSize: 15.5, fontWeight: '800' }}>{title}</RNText>
+    </Pressable>
+  );
+}
+
+// The child shell: SafeGuard draws the whole phone, because lock task hides the stock one.
+// Status strip, home with a dock, app drawer, store, settings, its own shade and its own
+// back / home / recents bar. Nothing here can reach Android settings.
 const KIDC = ['#5E5CE6', '#FF6B5B', '#30B27A', '#BF5AF2', '#FF9F0A', '#32ADE6', '#FF375F', '#27D3B5'];
 const SKIP_PKGS = ['com.android.settings', 'com.android.systemui', 'com.android.vending', 'com.google.android.gms', 'com.google.android.gsf', 'com.android.packageinstaller', 'com.google.android.packageinstaller'];
 
-function ChildHome({ info, onOpen, onExit }) {
+function KidTile({ app, color, onPress, size = 54 }) {
+  const K = KID_T || KIDPAL.light;
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [{ alignItems: 'center', paddingVertical: 8 }, pressed && { opacity: 0.65 }]}>
+      <View style={{ width: size, height: size, borderRadius: Math.round(size / 3.2), backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
+        <RNText style={{ color: '#fff', fontSize: Math.round(size * 0.42), fontWeight: '800' }}>{String(app.label || '?').trim().charAt(0)}</RNText>
+      </View>
+      <RNText numberOfLines={1} style={{ color: K.text, fontSize: 11.5, marginTop: 6, maxWidth: size + 22, textAlign: 'center' }}>{app.label}</RNText>
+    </Pressable>
+  );
+}
+
+function ChildHome({ info, needParent, lang, onLang, theme, onTheme, onOpen, onExit }) {
+  const K = theme === 'dark' ? KIDPAL.dark : KIDPAL.light;
+  const KIDST = kidStyles(K);
+  KID_T = K;
   const [apps, setApps] = useState([]);
+  const [st, setSt] = useState({});
+  const [sys, setSys] = useState({});
+  const [notes, setNotes] = useState([]);
+  const [gone, setGone] = useState([]);
+  const [screen, setScreen] = useState('home');
+  const [shade, setShade] = useState(false);
+  const [recent, setRecent] = useState([]);
+  const [calls, setCalls] = useState({});
   const [now, setNow] = useState(Date.now());
   const taps = useRef([]);
+
   useEffect(() => {
     try {
       const list = JSON.parse(SG.getLaunchableApps() || '[]').filter((a) => a && a.pkg && a.pkg !== 'com.safeguard.app' && SKIP_PKGS.indexOf(a.pkg) < 0);
       list.sort((a, b) => String(a.label || '').localeCompare(String(b.label || ''), 'ar'));
       setApps(list);
     } catch (e) { setApps([]); }
-    try { SG.setImmersive(true); } catch (e) { }
+    AsyncStorage.getItem('sg_recent').then((v) => { try { setRecent(v ? JSON.parse(v) : []); } catch (e) { } }).catch(() => { });
+    try { SG.setImmersive(true); SG.sweepStore(); SG.startCallGuard(); } catch (e) { }
   }, []);
-  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(id); }, []);
-  const d = new Date(now);
-  const left = Math.max(0, (info.allowed || 0) - (info.used || 0));
-  const pct = Math.min(1, (info.used || 0) / Math.max(1, info.allowed || 1));
-  // Five quick taps on the name is the parent's way in. It then asks for the PIN.
+
+  useEffect(() => {
+    const read = () => {
+      try { setSt(JSON.parse(SG.deviceOwnerInfo() || '{}')); } catch (e) { }
+      try { setSys(JSON.parse(SG.statusInfo() || '{}')); } catch (e) { }
+      try { setNotes(JSON.parse(SG.getNotifications() || '[]')); } catch (e) { }
+      try { setCalls(JSON.parse(SG.callsInfo() || '{}')); } catch (e) { }
+      setNow(Date.now());
+    };
+    read();
+    const id = setInterval(read, 5000);
+    return () => clearInterval(id);
+  }, []);
+
+  // Back never leaves SafeGuard: it closes the shade, then goes home, then does nothing.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (shade) { setShade(false); return true; }
+      if (screen !== 'home') { setScreen('home'); return true; }
+      return true;
+    });
+    return () => { try { sub.remove(); } catch (e) { } };
+  }, [screen, shade]);
+
+  const openApp = (pkg) => {
+    setRecent((cur) => {
+      const n = [pkg].concat(cur.filter((x) => x !== pkg)).slice(0, 8);
+      AsyncStorage.setItem('sg_recent', JSON.stringify(n)).catch(() => { });
+      return n;
+    });
+    SG.launchApp(pkg);
+  };
   const tapBrand = () => {
     const t = Date.now();
     taps.current = taps.current.filter((x) => t - x < 4000).concat([t]);
     if (taps.current.length >= 5) { taps.current = []; onExit(); }
   };
-  const R = 30, C = 2 * Math.PI * R;
+
+  const d = new Date(now);
+  const hhmm2 = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  const left = Math.max(0, (info.allowed || 0) - (info.used || 0));
+  const pct = Math.min(1, (info.used || 0) / Math.max(1, info.allowed || 1));
+  const approved = st.approved || [];
+  const installed = st.installed || [];
+  const storeItems = approved.filter((a) => a && a.pkg && installed.indexOf(a.pkg) < 0);
+  const live = notes.filter((n, i) => gone.indexOf((n.pkg || '') + '|' + (n.at || 0) + '|' + i) < 0);
+  const contacts = calls.contacts || [];
+  const emergency = calls.emergency || ['112', '122', '123'];
+  const askDial = (n, label) => {
+    Alert.alert(label || n, tr('Call this number now?'), [
+      { text: tr('Cancel'), style: 'cancel' },
+      { text: tr('Call'), onPress: () => SG.callNumber(n) },
+    ]);
+  };
+  const dock = [
+    ['chat', tr('Chat'), () => onOpen('chat')],
+    ['gear', tr('Phone'), () => setScreen('phone')],
+    ['home', tr('Apps'), () => setScreen('drawer')],
+    ['globe', tr('Store'), () => setScreen('store')],
+  ];
+
+  const header = (title, back) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingBottom: 8 }}>
+      {back ? <Pressable onPress={() => setScreen('home')} style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: K.card, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={20} color={K.text} /></Pressable> : null}
+      <Text style={KIDST.h2}>{title}</Text>
+    </View>
+  );
+
   return (
-    <View style={{ flex: 1, backgroundColor: T.bg }}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingTop: SAFE_TOP + 16, paddingBottom: 24 }}>
-        <View style={{ alignItems: 'center', marginBottom: 4 }}>
-          <Text style={{ color: T.text, fontSize: 52, fontWeight: '800' }}>{String(d.getHours()).padStart(2, '0')}:{String(d.getMinutes()).padStart(2, '0')}</Text>
-          <Text style={{ color: T.sub, fontSize: 13, marginTop: 2 }}>{d.toLocaleDateString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: T.fill, borderRadius: 20, padding: 14, marginBottom: 14 }}>
-          <View style={{ width: 68, height: 68, alignItems: 'center', justifyContent: 'center' }}>
-            <Svg width={68} height={68} style={{ transform: [{ rotate: '-90deg' }] }}>
-              <Circle cx={34} cy={34} r={R} stroke={T.ring} strokeWidth={7} fill="none" />
-              <Circle cx={34} cy={34} r={R} stroke={T.ringOn} strokeWidth={7} fill="none" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - pct)} />
-            </Svg>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: T.text, fontSize: 17, fontWeight: '700' }}>{fmtMin(left)}</Text>
-            <Text style={{ color: T.sub, fontSize: 12, marginTop: 2 }}>{tr('left today')}</Text>
-          </View>
-          <View style={{ backgroundColor: T.fill, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4 }}><Text style={{ color: T.ok, fontSize: 11, fontWeight: '800' }}>SafeGuard</Text></View>
-        </View>
-        <Pressable onPress={() => onOpen('chat')} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: T.fab, borderRadius: 20, padding: 16, marginBottom: 18 }, pressed && { opacity: 0.92 }]}>
-          <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><Icon name="chat" size={22} color="#fff" /></View>
-          <View style={{ flex: 1 }}>
-            <RNText style={{ color: '#fff', fontSize: 16, fontWeight: '800' }}>{tr('Chat')}</RNText>
-            <RNText style={{ color: 'rgba(255,255,255,.85)', fontSize: 12, marginTop: 2 }}>{tr('Chat and groups')}</RNText>
-          </View>
-          <Icon name="next" size={18} color="#fff" />
+    <View style={{ flex: 1, backgroundColor: K.bg }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: SAFE_TOP + 6, paddingHorizontal: 16, paddingBottom: 4 }}>
+        <RNText style={{ color: K.text, fontSize: 12.5, fontWeight: '700' }}>{hhmm2}</RNText>
+        <View style={{ flex: 1 }} />
+        <RNText style={{ color: K.sub, fontSize: 11.5, fontWeight: '600' }}>{sys.net === 'wifi' ? 'WiFi' : sys.net === 'mobile' ? '4G' : tr('Offline')}</RNText>
+        <RNText style={{ color: K.sub, fontSize: 11.5, fontWeight: '600' }}>{sys.battery >= 0 ? sys.battery + '%' : ''}{sys.charging ? ' +' : ''}</RNText>
+        <Pressable onPress={() => setScreen('settings')} style={{ minHeight: 30, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="gear" size={15} color={K.sub} />
         </Pressable>
-        <Text style={{ color: T.sub, fontSize: 12, fontWeight: '700', marginBottom: 8, letterSpacing: 0.4 }}>{tr('Apps')}</Text>
-        {apps.length === 0
-          ? <Text style={{ color: T.sub, fontSize: 13 }}>{tr('No other apps on this phone.')}</Text>
-          : <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-            {apps.map((a, i) => (
-              <Pressable key={a.pkg} onPress={() => SG.launchApp(a.pkg)} style={({ pressed }) => [{ width: '25%', alignItems: 'center', paddingVertical: 10 }, pressed && { opacity: 0.7 }]}>
-                <View style={{ width: 54, height: 54, borderRadius: 17, backgroundColor: KIDC[i % KIDC.length], alignItems: 'center', justifyContent: 'center' }}>
-                  <RNText style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>{String(a.label || '?').trim().charAt(0)}</RNText>
+        <Pressable onPress={() => setShade(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 3, minHeight: 30, paddingHorizontal: 8, borderRadius: 10, backgroundColor: live.length ? K.card : 'transparent' }}>
+          <Icon name="up" size={14} color={live.length ? K.accent : K.sub} />
+          {live.length ? <RNText style={{ color: K.accent, fontSize: 10.5, fontWeight: '800' }}>{live.length}</RNText> : null}
+        </Pressable>
+      </View>
+
+      <View style={{ flex: 1 }}>
+        {screen === 'home' && (
+          <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 18 }}>
+            <View style={{ alignItems: 'center', marginBottom: 10 }}>
+              <Text style={{ color: K.text, fontSize: 44, fontWeight: '800' }}>{hhmm2}</Text>
+              <Text style={{ color: K.sub, fontSize: 13.5, marginTop: 2 }}>{d.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: K.card, borderRadius: 20, padding: 14, marginBottom: 12 }}>
+              <View style={{ width: 64, height: 64, alignItems: 'center', justifyContent: 'center' }}>
+                <Svg width={64} height={64} style={{ transform: [{ rotate: '-90deg' }] }}>
+                  <Circle cx={32} cy={32} r={28} stroke={K.ring} strokeWidth={7} fill="none" />
+                  <Circle cx={32} cy={32} r={28} stroke={K.accent} strokeWidth={7} fill="none" strokeLinecap="round" strokeDasharray={2 * Math.PI * 28} strokeDashoffset={2 * Math.PI * 28 * (1 - pct)} />
+                </Svg>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: K.text, fontSize: 17, fontWeight: '700' }}>{fmtMin(left)}</Text>
+                <Text style={{ color: K.sub, fontSize: 12.5, marginTop: 2 }}>{tr('left today')}</Text>
+              </View>
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+              {apps.slice(0, 8).map((a, i) => (
+                <View key={a.pkg} style={{ width: '25%' }}><KidTile app={a} color={KIDC[i % KIDC.length]} onPress={() => openApp(a.pkg)} /></View>
+              ))}
+            </View>
+            <View style={{ height: 10 }} />
+            <Pressable onPress={tapBrand} style={{ alignItems: 'center', paddingVertical: 8 }}>
+              <RNText style={{ color: K.sub, fontSize: 11.5, fontWeight: '700', letterSpacing: 0.6 }}>{brand()}</RNText>
+            </Pressable>
+          </ScrollView>
+        )}
+
+        {screen === 'drawer' && (<>
+          {header(tr('Apps'), true)}
+          <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 18 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+              {apps.map((a, i) => (
+                <View key={a.pkg} style={{ width: '25%' }}><KidTile app={a} color={KIDC[i % KIDC.length]} onPress={() => openApp(a.pkg)} /></View>
+              ))}
+            </View>
+            {apps.length === 0 ? <Text style={[KIDSK.sub, { padding: 12 }]}>{tr('No other apps on this phone.')}</Text> : null}
+          </ScrollView>
+        </>)}
+
+        {screen === 'store' && (<>
+          {header(tr('Store'), true)}
+          <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 18 }}>
+            <Text style={KIDSK.sub}>{tr('Apps your parent allowed. Installing needs the parent PIN.')}</Text>
+            <View style={{ height: 12 }} />
+            {storeItems.length === 0 ? <Text style={KIDSK.sub}>{tr('Nothing waiting. Ask your parent to add an app.')}</Text> : storeItems.map((a) => (
+              <View key={a.pkg} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: K.card, borderRadius: 18, padding: 12, marginBottom: 10, minHeight: 64 }}>
+                <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: K.accent, alignItems: 'center', justifyContent: 'center' }}>
+                  <RNText style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>{String(a.name || '?').charAt(0)}</RNText>
                 </View>
-                <RNText numberOfLines={1} style={{ color: T.text, fontSize: 11, marginTop: 6, maxWidth: 74, textAlign: 'center' }}>{a.label}</RNText>
-              </Pressable>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: K.text, fontSize: 15.5, fontWeight: '600' }} numberOfLines={1}>{a.name || a.pkg}</Text>
+                  <Text style={{ color: K.sub, fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>{a.pkg}</Text>
+                </View>
+                <KidBtn title={tr('Install')} onPress={() => needParent(() => SG.installWindow(a.pkg, 5))} />
+              </View>
             ))}
-          </View>}
-      </ScrollView>
-      <Pressable onPress={tapBrand} style={{ alignItems: 'center', paddingBottom: 14 }}>
-        <RNText style={{ color: T.sub, fontSize: 11, fontWeight: '700', letterSpacing: 0.6 }}>{brand()}</RNText>
-      </Pressable>
+            {approved.length > storeItems.length ? <Text style={[KIDSK.sub, { marginTop: 8 }]}>{tr('Apps already on this phone are in the app list.')}</Text> : null}
+          </ScrollView>
+        </>)}
+
+        {screen === 'settings' && (<>
+          {header(tr('Settings'), true)}
+          <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 18 }}>
+            <Text style={KIDSK.sub}>{tr('Only what your parent allows. Protection cannot be switched off here.')}</Text>
+            <View style={{ height: 14 }} />
+            <View style={[KIDST.rowBetween, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Language')}</Text><KidBtn kind="ghost" title={lang === 'ar' ? 'English' : 'العربية'} onPress={onLang} /></View>
+            <View style={[KIDST.rowBetween, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Look')}</Text><KidBtn kind="ghost" title={theme === 'dark' ? tr('Light') : tr('Dark')} onPress={onTheme} /></View>
+            <View style={[KIDST.rowBetween, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Screen time left today')}</Text><Text style={KIDST.p}>{fmtMin(left)}</Text></View>
+            <View style={[KIDST.rowBetween, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Daily limit')}</Text><Text style={KIDST.p}>{fmtMin(info.allowed || 0)}</Text></View>
+            <View style={[KIDST.rowBetween, { minHeight: 52 }]}><Text style={KIDST.p}>{tr('Notifications')}</Text><Text style={KIDST.p}>{st.notifOn ? '● ' + tr('On') : '○ ' + tr('Off')}</Text></View>
+            <Text style={[KIDSK.sub, { marginTop: 12 }]}>{tr('To change any of this, ask your parent for the PIN.')}</Text>
+          </ScrollView>
+        </>)}
+
+        {screen === 'phone' && (<>
+          {header(tr('Phone'), true)}
+          <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 18 }}>
+            <Text style={KIDST.sub}>{tr('Only the contacts your parent allowed. Emergency numbers always work.')}</Text>
+            <View style={{ height: 12 }} />
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+              {emergency.slice(0, 3).map((n) => (
+                <Pressable key={n} onPress={() => askDial(n, tr('Emergency'))} style={({ pressed }) => [{ flex: 1, minHeight: 58, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E5484D' }, pressed && { opacity: 0.85 }]}>
+                  <RNText style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>{n}</RNText>
+                  <RNText style={{ color: 'rgba(255,255,255,.9)', fontSize: 10.5 }}>{tr('Emergency')}</RNText>
+                </Pressable>
+              ))}
+            </View>
+            {contacts.length === 0 ? <Text style={KIDST.sub}>{tr('No contacts yet. Ask your parent to add them.')}</Text> : contacts.map((c, i) => (
+              <View key={(c.number || '') + i} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: K.card, borderRadius: 20, padding: 12, marginBottom: 10, minHeight: 66 }}>
+                <View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: K.accent2, alignItems: 'center', justifyContent: 'center' }}>
+                  <RNText style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>{String(c.name || '?').charAt(0)}</RNText>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <RNText style={{ color: K.text, fontSize: 15.5, fontWeight: '700' }} numberOfLines={1}>{c.name}</RNText>
+                  <RNText style={{ color: K.sub, fontSize: 12.5, marginTop: 2 }} numberOfLines={1}>{c.number}</RNText>
+                </View>
+                <Pressable onPress={() => askDial(c.number, c.name)} style={({ pressed }) => [{ width: 46, height: 46, borderRadius: 16, backgroundColor: '#37C9A1', alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.85 }]}>
+                  <Icon name="chat" size={20} color="#fff" />
+                </Pressable>
+              </View>
+            ))}
+          </ScrollView>
+        </>)}
+
+        {screen === 'recents' && (<>
+          {header(tr('Recent apps'), true)}
+          <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 18 }}>
+            {recent.length === 0 ? <Text style={KIDSK.sub}>{tr('Nothing opened yet.')}</Text> : recent.map((pkg) => {
+              const a = apps.filter((x) => x.pkg === pkg)[0] || { pkg, label: pkg };
+              return (
+                <Pressable key={pkg} onPress={() => openApp(pkg)} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: K.card, borderRadius: 18, padding: 12, marginBottom: 10, minHeight: 64 }, pressed && { opacity: 0.75 }]}>
+                  <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: K.accent, alignItems: 'center', justifyContent: 'center' }}>
+                    <RNText style={{ color: '#fff', fontSize: 17, fontWeight: '800' }}>{String(a.label || '?').charAt(0)}</RNText>
+                  </View>
+                  <Text style={{ color: K.text, fontSize: 15.5, flex: 1 }} numberOfLines={1}>{a.label}</Text>
+                  <Icon name="next" size={17} color={K.sub} />
+                </Pressable>
+              );
+            })}
+            {recent.length ? <View style={{ marginTop: 6 }}><KidBtn kind="ghost" title={tr('Clear')} onPress={() => { setRecent([]); AsyncStorage.removeItem('sg_recent').catch(() => { }); }} /></View> : null}
+          </ScrollView>
+        </>)}
+      </View>
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 12, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: K.border, backgroundColor: K.bg }}>
+        <Pressable onPress={() => { if (shade) setShade(false); else if (screen !== 'home') setScreen('home'); }} style={({ pressed }) => [{ flex: 1, alignItems: 'center', paddingVertical: 10 }, pressed && { opacity: 0.6 }]}><Icon name="back" size={23} color={K.text} /></Pressable>
+        <Pressable onPress={() => { setShade(false); setScreen('home'); }} style={({ pressed }) => [{ flex: 1, alignItems: 'center', paddingVertical: 10 }, pressed && { opacity: 0.6 }]}><Icon name="home" size={23} color={K.text} /></Pressable>
+        <Pressable onPress={() => { setShade(false); setScreen('recents'); }} style={({ pressed }) => [{ flex: 1, alignItems: 'center', paddingVertical: 10 }, pressed && { opacity: 0.6 }]}><Icon name="dots" size={23} color={K.text} /></Pressable>
+      </View>
+
+      {screen === 'home' && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', marginHorizontal: 16, marginBottom: 10, paddingVertical: 12, borderRadius: 24, backgroundColor: K.card }}>
+          {dock.map(([icon, label, fn]) => (
+            <Pressable key={label} onPress={fn} style={({ pressed }) => [{ alignItems: 'center', gap: 4, minWidth: 62 }, pressed && { opacity: 0.6 }]}>
+              <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: K.accent, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={22} color="#fff" /></View>
+              <RNText style={{ color: K.sub, fontSize: 11, fontWeight: '700' }}>{label}</RNText>
+            </Pressable>
+          ))}
+        </View>
+      )}
+
+      {/* Notification shade: rounded grouped cards over a soft blurred backdrop, big touch targets. */}
+      {shade && (
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+          <Pressable onPress={() => setShade(false)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(12,16,26,.42)' }}>
+            {!WEB && <BlurView intensity={26} tint="dark" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />}
+          </Pressable>
+          <View style={{ position: 'absolute', top: 0, left: 0, right: 0, maxHeight: '78%', backgroundColor: K.bg, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, paddingTop: SAFE_TOP + 14, paddingHorizontal: 16, paddingBottom: 16, borderBottomWidth: 1, borderColor: K.border }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+              <View style={{ flex: 1 }}>
+                <RNText style={{ color: K.text, fontSize: 26, fontWeight: '800' }}>{tr('Notifications')}</RNText>
+                <RNText style={{ color: K.sub, fontSize: 13, marginTop: 2 }}>{d.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</RNText>
+              </View>
+              <Pressable onPress={() => setShade(false)} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: K.card, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="up" size={20} color={K.text} />
+              </Pressable>
+            </View>
+            <View style={{ height: 12 }} />
+            <ScrollView>
+              {live.length === 0 ? (
+                <View style={{ alignItems: 'center', paddingVertical: 40 }}>
+                  <View style={{ width: 64, height: 64, borderRadius: 22, backgroundColor: K.card, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}><Icon name="up" size={26} color={K.sub} /></View>
+                  <RNText style={{ color: K.sub, fontSize: 15 }}>{tr('No notifications.')}</RNText>
+                </View>
+              ) : live.map((n, i) => {
+                const key = (n.pkg || '') + '|' + (n.at || 0) + '|' + i;
+                return (
+                  <Pressable key={key} onPress={() => setGone((cur) => cur.concat([key]))} style={({ pressed }) => [{ backgroundColor: K.card, borderRadius: 22, paddingVertical: 14, paddingHorizontal: 16, marginBottom: 12, minHeight: 76 }, pressed && { opacity: 0.8 }]}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                      <View style={{ width: 26, height: 26, borderRadius: 9, backgroundColor: K.accent, alignItems: 'center', justifyContent: 'center' }}>
+                        <RNText style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{String(n.app || '?').charAt(0)}</RNText>
+                      </View>
+                      <RNText style={{ color: K.sub, fontSize: 12.5, fontWeight: '700', flex: 1 }} numberOfLines={1}>{n.app}</RNText>
+                      <RNText style={{ color: K.sub, fontSize: 11.5 }}>{clock(n.at)}</RNText>
+                    </View>
+                    {!!n.title && <RNText style={{ color: K.text, fontSize: 15.5, fontWeight: '700' }} numberOfLines={1}>{n.title}</RNText>}
+                    {!!n.text && <RNText style={{ color: K.text, fontSize: 14, opacity: 0.82, marginTop: 3, lineHeight: 20 }} numberOfLines={3}>{n.text}</RNText>}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            {live.length > 0 ? (
+              <Pressable onPress={() => setGone(live.map((n, i) => (n.pkg || '') + '|' + (n.at || 0) + '|' + i))} style={({ pressed }) => [{ alignItems: 'center', justifyContent: 'center', minHeight: 52, borderRadius: 18, backgroundColor: K.card, marginTop: 4 }, pressed && { opacity: 0.8 }]}>
+                <RNText style={{ color: K.accent, fontSize: 15.5, fontWeight: '700' }}>{tr('Clear all')}</RNText>
+              </Pressable>
+            ) : null}
+            <RNText style={{ color: K.sub, fontSize: 11.5, marginTop: 10, textAlign: 'center' }}>{tr('Your parent decides which apps can show notifications here.')}</RNText>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -946,6 +1216,82 @@ function DeviceOwnerCard({ needParent }) {
           })} />
         </View>
       </>)}
+    </Glass>
+  );
+}
+
+// ---------- Store, calls, notifications (parent side, Protect tab) ----------
+function KidExtraCard({ needParent }) {
+  const [own, setOwn] = useState({});
+  const [calls, setCalls] = useState({});
+  const [nn, setNn] = useState('');
+  const [num, setNum] = useState('');
+  const [pkg, setPkg] = useState('');
+  const read = () => {
+    try { setOwn(JSON.parse(SG.deviceOwnerInfo() || '{}')); } catch (e) { setOwn({}); }
+    try { setCalls(JSON.parse(SG.callsInfo() || '{}')); } catch (e) { setCalls({}); }
+  };
+  useEffect(() => { read(); const id = setInterval(read, 3000); return () => clearInterval(id); }, []);
+  if (!SG.available || !own.owner) return null;
+  const contacts = calls.contacts || [];
+  const pending = own.lastBlocked || '';
+  const add = () => {
+    if (!nn.trim() || !num.trim()) return;
+    const next = contacts.concat([{ name: nn.trim(), number: num.trim() }]);
+    needParent(() => { SG.setContacts(JSON.stringify(next)); setNn(''); setNum(''); read(); });
+  };
+  const drop = (i) => needParent(() => { SG.setContacts(JSON.stringify(contacts.filter((_, k) => k !== i))); read(); });
+  return (
+    <Glass>
+      <Text style={s.h2}>{tr('Store, calls and notifications')}</Text>
+
+      <Text style={[s.p, { marginTop: 10, fontWeight: '700' }]}>{tr('App store')}</Text>
+      <Text style={s.sub}>{tr('The child can never open the Play Store freely. Each install needs your OK first.')}</Text>
+      {!!pending && (
+        <View style={{ backgroundColor: T.fill, borderRadius: 12, padding: 10, marginTop: 8 }}>
+          <Text style={{ color: T.text, fontSize: 13 }}>{tr('Waiting for your OK')}: {pending}</Text>
+          <View style={[s.row, { marginTop: 8 }]}>
+            <Btn small title={tr('Allow 10 minutes')} onPress={() => needParent(() => { SG.installWindow(pending, 10); read(); })} />
+            <Btn small kind="ghost" title={tr('No')} onPress={() => needParent(() => { SG.closeInstallWindow(); read(); })} />
+          </View>
+        </View>
+      )}
+      <IconField icon="globe" placeholder={tr('Package name, e.g. com.duolingo')} value={pkg} onChangeText={setPkg} autoCapitalize="none" />
+      <View style={s.row}>
+        <Btn small title={tr('Allow install')} onPress={() => needParent(() => { if (pkg.trim()) SG.installWindow(pkg.trim(), 10); setPkg(''); read(); })} />
+        <Btn small kind="ghost" title={tr('Close store')} onPress={() => needParent(() => { SG.closeInstallWindow(); read(); })} />
+      </View>
+
+      <View style={{ height: 14 }} />
+      <Text style={[s.p, { fontWeight: '700' }]}>{tr('Calls')}</Text>
+      <Text style={s.sub}>{tr('Only these contacts can call or be called. Emergency numbers always work.')}</Text>
+      {contacts.map((c, i) => (
+        <View key={i} style={[s.rowBetween, { minHeight: 40 }]}>
+          <Text style={s.p} numberOfLines={1}>{c.name} · {c.number}</Text>
+          <Pressable onPress={() => drop(i)} hitSlop={8}><RNText style={{ color: T.sub, fontSize: 18, paddingHorizontal: 4 }}>×</RNText></Pressable>
+        </View>
+      ))}
+      <View style={s.row}>
+        <IconField icon="chat" placeholder={tr('Name')} value={nn} onChangeText={setNn} />
+      </View>
+      <View style={s.row}>
+        <IconField icon="globe" placeholder={tr('Number')} value={num} onChangeText={setNum} keyboardType="phone-pad" />
+      </View>
+      <View style={s.row}>
+        <Btn small kind="ghost" title={tr('Add contact')} onPress={add} />
+      </View>
+      <View style={s.row}>
+        <Btn small kind="ghost" title={tr('Grant call permissions')} onPress={() => needParent(() => SG.grantCallPerms())} />
+      </View>
+      <View style={s.row}>
+        <Btn small title={calls.guard ? tr('Stop call guard') : tr('Start call guard')} onPress={() => needParent(() => { if (calls.guard) SG.stopCallGuard(); else SG.startCallGuard(); read(); })} />
+      </View>
+      <Text style={s.sub}>{tr('Blocking an incoming call from a number that is not on the list is best-effort: Android lets the phone ring first, and some phones do not allow it at all.')}</Text>
+
+      <View style={{ height: 14 }} />
+      <Text style={[s.p, { fontWeight: '700' }]}>{tr('Notification shade')}</Text>
+      <Text style={s.sub}>{own.notifAccess ? tr('Connected. The child sees notifications inside SafeGuard.') : tr('Not connected yet. Turn on SafeGuard in notification access so the shade shows real notifications.')}</Text>
+      {!own.notifAccess && <View style={s.row}><Btn small title={tr('Open notification access')} onPress={() => SG.openNotifAccess()} /></View>}
     </Glass>
   );
 }
@@ -2721,6 +3067,8 @@ function Protect({ info, parent, needParent, onChangePin }) {
       </Glass>
 
       <DeviceOwnerCard needParent={needParent} />
+
+      <KidExtraCard needParent={needParent} />
 
       <Glass>
         <Text style={s.h2}>Parent PIN</Text>

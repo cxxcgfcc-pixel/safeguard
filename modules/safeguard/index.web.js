@@ -10,3 +10,6 @@ export const deviceOwnerInfo = () => '{}', isDeviceOwner = () => false, setChild
 export const startKiosk = () => false, stopKiosk = () => false, setBlockedApps = () => 0, getBlockedApps = () => '[]';
 export const launchApp = () => false, setImmersive = n, setStatusBarOff = () => false, setKeyguardOff = () => false, setUninstallBlocked = () => false;
 export const releaseDeviceOwner = () => false, allowAdminRemoval = () => false;
+export const setApprovedApps = () => false, installWindow = () => false, closeInstallWindow = () => 0, sweepStore = n, lockAccounts = () => false;
+export const statusInfo = () => '{}', getNotifications = () => '[]', setNotifMuted = n, notifAccess = () => false, openNotifAccess = n;
+export const callsInfo = () => '{}', setContacts = () => false, callNumber = () => false, grantCallPerms = () => 0, startCallGuard = n, stopCallGuard = n;

@@ -93,5 +93,27 @@ class SafeGuardModule : Module() {
     Function("setUninstallBlocked") { on: Boolean -> DeviceOwner.setUninstallBlocked(ctx, on) }
     Function("releaseDeviceOwner") { DeviceOwner.release(ctx, appContext.currentActivity) }
     Function("allowAdminRemoval") { DeviceOwner.allowAdminRemoval(ctx) }
+    Function("setApprovedApps") { json: String -> DeviceOwner.setApproved(ctx, json) }
+    Function("installWindow") { pkg: String, minutes: Int -> DeviceOwner.installWindow(ctx, pkg, minutes) }
+    Function("closeInstallWindow") { DeviceOwner.closeWindow(ctx) }
+    Function("sweepStore") { DeviceOwner.sweep(ctx) }
+    Function("lockAccounts") { on: Boolean -> DeviceOwner.lockAccounts(ctx, on) }
+    Function("statusInfo") { Status.info(ctx) }
+    Function("getNotifications") { Store.notifJson(ctx) }
+    Function("setNotifMuted") { pkgs: List<String> -> Store.setNotifMuted(ctx, pkgs) }
+    Function("notifAccess") {
+      val flat = Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners") ?: ""
+      flat.contains(ctx.packageName)
+    }
+    Function("openNotifAccess") {
+      val i = Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      ctx.startActivity(i)
+    }
+    Function("callsInfo") { Calls.info(ctx) }
+    Function("setContacts") { json: String -> Calls.setContacts(ctx, json) }
+    Function("callNumber") { number: String -> Calls.call(ctx, number) }
+    Function("grantCallPerms") { Calls.grantPerms(ctx) }
+    Function("startCallGuard") { Calls.startGuard(ctx) }
+    Function("stopCallGuard") { Calls.stopGuard() }
   }
 }

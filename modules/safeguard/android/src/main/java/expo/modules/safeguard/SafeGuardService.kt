@@ -16,6 +16,16 @@ class SafeGuardService : AccessibilityService() {
   private var lastScan = 0L
   private var lastBlock = 0L
   private var lastAppBlock = 0L
+  private var lastDialerBlock = 0L
+  private val dialerPkgs = setOf(
+    "com.android.dialer", "com.google.android.dialer", "com.samsung.android.dialer",
+    "com.android.contacts", "com.google.android.contacts", "com.samsung.android.app.contacts"
+  )
+
+  private fun phoneBusy(): Boolean = try {
+    val am = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+    am.mode == android.media.AudioManager.MODE_IN_CALL || am.mode == android.media.AudioManager.MODE_RINGTONE || am.mode == android.media.AudioManager.MODE_IN_COMMUNICATION
+  } catch (e: Throwable) { false }
   private var launcherPkgs: Set<String> = emptySet()
 
   // Apps that stay usable at the limit: our own app (for the PIN), phone calls, system UI.
@@ -92,6 +102,20 @@ class SafeGuardService : AccessibilityService() {
       if (pkg != "com.android.systemui" && !pkg.contains("inputmethod")) currentPkg = pkg
     }
     if (pkg == packageName || pkg == "com.android.systemui" || pkg in launcherPkgs) return
+
+    // The phone app stays installed so calls can ring, but the child may not open it to dial.
+    // During a ringing or running call it is left alone.
+    if (dialerPkgs.contains(pkg)) {
+      if (!phoneBusy()) {
+        val now2 = System.currentTimeMillis()
+        if (now2 - lastDialerBlock > 3000) {
+          lastDialerBlock = now2
+          performGlobalAction(GLOBAL_ACTION_HOME)
+          Toast.makeText(this, "Use the Phone app in SafeGuard.", Toast.LENGTH_SHORT).show()
+        }
+      }
+      return
+    }
 
     // Limit reached: the ticker sends the user home; nothing to scan.
     val now = System.currentTimeMillis()

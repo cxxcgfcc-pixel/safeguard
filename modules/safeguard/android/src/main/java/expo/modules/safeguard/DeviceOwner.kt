@@ -206,6 +206,117 @@ object DeviceOwner {
     return try { dpm(ctx).setAdminRemovable(admin(ctx), true); true } catch (e: Throwable) { false }
   }
 
+  // ---------------- store: install with the parent code ----------------
+  // The Play Store and the installer stay hidden, so the child cannot install anything alone.
+  // An approved app opens a short window: the store becomes visible, then the block goes back on
+  // and anything installed in that window that the parent did not approve is hidden again.
+  private val storePackages = listOf("com.android.vending", "com.google.android.packageinstaller", "com.android.packageinstaller")
+  private val timer = android.os.Handler(android.os.Looper.getMainLooper())
+  private var windowTask: Runnable? = null
+
+  fun installedPkgs(ctx: Context): Set<String> = try {
+    ctx.packageManager.getInstalledApplications(0).map { it.packageName }.toSet()
+  } catch (e: Throwable) { emptySet() }
+
+  /** [{pkg, name}] the parent approved. */
+  fun approvedPkgs(ctx: Context): List<Pair<String, String>> = try {
+    val arr = org.json.JSONArray(Store.approvedJson(ctx))
+    val out = ArrayList<Pair<String, String>>()
+    for (i in 0 until arr.length()) {
+      val o = arr.optJSONObject(i) ?: continue
+      val pkg = o.optString("pkg", "").trim()
+      if (pkg.isNotEmpty()) out.add(Pair(pkg, o.optString("name", pkg)))
+    }
+    out
+  } catch (e: Throwable) { emptyList() }
+
+  fun setApproved(ctx: Context, json: String): Boolean = try {
+    org.json.JSONArray(json) // throws on bad JSON, so a broken list never gets saved
+    Store.setApprovedJson(ctx, json)
+    true
+  } catch (e: Throwable) { false }
+
+  fun installWindow(ctx: Context, pkg: String, minutes: Int): Boolean {
+    if (!isOwner(ctx)) return false
+    val clean = pkg.trim()
+    if (clean.isEmpty()) return false
+    return try {
+      val d = dpm(ctx)
+      Store.setInstallBefore(ctx, installedPkgs(ctx))
+      val mins = if (minutes in 1..30) minutes else 5
+      Store.setWindowUntil(ctx, System.currentTimeMillis() + mins * 60000L)
+      for (p in storePackages) { try { d.setApplicationHidden(admin(ctx), p, false) } catch (e: Throwable) { } }
+      val market = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=" + clean))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      try { ctx.startActivity(market) } catch (e: Throwable) {
+        val i = ctx.packageManager.getLaunchIntentForPackage("com.android.vending")
+        if (i != null) { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); ctx.startActivity(i) }
+      }
+      scheduleClose(ctx, mins)
+      true
+    } catch (e: Throwable) { false }
+  }
+
+  private fun scheduleClose(ctx: Context, minutes: Int) {
+    try { windowTask?.let { timer.removeCallbacks(it) } } catch (e: Throwable) { }
+    val app = ctx.applicationContext
+    val r = Runnable { try { closeWindow(app) } catch (e: Throwable) { } }
+    windowTask = r
+    timer.postDelayed(r, minutes * 60000L)
+  }
+
+  /** Puts the store back behind the block and hides anything new the parent did not approve. */
+  fun closeWindow(ctx: Context): Int {
+    if (!isOwner(ctx)) return 0
+    return try {
+      val d = dpm(ctx)
+      val before = Store.installBefore(ctx)
+      val now = installedPkgs(ctx)
+      val approved = approvedPkgs(ctx).map { it.first }.toSet()
+      val flagged = org.json.JSONArray()
+      var n = 0
+      if (before.isNotEmpty()) {
+        for (p in now - before) {
+          if (p == ctx.packageName || approved.contains(p)) continue
+          try { if (d.setApplicationHidden(admin(ctx), p, true)) { n++; flagged.put(p) } } catch (e: Throwable) { }
+        }
+      }
+      for (p in storePackages) { try { d.setApplicationHidden(admin(ctx), p, true) } catch (e: Throwable) { } }
+      Store.setWindowUntil(ctx, 0L)
+      Store.setInstallBefore(ctx, emptySet())
+      if (flagged.length() > 0) Store.setLastBlockedJson(ctx, flagged.toString())
+      n
+    } catch (e: Throwable) { 0 }
+  }
+
+  /** Called when the app opens: if a window expired while the app was closed, close it now. */
+  fun sweep(ctx: Context) {
+    val until = Store.windowUntil(ctx)
+    if (until > 0L && System.currentTimeMillis() >= until) { try { closeWindow(ctx) } catch (e: Throwable) { } }
+  }
+
+  /**
+   * Locks the Google account that Play needs. Run it AFTER the account is added: a signed-in
+   * account is a way out of a kiosk, so the child may not add, switch or remove accounts.
+   */
+  fun lockAccounts(ctx: Context, on: Boolean): Boolean {
+    if (!isOwner(ctx)) return false
+    return try {
+      val d = dpm(ctx)
+      val rests = listOf(
+        android.os.UserManager.DISALLOW_MODIFY_ACCOUNTS,
+        android.os.UserManager.DISALLOW_ADD_USER,
+        android.os.UserManager.DISALLOW_SAFE_BOOT,
+        android.os.UserManager.DISALLOW_FACTORY_RESET,
+        android.os.UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA
+      )
+      for (r in rests) { try { if (on) d.addUserRestriction(admin(ctx), r) else d.clearUserRestriction(admin(ctx), r) } catch (e: Throwable) { } }
+      try { d.setAccountManagementDisabled(admin(ctx), "com.google", on) } catch (e: Throwable) { }
+      Store.setAccountsLocked(ctx, on)
+      true
+    } catch (e: Throwable) { false }
+  }
+
   /** What the app shows the parent: plain facts, no secrets. */
   fun info(ctx: Context): String {
     val o = org.json.JSONObject()
@@ -217,6 +328,11 @@ object DeviceOwner {
       o.put("childHome", Store.childHome(ctx))
       o.put("sdk", Build.VERSION.SDK_INT)
       o.put("blocked", org.json.JSONArray(Store.blockedPkgs(ctx).sorted()))
+      o.put("approved", org.json.JSONArray(Store.approvedJson(ctx)))
+      o.put("installed", org.json.JSONArray(installedPkgs(ctx).sorted()))
+      o.put("windowUntil", Store.windowUntil(ctx))
+      o.put("lastBlocked", org.json.JSONArray(Store.lastBlockedJson(ctx)))
+      o.put("accountsLocked", Store.accountsLocked(ctx))
       o.put("pkg", ctx.packageName)
       o.put("adminComponent", ctx.packageName + "/" + SafeGuardAdmin::class.java.name)
     } catch (e: Throwable) { }
