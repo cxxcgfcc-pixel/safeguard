@@ -203,7 +203,13 @@ object DeviceOwner {
   /** Device owner admins are not removable by default; this lets `adb shell dpm remove-active-admin` work. */
   fun allowAdminRemoval(ctx: Context): Boolean {
     if (!isOwner(ctx) || Build.VERSION.SDK_INT < 24) return false
-    return try { dpm(ctx).setAdminRemovable(admin(ctx), true); true } catch (e: Throwable) { false }
+    // setAdminRemovable is a hidden system API: call it by reflection and give up quietly.
+    return try {
+      val m = android.app.admin.DevicePolicyManager::class.java.getMethod(
+        "setAdminRemovable", android.content.ComponentName::class.java, java.lang.Boolean.TYPE)
+      m.invoke(dpm(ctx), admin(ctx), java.lang.Boolean.TRUE)
+      true
+    } catch (e: Throwable) { false }
   }
 
   // ---------------- store: install with the parent code ----------------
