@@ -186,20 +186,20 @@
     };
   }
   function mkWord(y){
-    var s=15+Math.random()*21;
+    var s=9+Math.random()*10;
     var d=drift(s);
     return {
-      kind:'word', x:W*0.12+Math.random()*W*0.76,
+      kind:'word', x:W*0.07+Math.random()*W*0.86,
       y:(y===undefined? Math.random()*H : y),
-      s:s, vy:d.vy*0.9, amp:d.amp*0.8, ph:d.ph, rot:(Math.random()-0.5)*0.10, vr:0,
-      a:0.10+Math.random()*0.16
+      s:s, vy:d.vy*(0.6+Math.random()*1.0), amp:d.amp*0.8, ph:d.ph, rot:(Math.random()-0.5)*0.10, vr:0,
+      a:0.05+Math.random()*0.10
     };
   }
   function reset(){
     size();
     bits=[];
     var nh=Math.max(12,Math.min(reduce?10:26,Math.round((W*H)/17000)));
-    var nw=Math.max(3,Math.min(6,Math.round(nh/5)));
+    var nw=reduce?9:13;
     var i;
     for(i=0;i<nh;i++) bits.push(mkHeart());
     for(i=0;i<nw;i++) bits.push(mkWord());
