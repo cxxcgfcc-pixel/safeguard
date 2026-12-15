@@ -683,17 +683,53 @@ function OfflineBar() {
 
 function Shell({ children, theme, onToggleTheme, lang, onToggleLang, hideTools }) {
   const tb = { position: 'absolute', top: TOOL_TOP, width: 36, height: 36, borderRadius: 18, backgroundColor: T.fill, alignItems: 'center', justifyContent: 'center' };
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    if (!WEB) return undefined;
+    const sync = () => setFull(!!(document.fullscreenElement || document.webkitFullscreenElement));
+    sync();
+    document.addEventListener('fullscreenchange', sync);
+    document.addEventListener('webkitfullscreenchange', sync);
+    return () => {
+      document.removeEventListener('fullscreenchange', sync);
+      document.removeEventListener('webkitfullscreenchange', sync);
+    };
+  }, []);
+  const toggleFull = async () => {
+    const current = document.fullscreenElement || document.webkitFullscreenElement;
+    const target = current ? document : document.documentElement;
+    const method = current ? (document.exitFullscreen || document.webkitExitFullscreen)
+      : (target.requestFullscreen || target.webkitRequestFullscreen);
+    try {
+      if (typeof method !== 'function') throw new Error('unsupported');
+      await method.call(target);
+    } catch (e) {
+      window.alert(lang === 'ar' ? 'المتصفح مش قادر يغيّر وضع ملء الشاشة هنا.' : 'This browser could not change fullscreen mode here.');
+    }
+  };
+  const fullLabel = lang === 'ar' ? (full ? 'خروج من ملء الشاشة' : 'ملء الشاشة')
+    : (full ? 'Exit full screen' : 'Full screen');
   return (
     <View style={s.root}>
       <StatusBar style={T.status} />
       <OfflineBar />
+      {!hideTools && WEB && (
+        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 5, gap: 8 }}>
+          <Pressable onPress={toggleFull} accessibilityRole="button" accessibilityLabel={fullLabel} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, backgroundColor: T.fill, borderRadius: 22 }}>
+            <RNText accessibilityElementsHidden style={{ color: T.accent, fontSize: 17 }}>{full ? '×' : '⛶'}</RNText>
+            <RNText style={{ color: T.accent, fontWeight: '700', fontSize: 13 }}>{fullLabel}</RNText>
+          </Pressable>
+          {onToggleLang && <Pressable onPress={onToggleLang} accessibilityRole="button" accessibilityLabel={lang === 'ar' ? 'English' : 'العربية'} style={{ ...tb, position: 'relative', top: 0 }}><RNText style={{ fontSize: 13, fontWeight: '700', color: T.accent }}>{lang === 'ar' ? 'EN' : 'ع'}</RNText></Pressable>}
+          {onToggleTheme && <Pressable onPress={onToggleTheme} accessibilityRole="button" accessibilityLabel={lang === 'ar' ? 'غيّر مظهر الشاشة' : 'Change theme'} style={{ ...tb, position: 'relative', top: 0 }}><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={19} color={T.accent} /></Pressable>}
+        </View>
+      )}
       <SafeAreaView style={{ flex: 1 }}>{children}</SafeAreaView>
-      {!hideTools && onToggleLang && (
+      {!WEB && !hideTools && onToggleLang && (
         <Pressable onPress={onToggleLang} style={[tb, { right: 60 }]}>
           <RNText style={{ fontSize: 13, fontWeight: '700', color: T.accent }}>{lang === 'ar' ? 'EN' : 'ع'}</RNText>
         </Pressable>
       )}
-      {!hideTools && onToggleTheme && (
+      {!WEB && !hideTools && onToggleTheme && (
         <Pressable onPress={onToggleTheme} style={[tb, { right: 16 }]}>
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={19} color={T.accent} />
         </Pressable>
