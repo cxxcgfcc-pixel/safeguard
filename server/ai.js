@@ -35,6 +35,9 @@ function underCap() {
   if (d !== day) { day = d; used = 0; }
   return used < DAILY_CAP;
 }
+// Chat must answer while a child is waiting: cap every model attempt and the whole turn,
+// then fall back to the next model instead of waiting with no limit.
+const CHAT_TRY_MS = 12000, CHAT_TOTAL_MS = 24000, GROQ_TURN_MS = 12000;
 // One generateContent call with model fallback. Retired/unknown model -> try the next name.
 async function gen(payload, needText, opts) {
   const o = opts || {};
@@ -200,13 +203,19 @@ const CHAT_SYSTEM = [
 // One Groq chat call (OpenAI-compatible). Text only: photos still go to Gemini, which can see them.
 async function groqGen({ systemText, messages }) {
   const order = [groqActive].concat(GROQ_MODELS.filter((m) => m !== groqActive));
+  const deadline = Date.now() + GROQ_TURN_MS;
   let last = null;
   for (const m of order) {
+    const left = deadline - Date.now();
+    if (left <= 0) { last = last || { up: 0, detail: 'deadline', model: m }; break; }
+    const ctl = new AbortController();
+    const to = setTimeout(() => { try { ctl.abort(); } catch (e) {} }, Math.min(CHAT_TRY_MS, left));
     try {
       const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_KEY },
         body: JSON.stringify({ model: m, messages: [{ role: 'system', content: systemText }].concat(messages), temperature: 0.3, max_tokens: 2048 }),
+        signal: ctl.signal,
       });
       const j = await r.json().catch(() => ({}));
       if (r.ok) { if (m !== groqActive) { console.log('groq model switched to ' + m); groqActive = m; } return { ok: true, j, model: m }; }
@@ -215,7 +224,11 @@ async function groqGen({ systemText, messages }) {
       last = { up: r.status, detail: msg.slice(0, 200), model: m };
       const retriable = r.status === 404 || r.status === 429 || r.status >= 500 || /decommission|not found|rate limit|overloaded/i.test(msg);
       if (!retriable) return { ok: false, err: last };
-    } catch (e) { last = { up: 0, detail: String((e && e.message) || 'net').slice(0, 160), model: m }; }
+    } catch (e) {
+      const aborted = !!ctl.signal.aborted;
+      last = { up: 0, detail: aborted ? 'timeout ' + CHAT_TRY_MS + 'ms' : String((e && e.message) || 'net').slice(0, 160), model: m };
+      console.log('groq upstream ' + m + ' ' + (aborted ? 'timeout ' + CHAT_TRY_MS + 'ms' : 'net ' + String((e && e.message) || '').slice(0, 120)));
+    } finally { clearTimeout(to); }
   }
   return { ok: false, err: last };
 }
@@ -246,6 +259,8 @@ async function chat({ idToken, messages, files, image, provider }) {
   }
   if (!underCap()) return { code: 429, body: { error: 'limit' } };
   used++;
+  // One clock for the whole turn: the child gets an answer or an honest error, never a silent wait.
+  const turnStart = Date.now();
   try {
     const systemText = uid === CREATOR_UID ? CHAT_SYSTEM + ' ' + CREATOR_NOTE : CHAT_SYSTEM + ' ' + GUARD_NOTE;
     // The second free model: chosen by the user in the app, text only. A photo always goes to Gemini.
@@ -269,7 +284,8 @@ async function chat({ idToken, messages, files, image, provider }) {
       // Groq down or rate-limited: answer with Gemini rather than fail.
       console.log('groq unavailable, using gemini: ' + JSON.stringify(g.err || {}).slice(0, 200));
     }
-    const res = await gen({ systemInstruction: { parts: [{ text: systemText }] }, contents: parts, generationConfig: { temperature: 0.3, maxOutputTokens: 2048 } });
+    const leftMs = Math.max(4000, CHAT_TOTAL_MS - (Date.now() - turnStart));
+    const res = await gen({ systemInstruction: { parts: [{ text: systemText }] }, contents: parts, generationConfig: { temperature: 0.3, maxOutputTokens: 2048 } }, undefined, { timeoutMs: CHAT_TRY_MS, deadlineMs: leftMs });
     if (!res.ok) return { code: 502, body: { error: 'upstream', up: (res.err || {}).up, detail: (res.err || {}).detail, model: (res.err || {}).model } };
     const j = res.j;
     const ps = (((j.candidates || [])[0] || {}).content || {}).parts;
