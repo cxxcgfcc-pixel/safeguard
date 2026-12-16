@@ -36,13 +36,21 @@ function underCap() {
   return used < DAILY_CAP;
 }
 // One generateContent call with model fallback. Retired/unknown model -> try the next name.
-async function gen(payload, needText) {
-  const order = [active].concat(MODELS.filter((m) => m !== active));
+async function gen(payload, needText, opts) {
+  const o = opts || {};
+  const order = o.order || [active].concat(MODELS.filter((m) => m !== active));
+  // Bounds are opt-in: the chat path keeps its old behaviour, the health watch asks with a cap.
+  const perTry = Number(o.timeoutMs) || 0;
+  const deadline = Number(o.deadlineMs) ? Date.now() + Number(o.deadlineMs) : 0;
   let last = null;
   for (const m of order) {
+    if (deadline && Date.now() >= deadline) { last = last || { up: 0, detail: 'deadline', model: m }; break; }
+    const ctl = perTry ? new AbortController() : null;
+    const to = perTry ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, perTry) : null;
     try {
       const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent?key=' + KEY, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+        signal: ctl ? ctl.signal : undefined,
       });
       const j = await r.json().catch(() => ({}));
       if (r.ok) {
@@ -63,7 +71,11 @@ async function gen(payload, needText) {
       // Try the next model when this one is retired, busy, rate-limited or erroring.
       const retriable = r.status === 404 || r.status === 429 || r.status >= 500 || /no longer available|is not found|not supported|high demand|overloaded|try again/i.test(msg);
       if (!retriable) return { ok: false, err: last };
-    } catch (e) { last = { up: 0, detail: String((e && e.message) || 'net').slice(0, 200), model: m }; }
+    } catch (e) {
+      const aborted = !!(ctl && ctl.signal && ctl.signal.aborted);
+      last = { up: 0, detail: aborted ? 'timeout ' + perTry + 'ms' : String((e && e.message) || 'net').slice(0, 200), model: m };
+      console.log('ai upstream ' + m + ' ' + (aborted ? 'timeout ' + perTry + 'ms' : 'net ' + String((e && e.message) || '').slice(0, 120)));
+    } finally { if (to) clearTimeout(to); }
   }
   return { ok: false, err: last };
 }
@@ -386,10 +398,19 @@ async function bench({ idToken, model, text }) {
 // It does not count against the daily chat cap (it is one 8-token call per health check at most).
 async function selfTest() {
   if (!KEY) return { ok: false, err: { detail: 'no_key' } };
-  const ask = () => gen({ contents: [{ role: 'user', parts: [{ text: 'ping' }] }], generationConfig: { maxOutputTokens: 32, temperature: 0 } });
+  // The health watch must answer fast. A thinking model can spend a tiny budget before it says
+  // anything (about 45s for an empty MAX_TOKENS answer), so ask the light models first and cap
+  // every attempt and the whole ping. The chat path is untouched: it still starts from active.
+  const LITE = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest'].filter((m) => MODELS.indexOf(m) > -1);
+  const order = LITE.concat([active]).concat(MODELS.filter((m) => m !== active && LITE.indexOf(m) < 0));
+  const ask = () => gen({ contents: [{ role: 'user', parts: [{ text: 'ping' }] }], generationConfig: { maxOutputTokens: 64, temperature: 0 } }, true, { order: order, timeoutMs: 6000, deadlineMs: 10000 });
   let res = await ask();
-  // Google is often busy for a moment ("high demand"). That is not a broken app, so give it one more go.
-  if (!res.ok) { await new Promise((r) => setTimeout(r, 1500)); res = await ask(); }
+  // Google is often busy for a moment ("high demand"). That is not a broken app, so give it one
+  // more go, but only for a quick busy/error answer: never re-run a ping that just timed out.
+  if (!res.ok) {
+    const e0 = res.err || {};
+    if (e0.up === 429 || e0.up >= 500) { await new Promise((r) => setTimeout(r, 1500)); res = await ask(); }
+  }
   if (!res.ok) {
     const e = res.err || {};
     const busy = e.up === 429 || e.up === 0 || e.up >= 500 || /high demand|overload|try again|temporar/i.test(String(e.detail || ''));
