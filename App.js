@@ -510,7 +510,7 @@ async function photoForAI(file) {
 }
 
 const SITE_URL = 'https://safeguard-p9uk.onrender.com/?app=1';
-const SG_FNS = ['openAccessibilitySettings', 'openAppInfo', 'setLimitMinutes', 'setExtraKeywords', 'addBonusMinutes', 'resetUsage', 'requestAdmin', 'setBedtime', 'setAppLimits', 'setAllowedWords'];
+const SG_FNS = ['openAccessibilitySettings', 'openAppInfo', 'setLimitMinutes', 'setExtraKeywords', 'addBonusMinutes', 'resetUsage', 'requestAdmin', 'setBedtime', 'setAppLimits', 'setAllowedWords', 'vpnRequest', 'vpnStop', 'vpnStatus'];
 function NativeWebApp() {
   const WV = require('react-native-webview').WebView;
   const ref = useRef(null);
@@ -519,11 +519,11 @@ function NativeWebApp() {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [key, setKey] = useState(0);
-  const [info, setInfo] = useState({ used: 0, allowed: 3600, limit: 60, svc: false, admin: false, blocked: 0, lock: '' });
+  const [info, setInfo] = useState({ used: 0, allowed: 3600, limit: 60, svc: false, admin: false, blocked: 0, lock: '', vpn: false });
   const [pinErr, setPinErr] = useState('');
   useEffect(() => { setHasPin(SG.hasPin()); setReady(true); }, []);
   useEffect(() => {
-    const read = () => ({ used: SG.getUsedSeconds(), allowed: SG.getAllowedSeconds(), limit: SG.getLimitMinutes(), svc: SG.isServiceEnabled(), admin: SG.isAdminActive(), blocked: SG.getBlockedCount(), lock: SG.getLockReason(), native: SG.available });
+    const read = () => ({ used: SG.getUsedSeconds(), allowed: SG.getAllowedSeconds(), limit: SG.getLimitMinutes(), svc: SG.isServiceEnabled(), admin: SG.isAdminActive(), blocked: SG.getBlockedCount(), lock: SG.getLockReason(), vpn: SG.vpnStatus(), native: SG.available });
     const push = () => { const st = read(); setInfo(st); if (ref.current) ref.current.injectJavaScript('window.__SGSTATE=' + JSON.stringify(st) + ';window.dispatchEvent(new Event("sgstate"));true;'); };
     push(); const id = setInterval(push, 2000); return () => clearInterval(id);
   }, [loaded]);
@@ -589,7 +589,7 @@ function NativeApp() {
   const [csec, setCsec] = useState('chats');
   const [askPin, setAskPin] = useState(null); // callback to run after the PIN is right
   const [pinErr, setPinErr] = useState('');
-  const [info, setInfo] = useState({ used: 0, allowed: 3600, limit: 60, svc: false, admin: false, blocked: 0, lock: '' });
+  const [info, setInfo] = useState({ used: 0, allowed: 3600, limit: 60, svc: false, admin: false, blocked: 0, lock: '', vpn: false });
   const [now, setNow] = useState(Date.now());
   const [changing, setChanging] = useState(false);
   const [inRoom, setInRoom] = useState(false);
@@ -608,7 +608,7 @@ function NativeApp() {
       setNow(Date.now());
       setInfo({
         used: SG.getUsedSeconds(), allowed: SG.getAllowedSeconds(), limit: SG.getLimitMinutes(),
-        svc: SG.isServiceEnabled(), admin: SG.isAdminActive(), blocked: SG.getBlockedCount(), lock: SG.getLockReason(),
+        svc: SG.isServiceEnabled(), admin: SG.isAdminActive(), blocked: SG.getBlockedCount(), lock: SG.getLockReason(), vpn: SG.vpnStatus(),
       });
     }, 1500);
     return () => clearInterval(id);
@@ -2566,6 +2566,16 @@ function Protect({ info, parent, needParent, onChangePin }) {
         <Text style={s.sub}>Makes Android ask for "deactivate admin" before SafeGuard can be removed.</Text>
         <View style={[s.badge, !info.admin && s.badgeRed, { alignSelf: 'flex-start', marginVertical: 8 }]}><Text style={s.badgeText}>{info.admin ? '● On' : '● Off'}</Text></View>
         {!info.admin && <Btn small title="Turn on" onPress={() => needParent(() => SG.requestAdmin())} />}
+      </Glass>
+
+      <Glass>
+        <Text style={s.h2}>3. Site filter (inside the app)</Text>
+        <Text style={s.sub}>Blocks harmful sites on this phone by sending every site name to a family filter, without anyone changing Android settings.</Text>
+        <View style={[s.badge, !info.vpn && s.badgeRed, { alignSelf: 'flex-start', marginVertical: 8 }]}><Text style={s.badgeText}>{info.vpn ? '● On' : '● Off'}</Text></View>
+        {!info.vpn
+          ? <Btn small title="Turn on" onPress={() => needParent(() => SG.vpnRequest())} />
+          : <Btn small kind="ghost" title="Turn off" onPress={() => needParent(() => SG.vpnStop())} />}
+        <Text style={s.sub}>The first time, Android asks you to allow a VPN connection: that is this filter, not a remote server. While it is on, a key icon stays in the status bar. It filters site names only, so an app that uses its own private DNS or a raw IP address can still get through, and a normal site may be blocked by mistake.</Text>
       </Glass>
 
       <Glass>

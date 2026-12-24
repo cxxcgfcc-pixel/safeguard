@@ -30,3 +30,7 @@ export const getAppUsageJson = safe('getAppUsageJson', '{}');
 export const setAllowedWords = safe('setAllowedWords', undefined);
 export const setPinHash = safe('setPinHash', undefined);
 export const getLaunchableApps = safe('getLaunchableApps', '[]');
+export const vpnStatus = safe('vpnStatus', false);
+export const vpnRequest = safe('vpnRequest', false);
+export const vpnStart = safe('vpnStart', false);
+export const vpnStop = safe('vpnStop', false);
