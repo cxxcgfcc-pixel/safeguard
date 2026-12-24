@@ -294,6 +294,74 @@ async function chat({ idToken, messages, files, image, provider }) {
     return { code: 200, body: { answer: out.slice(0, 12000), provider: 'gemini', model: res.model } };
   } catch (e) { return { code: 502, body: { error: 'upstream' } }; }
 }
+// ---- Message moderation (NLP) ----
+// The keyword list in src/filters.js stays as the fast pre-filter and the offline fallback.
+// This is the part that reads the sentence: bullying, harassment, abuse, sexual content, threats,
+// in Arabic (Egyptian slang, franco, leetspeak) and English, plus a link verdict in the same call
+// so a link inside a flagged message is judged before the message leaves the phone.
+const MODERATE_SYSTEM = [
+  'You are the message moderator of a family safety chat app in Egypt used by a parent and a child.',
+  'Read ONE message a child is about to send. Judge what it does, not only which words it uses:',
+  'bullying = mocking, humiliating or ganging up on someone; harassment = repeated unwanted contact or pressure;',
+  'abuse = insults, swearing at a person, degrading them; sexual = sexual content or asking for photos;',
+  'threat = promising harm, blackmail, doxxing, telling someone to hurt themselves.',
+  'Handle Egyptian Arabic slang, franco-arabic (a7a, ksmk), leetspeak (5ara, $h1t), spacing and repeated letters.',
+  'Ordinary jokes between friends, ordinary Arabic words and a parent being strict are safe.',
+  'If the message contains a link, judge the link too: danger = phishing, fake login, prize or money scam, adult content,',
+  'malware, or a page asking for codes or card details; warn = shortened or lookalike link, download, or a site you cannot judge;',
+  'safe = an ordinary well known site such as a school, wikipedia, google, youtube or a government page.',
+  'Answer ONLY with JSON, no other text:',
+  '{"risk":"safe|warn|danger","categories":["bullying","harassment","abuse","sexual","threat"],"why":"at most 14 words, Egyptian Arabic if the message is Arabic, otherwise English","link":{"risk":"safe|warn|danger","why":"at most 12 words"} or null}',
+].join(' ');
+
+const MOD_CATS = ['bullying', 'harassment', 'abuse', 'sexual', 'threat'];
+
+function modParse(raw) {
+  const txt = String(raw || '').replace(/```json/gi, '').replace(/```/g, '').trim();
+  const a = txt.indexOf('{'), b = txt.lastIndexOf('}');
+  if (a < 0 || b <= a) return null;
+  let j = null;
+  try { j = JSON.parse(txt.slice(a, b + 1)); } catch (e) { return null; }
+  const risk = ['safe', 'warn', 'danger'].indexOf(String(j.risk)) > -1 ? String(j.risk) : 'warn';
+  const cats = Array.isArray(j.categories) ? j.categories.map((c) => String(c).toLowerCase()).filter((c) => MOD_CATS.indexOf(c) > -1).slice(0, 5) : [];
+  const why = String(j.why || '').replace(/\s+/g, ' ').slice(0, 160);
+  let link = null;
+  if (j.link && typeof j.link === 'object' && ['safe', 'warn', 'danger'].indexOf(String(j.link.risk)) > -1) {
+    link = { risk: String(j.link.risk), why: String(j.link.why || '').replace(/\s+/g, ' ').slice(0, 120) };
+  }
+  return { risk, categories: cats, why, link };
+}
+
+// One bounded call: the light models first, so a reply to a child is never held for long.
+async function moderate({ idToken, text }) {
+  const uid = await uidOf(idToken);
+  if (!uid) return { code: 401, body: { error: 'auth' } };
+  if (!enabled()) return { code: 503, body: { error: 'ai_off' } };
+  const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 1200);
+  if (t.length < 1) return { code: 400, body: { error: 'empty' } };
+  if (!underCap()) return { code: 429, body: { error: 'limit' } };
+  used++;
+  const url = (t.match(/https?:\/\/[^\s]+/i) || [])[0] || '';
+  const LITE = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest'].filter((m) => MODELS.indexOf(m) > -1);
+  const order = LITE.concat([active]).concat(MODELS.filter((m) => m !== active && LITE.indexOf(m) < 0));
+  const t0 = Date.now();
+  try {
+    const res = await gen({
+      systemInstruction: { parts: [{ text: MODERATE_SYSTEM }] },
+      contents: [{ role: 'user', parts: [{ text: (url ? 'MESSAGE: ' + t + '\nLINK: ' + url : 'MESSAGE: ' + t) }] }],
+      generationConfig: { temperature: 0, maxOutputTokens: 220 },
+    }, true, { order: order, timeoutMs: 6000, deadlineMs: 9000 });
+    if (!res.ok) return { code: 200, body: { risk: 'unknown', categories: [], why: '', link: null, ai: false, ms: Date.now() - t0 } };
+    const out = ((((res.j.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || '').join(' ');
+    const p = modParse(out);
+    if (!p) return { code: 200, body: { risk: 'unknown', categories: [], why: '', link: null, ai: false, ms: Date.now() - t0 } };
+    if (!p.link && url) p.link = null;
+    return { code: 200, body: { risk: p.risk, categories: p.categories, why: p.why, link: p.link, ai: true, model: res.model, ms: Date.now() - t0 } };
+  } catch (e) {
+    return { code: 200, body: { risk: 'unknown', categories: [], why: '', link: null, ai: false, ms: Date.now() - t0 } };
+  }
+}
+
 // Link shield: judge ONE link before it is sent. Only the link is sent here, never the chat.
 const LINK_SYSTEM = [
   'You judge one web link for a family safety chat app in Egypt used by a parent and a child.',
@@ -548,5 +616,5 @@ async function meme({ idToken, text }) {
     return { code: 200, body: { frame, caption, caption2 } };
   } catch (e) { return { code: 502, body: { error: 'upstream' } }; }
 }
-module.exports = { enabled, providers, selfTest, design, sanitizeDesign, meme, stickerCheck, check, chat, list, bench, link, image, imagesOn, imageModels: () => IMAGE_MODELS, model: () => active, models: () => MODELS, cap: () => ({ used, cap: DAILY_CAP }) };
+module.exports = { enabled, providers, selfTest, design, sanitizeDesign, meme, stickerCheck, check, chat, moderate, list, bench, link, image, imagesOn, imageModels: () => IMAGE_MODELS, model: () => active, models: () => MODELS, cap: () => ({ used, cap: DAILY_CAP }) };
 
