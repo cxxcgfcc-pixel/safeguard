@@ -15,6 +15,19 @@ class SafeGuardModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("SafeGuard")
 
+    // In-app firewall (DNS-only VPN). The consent screen is Android's; everything else is ours.
+    Function("vpnStatus") { SafeGuardVpn.isRunning() }
+    Function("vpnRequest") {
+      val consent = SafeGuardVpn.consentIntent(ctx)
+      if (consent == null) { SafeGuardVpn.start(ctx); true } else {
+        consent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ctx.startActivity(consent)
+        false
+      }
+    }
+    Function("vpnStart") { SafeGuardVpn.start(ctx); true }
+    Function("vpnStop") { SafeGuardVpn.stop(ctx); true }
+
     Function("isServiceEnabled") {
       val enabled = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
       enabled.contains("expo.modules.safeguard.SafeGuardService")

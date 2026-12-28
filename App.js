@@ -26,7 +26,7 @@ Object.assign(AR, {"Family": "العيلة", "Sign in from the Chat tab to manag
 Object.assign(AR, {"Today": "اليوم", "Yesterday": "أمس", "Reply": "رد", "Copy": "نسخ", "Delete for everyone": "حذف للجميع", "This message was deleted": "تم حذف هذه الرسالة", "Copied": "تم النسخ"});
 Object.assign(AR, {"No internet connection": "مفيش اتصال بالإنترنت", "No messages yet. Say hi 👋": "مفيش رسائل لسه. ابدأ بالسلام 👋", "No chat matches your search.": "مفيش محادثة مطابقة لبحثك.", "Send later": "ابعت بعدين", "Code, files and safety checks": "كود وملفات وفحص الأمان", "Ask me anything": "اسألني أي حاجة", "Code, files, or a message that looked strange. Send a .txt, .html, .json or a whole .zip and I read what is inside.": "كود، ملفات، أو رسالة شكلها غريب. ابعت ملف .txt أو .html أو .json أو .zip وأنا أقرأ اللي جواه.", "The AI is not switched on yet. It needs a free key on the server.": "الذكاء الاصطناعي لسه مش متشغل. محتاج مفتاح مجاني على السيرفر.", "SafeGuard AI is writing…": "SafeGuard AI بيكتب…"});
 Object.assign(AR, {"Make a picture": "اعمل صورة", "New picture": "صورة جديدة", "Edit a photo": "عدّل صورة", "Remove something": "شيل حاجة من الصورة", "Choose photo": "اختار صورة", "Describe it": "اكتب المطلوب", "Create": "اعملها", "Picture making is not switched on yet.": "صناعة الصور لسه مش متشغلة.", "Pick a photo first.": "اختار صورة الأول.", "Allow photos to use this.": "اسمح بالوصول للصور عشان تستخدمها.", "Photo up to 8 MB.": "الصورة لحد 8 ميجا.", "Here is your picture.": "دي الصورة بتاعتك.", "Making the picture…": "بجهز الصورة…", "Could not make that image. Try again.": "مقدرتش أعمل الصورة. جرب تاني.", "That request is not allowed.": "الطلب ده مش مسموح."});
-Object.assign(AR, {"This link looks unsafe": "اللينك ده شكله خطر", "Don't send": "متبعتوش", "Send anyway": "ابعت على أي حال", "Do not send it if you are not sure.": "لو مش متأكد، متبعتهوش."});
+Object.assign(AR, {"This link looks unsafe": "اللينك ده شكله خطر", "Don't send": "متبعتوش", "Send anyway": "ابعت على أي حال", "Do not send it if you are not sure.": "لو مش متأكد، متبعتهوش.", "This message may hurt someone": "الرسالة دي ممكن تزعل حد", "This message was not sent": "الرسالة دي مش هتتبعت", "This link was not sent": "اللينك ده مش هتبعت", "Nothing was sent. This link can take you somewhere bad.": "مفيش حاجة اتبعتت. اللينك ده ممكن يوديك لحاجة مش كويسة.", "Nothing was sent to your friend. If someone upsets you, tell an adult you trust.": "مفيش حاجة اتبعتت لصاحبك. لو حد بيضايقك قول لحد كبير تثق فيه.", "Check it again, then send it only if you are sure.": "بص عليها تاني، وابعتہا بس لو متأكد.", "Think about it before sending.": "فكر قبل ما تبعتها.", "Checking the message…": "بيفحص الرسالة…", "OK": "تمام"});
 Object.assign(AR, {"What is in this photo?": "إيه اللي في الصورة دي؟"});
 Object.assign(AR, {"This link is safe": "اللينك ده آمن", "This link is harmful": "اللينك ده خطر", "Not sure about this link": "مش متأكد من اللينك ده", "Checking…": "بفحص…"});
 let LANG = 'en';
@@ -510,7 +510,7 @@ async function photoForAI(file) {
 }
 
 const SITE_URL = 'https://safeguard-p9uk.onrender.com/?app=1';
-const SG_FNS = ['openAccessibilitySettings', 'openAppInfo', 'setLimitMinutes', 'setExtraKeywords', 'addBonusMinutes', 'resetUsage', 'requestAdmin', 'setBedtime', 'setAppLimits', 'setAllowedWords'];
+const SG_FNS = ['openAccessibilitySettings', 'openAppInfo', 'setLimitMinutes', 'setExtraKeywords', 'addBonusMinutes', 'resetUsage', 'requestAdmin', 'setBedtime', 'setAppLimits', 'setAllowedWords', 'vpnRequest', 'vpnStop', 'vpnStatus'];
 function NativeWebApp() {
   const WV = require('react-native-webview').WebView;
   const ref = useRef(null);
@@ -519,11 +519,11 @@ function NativeWebApp() {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [key, setKey] = useState(0);
-  const [info, setInfo] = useState({ used: 0, allowed: 3600, limit: 60, svc: false, admin: false, blocked: 0, lock: '' });
+  const [info, setInfo] = useState({ used: 0, allowed: 3600, limit: 60, svc: false, admin: false, blocked: 0, lock: '', vpn: false });
   const [pinErr, setPinErr] = useState('');
   useEffect(() => { setHasPin(SG.hasPin()); setReady(true); }, []);
   useEffect(() => {
-    const read = () => ({ used: SG.getUsedSeconds(), allowed: SG.getAllowedSeconds(), limit: SG.getLimitMinutes(), svc: SG.isServiceEnabled(), admin: SG.isAdminActive(), blocked: SG.getBlockedCount(), lock: SG.getLockReason(), native: SG.available });
+    const read = () => ({ used: SG.getUsedSeconds(), allowed: SG.getAllowedSeconds(), limit: SG.getLimitMinutes(), svc: SG.isServiceEnabled(), admin: SG.isAdminActive(), blocked: SG.getBlockedCount(), lock: SG.getLockReason(), vpn: SG.vpnStatus(), native: SG.available });
     const push = () => { const st = read(); setInfo(st); if (ref.current) ref.current.injectJavaScript('window.__SGSTATE=' + JSON.stringify(st) + ';window.dispatchEvent(new Event("sgstate"));true;'); };
     push(); const id = setInterval(push, 2000); return () => clearInterval(id);
   }, [loaded]);
@@ -589,7 +589,7 @@ function NativeApp() {
   const [csec, setCsec] = useState('chats');
   const [askPin, setAskPin] = useState(null); // callback to run after the PIN is right
   const [pinErr, setPinErr] = useState('');
-  const [info, setInfo] = useState({ used: 0, allowed: 3600, limit: 60, svc: false, admin: false, blocked: 0, lock: '' });
+  const [info, setInfo] = useState({ used: 0, allowed: 3600, limit: 60, svc: false, admin: false, blocked: 0, lock: '', vpn: false });
   const [now, setNow] = useState(Date.now());
   const [changing, setChanging] = useState(false);
   const [inRoom, setInRoom] = useState(false);
@@ -608,7 +608,7 @@ function NativeApp() {
       setNow(Date.now());
       setInfo({
         used: SG.getUsedSeconds(), allowed: SG.getAllowedSeconds(), limit: SG.getLimitMinutes(),
-        svc: SG.isServiceEnabled(), admin: SG.isAdminActive(), blocked: SG.getBlockedCount(), lock: SG.getLockReason(),
+        svc: SG.isServiceEnabled(), admin: SG.isAdminActive(), blocked: SG.getBlockedCount(), lock: SG.getLockReason(), vpn: SG.vpnStatus(),
       });
     }, 1500);
     return () => clearInterval(id);
@@ -1962,6 +1962,8 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
   const draftKey = 'sg_draft_' + chat.id;
   const [warn, setWarn] = useState('');
   const [linkWarn, setLinkWarn] = useState(null);
+  const modCache = useRef({});   // AI verdict per message text, so a resend is instant
+  const [modBusy, setModBusy] = useState(false);
   const linkCache = useRef({});
   const [profView, setProfView] = useState(null);
   const swipe = useRef(null);
@@ -2107,18 +2109,26 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
     const v = text.trim();
     if (!v) return;
     if (containsProfanity(v)) { setWarn('Not sent: bad language is not allowed here.'); return; }
-    // Link shield: only the link itself leaves the phone, never the message.
+    // AI check: the sentence itself (NLP, not just a word list) and any link inside it, in one call.
+    // If the AI is unreachable the keyword list above is the offline fallback and the message goes through.
     const u = (v.match(/https?:\/\/[^\s]+/i) || [])[0];
-    if (u && force !== true) {
-      let res = linkCache.current[u];
+    if (force !== true) {
+      let res = modCache.current[v];
       if (!res) {
+        setModBusy(true);
         try {
           const idToken = await ChatStore.getIdToken();
-          const r = await fetch('/api/ai/link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, url: u }) });
-          if (r.ok) { res = await r.json(); linkCache.current[u] = res; }
+          const r = await fetch('/api/ai/moderate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, text: v }) });
+          if (r.ok) { const j = await r.json(); if (j && j.ai) { res = j; modCache.current[v] = j; } }
         } catch (e) { res = null; }
+        setModBusy(false);
       }
-      if (res && res.risk && res.risk !== 'safe') { setLinkWarn({ url: u, why: res.why || '', risk: res.risk }); return; }
+      if (res) {
+        const linkRisk = res.link && res.link.risk ? res.link.risk : '';
+        if (res.risk === 'danger') { setLinkWarn({ url: u || '', why: res.why || '', risk: 'danger', msg: true }); return; }
+        if (linkRisk && linkRisk !== 'safe') { setLinkWarn({ url: u || '', why: (res.link && res.link.why) || '', risk: linkRisk, msg: false }); return; }
+        if (res.risk === 'warn') { setLinkWarn({ url: u || '', why: res.why || '', risk: 'warn', msg: true }); return; }
+      }
     }
     setWarn(''); setText('');
     push({ text: v, ...(reply ? { replyTo: reply } : {}) }, v.slice(0, 60));
@@ -2190,14 +2200,15 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
             <View style={{ width: '100%', maxWidth: 420, backgroundColor: T.glass, borderRadius: 18, borderWidth: 1, borderColor: T.border2, padding: 18, gap: 10 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <RNText style={{ fontSize: 20 }}>{linkWarn.risk === 'danger' ? '\u26d4' : '\u26a0\ufe0f'}</RNText>
-                <Text style={{ color: T.text, fontSize: 17, fontWeight: '700' }}>{tr('This link looks unsafe')}</Text>
+                <Text style={{ color: T.text, fontSize: 17, fontWeight: '700' }}>{linkWarn.msg ? (linkWarn.risk === 'danger' ? tr('This message was not sent') : tr('This message may hurt someone')) : tr('This link was not sent')}</Text>
               </View>
-              <RNText style={{ color: T.sub, fontSize: 13 }} numberOfLines={2}>{linkWarn.url}</RNText>
+              {!linkWarn.msg && <RNText style={{ color: T.sub, fontSize: 13 }} numberOfLines={2}>{linkWarn.url}</RNText>}
               {!!linkWarn.why && <Text style={{ color: T.text, fontSize: 14 }}>{linkWarn.why}</Text>}
-              <Text style={{ color: T.sub, fontSize: 13 }}>{tr('Do not send it if you are not sure.')}</Text>
+              <Text style={{ color: T.sub, fontSize: 13 }}>{linkWarn.risk === 'danger' ? (linkWarn.msg ? tr('Nothing was sent to your friend. If someone upsets you, tell an adult you trust.') : tr('Nothing was sent. This link can take you somewhere bad.')) : tr('Check it again, then send it only if you are sure.')}</Text>
               <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end', marginTop: 4 }}>
-                <Btn small kind="ghost" title={tr("Don't send")} onPress={() => setLinkWarn(null)} />
-                <Btn small title={tr('Send anyway')} onPress={() => { setLinkWarn(null); send(true); }} />
+                <Btn small kind="ghost" title={linkWarn.risk === 'danger' ? tr('OK') : tr("Don't send")} onPress={() => setLinkWarn(null)} />
+                {/* danger is a hard block: the message never reaches the other side, so there is no override here */}
+                {linkWarn.risk !== 'danger' && <Btn small title={tr('Send anyway')} onPress={() => { setLinkWarn(null); send(true); }} />}
               </View>
             </View>
           </View>
@@ -2237,6 +2248,7 @@ function ChatRoom({ me, chat, readOnly, onBack }) {
             ? <View style={{ alignSelf: 'center', backgroundColor: T.glass, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 3, marginVertical: 6 }}><Text style={{ color: T.sub, fontSize: 12 }}>{item.sep}</Text></View>
             : <Bubble item={item} me={me} readOnly={readOnly} onReply={(m) => setReply({ id: m.id, name: m.name, text: preview(m).slice(0, 80) })} onMenu={setSheet} openFile={openFile} />} />
         {!!warn && <Text style={[s.err, { paddingHorizontal: 12 }]}>{warn}</Text>}
+        {modBusy && <Text style={{ color: T.sub, fontSize: 12, paddingHorizontal: 12, paddingBottom: 4 }}>{tr('Checking the message…')}</Text>}
         {!readOnly && status !== 'active' && <Text style={[s.sub, { padding: 12 }]}>Waiting for the friend request to be accepted.</Text>}
         {!readOnly && status === 'active' && (
           <View>
@@ -2554,6 +2566,16 @@ function Protect({ info, parent, needParent, onChangePin }) {
         <Text style={s.sub}>Makes Android ask for "deactivate admin" before SafeGuard can be removed.</Text>
         <View style={[s.badge, !info.admin && s.badgeRed, { alignSelf: 'flex-start', marginVertical: 8 }]}><Text style={s.badgeText}>{info.admin ? '● On' : '● Off'}</Text></View>
         {!info.admin && <Btn small title="Turn on" onPress={() => needParent(() => SG.requestAdmin())} />}
+      </Glass>
+
+      <Glass>
+        <Text style={s.h2}>3. Site filter (inside the app)</Text>
+        <Text style={s.sub}>Blocks harmful sites on this phone by sending every site name to a family filter, without anyone changing Android settings.</Text>
+        <View style={[s.badge, !info.vpn && s.badgeRed, { alignSelf: 'flex-start', marginVertical: 8 }]}><Text style={s.badgeText}>{info.vpn ? '● On' : '● Off'}</Text></View>
+        {!info.vpn
+          ? <Btn small title="Turn on" onPress={() => needParent(() => SG.vpnRequest())} />
+          : <Btn small kind="ghost" title="Turn off" onPress={() => needParent(() => SG.vpnStop())} />}
+        <Text style={s.sub}>The first time, Android asks you to allow a VPN connection: that is this filter, not a remote server. While it is on, a key icon stays in the status bar. It filters site names only, so an app that uses its own private DNS or a raw IP address can still get through, and a normal site may be blocked by mistake.</Text>
       </Glass>
 
       <Glass>
