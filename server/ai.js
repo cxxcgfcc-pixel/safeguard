@@ -350,15 +350,15 @@ async function moderate({ idToken, text }) {
       systemInstruction: { parts: [{ text: MODERATE_SYSTEM }] },
       contents: [{ role: 'user', parts: [{ text: (url ? 'MESSAGE: ' + t + '\nLINK: ' + url : 'MESSAGE: ' + t) }] }],
       generationConfig: { temperature: 0, maxOutputTokens: 220 },
-    }, true, { order: order, timeoutMs: 6000, deadlineMs: 9000 });
-    if (!res.ok) return { code: 200, body: { risk: 'unknown', categories: [], why: '', link: null, ai: false, ms: Date.now() - t0 } };
+    }, true, { order: order, timeoutMs: 3500, deadlineMs: 4000 });
+    if (!res.ok) { console.log('[moderate] check did not run ms=' + (Date.now() - t0)); return { code: 200, body: { risk: 'unknown', categories: [], why: '', link: null, ai: false, reason: 'unavailable', ms: Date.now() - t0 } }; }
     const out = ((((res.j.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || '').join(' ');
     const p = modParse(out);
-    if (!p) return { code: 200, body: { risk: 'unknown', categories: [], why: '', link: null, ai: false, ms: Date.now() - t0 } };
+    if (!p) { console.log('[moderate] check did not run ms=' + (Date.now() - t0)); return { code: 200, body: { risk: 'unknown', categories: [], why: '', link: null, ai: false, reason: 'unavailable', ms: Date.now() - t0 } }; }
     if (!p.link && url) p.link = null;
     return { code: 200, body: { risk: p.risk, categories: p.categories, why: p.why, link: p.link, ai: true, model: res.model, ms: Date.now() - t0 } };
   } catch (e) {
-    return { code: 200, body: { risk: 'unknown', categories: [], why: '', link: null, ai: false, ms: Date.now() - t0 } };
+    { console.log('[moderate] check did not run ms=' + (Date.now() - t0)); return { code: 200, body: { risk: 'unknown', categories: [], why: '', link: null, ai: false, reason: 'unavailable', ms: Date.now() - t0 } }; }
   }
 }
 
