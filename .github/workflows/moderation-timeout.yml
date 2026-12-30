@@ -1,0 +1,28 @@
+name: moderation-timeout
+on:
+  push:
+    branches: [release/web-fullscreen]
+permissions:
+  contents: write
+jobs:
+  patch:
+    if: ${{ !contains(github.event.head_commit.message, 'Moderation: cap') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: release/web-fullscreen
+      - name: Cap the moderation wait and log every fallback
+        run: |
+          sed -i 's/timeoutMs: 6000, deadlineMs: 9000/timeoutMs: 3500, deadlineMs: 4000/' server/ai.js
+          sed -i "s|return { code: 200, body: { risk: 'unknown', categories: \[\], why: '', link: null, ai: false, ms: Date.now() - t0 } };|{ console.log('[moderate] check did not run ms=' + (Date.now() - t0)); return { code: 200, body: { risk: 'unknown', categories: [], why: '', link: null, ai: false, reason: 'unavailable', ms: Date.now() - t0 } }; }|" server/ai.js
+          grep -c 'check did not run' server/ai.js
+          grep -c 'timeoutMs: 3500, deadlineMs: 4000' server/ai.js
+          node --check server/ai.js
+      - name: Commit and push
+        run: |
+          git config user.name "safeguard-agent"
+          git config user.email "agent@instinct.com"
+          git add server/ai.js
+          git commit -m "Moderation: cap the wait at 4s and log every fallback"
+          git push origin HEAD:release/web-fullscreen
